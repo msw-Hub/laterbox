@@ -100,6 +100,14 @@ Google AI Pro는 Antigravity를 쓰는 구독 요금제다.
   - 2번("이 대화에서는 항상 허용"): 같은 대화에서는 다시 묻지 않는다.
   - 3번(설정 파일에 저장): 저장되는 명령 접두사에 터미널 고유 번호가 들어가, 창을 새로 열면 효과가 없다.
 
+### 5.1.1 Orca 쪽 허락을 꺼도 Antigravity 프롬프트는 계속 뜬다 (2026-12-12 확인)
+
+- 개발자가 Orca 쪽 허락 프롬프트 설정을 껐지만, Antigravity가 `orca orchestration send`(`worker_done` 보고)를 실행할 때 Antigravity 자체의 "Run this command?" 프롬프트가 계속 뜬다.
+- 선택지 2번("Yes, and always allow in this conversation for commands that start with ...")을 골라도 다음 실행에서 다시 묻는다.
+- 원인: 미확인.
+- 현재 대처: 사용자가 그때마다 Antigravity 창에서 허락한다.
+- 5.3의 완화 후보가 이 현상에 효과가 있는지는 시도하지 않았다(미확인).
+
 ### 5.2 작업 폴더 밖을 읽지 못한다
 
 - `~/.gemini/antigravity-cli/` 등 작업 폴더 밖 파일은 읽지 못한다.
@@ -134,6 +142,7 @@ Claude Code 할당량이 소진되어 Antigravity가 `docs/HANDOFF.md`를 읽고
 
 - 2026-12-11 ROADMAP Task 013: Orca로 Antigravity CLI(Gemini 4 Neon)에게 맡긴 조사 보고. 지침 파일, 기능 대응, 사용량, Orca 제약 대부분의 근거.
 - 그 전에 Claude Code가 Orca로 Antigravity 워커를 다루며 직접 겪은 사실: 허락 프롬프트와 거절만 가능한 점, 설정 폴더 읽기 불가, PowerShell 5.1 따옴표 문제.
+- 2026-12-12 운용 메모(5.1.1): 개발자 확인. 이번 기간에 Antigravity에 맡긴 일은 Task 011 모델 라이선스 조사, PR 검수, 개발 순서 의견(D-경량 추천)이다.
 - Antigravity 내장 문서: `agy-customizations/SKILL.md`, `docs/rules.md`.
 
 ### 7.2 공식 문서
