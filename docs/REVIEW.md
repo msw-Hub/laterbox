@@ -8,6 +8,35 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-11 · PR #9 노트북 운영 방식 변경과 Task 006·007 결과 반영
+
+- 리뷰어: Antigravity CLI (Orca 읽기 검수, worker_done)
+- 대상: `git diff develop...origin/feature/laptop-on-demand` (PRD, ROADMAP, DEVLOG, HANDOFF 신규, 가이드 006·007)
+- 결과: 4건 (중간 2 · 낮음 2). 진행 숫자(0단계 8/16, 1단계 1/16, 필수 9/93) 일치, 지어낸 수치 없음, 미확인 표기 정직, 민감 정보 없음 확인
+- 처리: 3건은 오래된 상태 표기라 소규모로 바로 반영(같은 브랜치). PRD 문구 1건은 개발자 확인을 받아 반영
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `ROADMAP.md` Task 007 메모, Task 016 | 노트북 WSL·Docker·Compose 버전을 "Task 007에서 받지 않음"으로 둠. DEVLOG·HANDOFF에는 기록됨 | 반영: "2026-12-11 DEVLOG 기록됨"으로, Task 016은 개발 PC 쪽·에이전트 도구 버전만 남김 |
+| 2 | 중간 | `ROADMAP.md` 1절 현재 상태 표, Task 018 | `HANDOFF.md`를 이 PR에서 만들었는데 "미생성", `[ ]`로 남음 | 반영: "생성됨(2026-12-11)", `[x]` |
+| 3 | 낮음 | `PRD.md` IC-04 | "(Docker Desktop은 로그인 후 시작)"이 Docker 설정을 바꾸지 않고 서버로 켤 때 직접 실행하는 방침과 어긋나 보임 | 반영: 개발자 확인(재부팅 후 Docker Desktop은 직접 켬)에 따라 "서버로 쓸 때 Docker Desktop을 실행해 서비스를 다시 띄운다"로 수정 |
+| 4 | 낮음 | `HANDOFF.md` 3절 | 두 브랜치를 "아직 커밋하지 않았다. 곧 PR 예정"으로 둬서 병합 뒤 실제와 다름 | 반영: PR #9·#10 번호로 바꾸고 최신 상태는 `git log`·PR 목록으로 확인하도록 정리 |
+
+---
+
+## 2026-12-11 · PR #10 리뷰 규칙 원본을 AGENTS.md로 모으고 정합
+
+- 리뷰어: Antigravity CLI (Orca 읽기 검수, worker_done)
+- 대상: `git diff develop...origin/feature/review-rule-align` (`AGENTS.md`, `.claude/rules/git.md`·`workflow.md`·`docs.md`)
+- 결과: 1건 (낮음 1). 이전 규칙 충돌 5건(원본 일원화, 승인 예외, REVIEW.md 기록 주체, main 대상 PR 구분, 근거 우선순위 예외) 해소 확인, 규칙 파일 간 충돌 없음
+- 처리: 원본(`AGENTS.md`)과 요약(`git.md`)의 명백한 어긋남이라 소규모로 바로 반영(`feature/review-rule-align`). PR #10의 기록도 이 파일 충돌을 피하려고 PR #9 쪽 `REVIEW.md`에 함께 남긴다
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 낮음 | `AGENTS.md` 5절 1·2항 | `git.md`에는 `main` 대상 PR도 `git diff main...<브랜치>`로 검수한다고 있으나 원본인 `AGENTS.md`에는 `develop` 대상만 있음 | 반영: 1항에 `main` 대상 PR도 같다고, 2항에 `main` 대상 diff를 추가 |
+
+---
+
 ## 2026-12-11 · PR #6 DEVLOG 생성과 0단계 진행 결과 기록
 
 - 리뷰어: Antigravity CLI (Orca 읽기 검수, worker_done)
