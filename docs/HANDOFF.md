@@ -31,7 +31,7 @@ laterbox(나중에 읽기 서비스)의 인수인계 문서다. Claude Code 할�
 ## 3. 작업 중 브랜치와 worktree
 
 - worktree: 메인 `laterbox`(`C:\Users\swmoo\workspace\orca\laterbox`) 하나뿐이다(2026-12-11 `git worktree list` 확인).
-- 작업 중 브랜치: `feature/docs-api-contract-first`(2026-12-12 현재 체크아웃). 개발 순서 결정(D-경량)과 0단계 Task 008·009·012·015 결과를 반영하는 문서 변경 묶음이다. 바뀐 파일은 `docs/PRD.md`, `docs/ROADMAP.md`, `docs/DEVLOG.md`, `docs/HANDOFF.md`, `docs/ANTIGRAVITY-NOTES.md`, 가이드(이 목록은 각 담당이 고친 파일 기준이며 정확한 목록은 `git status`로 확인). PR #13(`develop` 대상)을 만들었고 Gemini 검수 지적을 반영 중이다.
+- 작업 중 브랜치: `feature/docs-api-contract-first`(2026-12-12 현재 체크아웃). 개발 순서 결정(D-경량)과 0단계 Task 008·009·012·015 결과를 반영하는 문서 변경 묶음이다. 바뀐 파일은 `docs/PRD.md`, `docs/ROADMAP.md`, `docs/DEVLOG.md`, `docs/HANDOFF.md`, `docs/ANTIGRAVITY-NOTES.md`, 가이드(이 목록은 각 담당이 고친 파일 기준이며 정확한 목록은 `git status`로 확인). PR #13(`develop` 대상)은 Gemini 검수 지적 반영을 마쳤고 병합 대기 중이다.
 - 이전 PR #9~#12는 모두 `develop`에 병합됐다(2026-12-11, `develop` `ab26b23`). 브랜치는 지우지 않았다.
 - PR은 `develop` 대상이며 Antigravity 읽기 검수를 받고 사용자 허락을 받아 병합한다(`AGENTS.md` 5절).
 
@@ -39,13 +39,11 @@ laterbox(나중에 읽기 서비스)의 인수인계 문서다. Claude Code 할�
 
 개발자가 할 일
 1. Task 010: NAS 백업 계정·권한·스냅샷 확인(NAS는 08:00~22:00에만 켜져 있으므로 08:00 이후, 가이드 `docs/guides/setup-010-nas-backup-account.md`).
-2. Task 016: 0단계 완료 판정(010 완료 뒤).
+2. Task 016: Task 010 뒤 0단계 최종 판정(남은 것은 이것뿐이다. 도구 버전 기록과 008·012 개발자 확인은 끝남).
 
 Claude가 할 일
-1. PR #13(`develop` 대상)의 Gemini 검수 지적 반영분을 묶음안으로 보이고 허락을 받아 커밋한다. 검수 결과는 `docs/REVIEW.md`에 기록하고, 병합은 허락을 받은 뒤 한다.
-2. R-42, R-43, R-44 결정을 개발자에게 요청한다(내용은 ROADMAP 리스크 절 참조).
-3. 1단계 착수를 준비한다(D-경량 순서 기준).
-4. Task 016: 개발 PC 쪽 도구 버전과 Claude Code·Antigravity CLI·Orca 버전을 기록한다(노트북의 WSL·Docker·Compose 버전은 Task 007에서 이미 DEVLOG에 있음).
+1. PR #13(`develop` 대상)의 반영분을 묶음안으로 보이고 허락을 받아 커밋하고, 검수 결과를 `docs/REVIEW.md`에 기록한 뒤 허락을 받아 병합한다.
+2. 1단계 착수를 준비한다(D-경량 순서 기준, R-42 반영으로 `docs/SCREENS.md`·`docs/API.md` 확정이 1단계 통과 기준).
 
 Antigravity가 이어받을 때: 백엔드 `[B]` Task만 이어받는다. 0단계 Task는 대부분 `[H]`·`[O]`(개발자·운영)이므로 사용자가 직접 지시한 경우에만 한다(`AGENTS.md` 6절 3항).
 
@@ -63,13 +61,11 @@ Antigravity가 이어받을 때: 백엔드 `[B]` Task만 이어받는다. 0단�
 ## 6. 열린 결정
 
 - R-38: 개발 PC에서 Compose로 띄운 관리 포트를 확인하는 방법(통합 테스트로만 / 같은 Docker 네트워크 컨테이너에서 호출 / `docker-compose.dev.yml`로 `127.0.0.1`에만 매핑). Task 027 착수 전에 개발자가 정한다. 오버라이드를 쓰면 `.claude/rules/environment.md` 갱신이 필요하다.
-- R-42: 화면 필드표·API 계약 확정을 1단계 통과 기준(PRD 10장 "끝났다는 기준")에 넣을지 개발자 결정이 필요하다. Claude 추천은 넣는 것(2단계 백엔드가 계약을 기준으로 시작하므로).
-- R-43: 프론트 구현을 앞당길 수 있는 가장 이른 시점. 현재 ROADMAP은 Task 053 뒤다. 개발자 결정이 필요하다.
-- R-44: 화면 필드표 저장 위치. Task 099 착수 전에 개발자가 정한다.
+- 결정됨(2026-12-12, 개발자 확정, 근거 Antigravity 검수 의견과 Claude 추천 일치): R-42 화면 필드표(`docs/SCREENS.md`)·API 계약(`docs/API.md`) 확정을 1단계 통과 기준에 넣는다(PRD 10장). R-43 프론트 구현은 아무리 앞당겨도 3단계 완료 판정(Task 053) 뒤. R-44 화면 필드표는 별도 파일 `docs/SCREENS.md`.
 - 검수 처리 전담 에이전트 제안: 보류 중이다(개발자 결정 대기).
 - R-39(컨테이너 프록시 방식)는 Task 009 실측으로 동작이 확인됐다. 남은 것은 cloudflared·Tailscale 컨테이너를 본 서비스 Compose에 합치는 시점(Task 021 또는 081)으로, 개발자 판단이다.
 - README 시연 방법 형식(Task 090): 미정.
-- 그 밖의 알려진 남은 문제: 도메인 약 2027-12 만료 대응, DNSSEC 활성 여부 미확인, 0단계 도구 버전 기록(Task 016). 자세한 내용은 `docs/DEVLOG.md`의 "0단계 남은 문제".
+- 그 밖의 알려진 남은 문제: 도메인 약 2027-12 만료 대응, DNSSEC 활성 여부 미확인. 자세한 내용은 `docs/DEVLOG.md`의 "0단계 남은 문제".
 
 ## 7. 건드리면 안 되는 것
 
