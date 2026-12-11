@@ -8,6 +8,26 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-11 · PR #11 0단계 터널·관리 통로·모델 측정 구성과 가이드
+
+- 리뷰어: Antigravity CLI (Orca 읽기 검수, worker_done)
+- 대상: `git diff origin/develop...origin/feature/008-stage0-tunnel-admin` (`infra/stage0/`, 가이드 008·009·012)
+- 결과: 8건 (중간 5 · 낮음 3). 호스트 포트 없음, 비밀 값 없음, 이미지 태그 고정, 가이드·compose·스크립트 이름 일치, BOM·종료 코드 확인, 미확인 표기 정직 확인
+- 처리: 소규모 4건 바로 반영, 설계·동작이 바뀌는 3건은 개발자 승인 후 반영, 1건은 병합 순서로 해소
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `infra/stage0/ollama/bench.ps1` 필수 필드 검사 | `response`가 빠져 오류 응답에서 StrictMode 예외로 스크립트가 중단됨(PowerShell 5.1 재현) | 반영(개발자 승인): 검사 배열에 `response` 추가 |
+| 2 | 중간 | `infra/stage0/compose.yaml` 4개 서비스 | `restart: unless-stopped`라 Docker를 다시 켜면 통로가 저절로 열림(IC-07과 어긋남) | 반영(개발자 승인): `restart: "no"` |
+| 3 | 중간 | `infra/stage0/compose.yaml` 네트워크 | 공개·관리 서비스가 같은 기본 네트워크, 관리 테스트 서버가 `0.0.0.0:8080` → 라우트 실수 시 cloudflared가 관리 창구에 닿을 수 있음(SEC-06) | 반영(개발자 승인): `public`·`admin` 네트워크 분리, 관리 테스트 서버 `127.0.0.1:8080` |
+| 4 | 중간 | 가이드 008·009·012 | `architecture-and-concepts.md` 참조가 이 브랜치에 없음 | 해소: 그 문서는 PR #12로 먼저 병합(2026-12-11) |
+| 5 | 중간 | `setup-008` 13줄 | "이미지 3개"가 compose와 다름 | 반영: "Task 008은 2개, 009까지 4개" |
+| 6 | 낮음 | `ollama/README.md`, `bench.ps1` 예시 | 가이드의 `-ExecutionPolicy Bypass` 실행과 다름 | 반영: 예시 통일 |
+| 7 | 낮음 | `setup-009` 막혔을 때 표 | "(미확인, 9절)"이 가리키는 절이 틀림 | 반영: "출처 절" |
+| 8 | 낮음 | `setup-012` 준비물 | 790GB 근거가 없음 | 반영: 개발자 확인 날짜·명령 표기 |
+
+---
+
 ## 2026-12-11 · PR #9 노트북 운영 방식 변경과 Task 006·007 결과 반영
 
 - 리뷰어: Antigravity CLI (Orca 읽기 검수, worker_done)
