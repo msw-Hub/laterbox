@@ -10,16 +10,17 @@ laterbox(나중에 읽기 서비스)의 인수인계 문서다. Claude Code 할�
 
 ## 2. 현재 상태
 
-- 0단계(사전 세팅): 9/16 완료. 1단계: 1/16 완료. 필수 합계 10/93(ROADMAP 2절).
-- 완료한 0단계 Task(ROADMAP 기준 ✅): 001, 002, 003, 004, 005, 006, 007, 013, 014.
+- 0단계(사전 세팅): 10/16 완료. 1단계: 1/16 완료. 필수 합계 11/93(ROADMAP 2절).
+- 완료한 0단계 Task(ROADMAP 기준 ✅): 001, 002, 003, 004, 005, 006, 007, 011, 013, 014.
   - 001~004: Claude Code, Antigravity CLI·Orca 설치, Orca 작업 위임 확인, Antigravity 상태줄. DEVLOG에는 완료 기록만 있고 세부 근거는 미확인.
   - 005: 도메인 `laterbox.store`(1년, 갱신 불가, 약 2027-12 만료), Cloudflare Free 등록.
   - 006: 노트북 서버 전원·Wi-Fi(전용 전원 옵션 "laterbox 서버"). Wi-Fi 운영은 결정·반영 완료(R-36).
   - 007: 노트북 Docker Desktop·WSL2 확인.
+  - 011: 요약 모델 후보 `qwen3:8b`, `gemma4:e4b` 모두 Apache 2.0(Hugging Face·공식 라이선스 원문 확인). 재배포하지 않으므로 사용 제약 없음. README에 모델명과 라이선스를 적는다. 한국어 요약 품질은 미검증(Task 012 속도, Task 072 품질).
   - 013: Antigravity가 `AGENTS.md`를 자동으로 읽음 확인, `GEMINI.md`는 두지 않음.
   - 014: Aside는 무료 요금제로 필요한 곳에 써 본다(DP-08).
 - 1단계 완료 Task: 017(모노레포 구조와 git 저장소) ✅.
-- 진행 중(🔄): Task 011(Hugging Face 모델 카드 원문 확인이 남음), Task 015(리뷰 담당 확정, Orca 병렬 운용 범위, worktree 운용 확인이 남음), 1단계 Task 018(일부 항목 완료).
+- 진행 중(🔄): Task 015(리뷰 담당 확정, Orca 병렬 운용 범위, worktree 운용 확인이 남음), 1단계 Task 018(일부 항목 완료).
 - 미착수 0단계 Task: 008, 009, 010, 012, 016. 008·009·012는 설정 초안(`infra/stage0/`)과 가이드(`docs/guides/setup-008·009·012`)가 별도 PR로 준비됨.
 
 ## 3. 작업 중 브랜치와 worktree
@@ -40,9 +41,8 @@ laterbox(나중에 읽기 서비스)의 인수인계 문서다. Claude Code 할�
 5. Task 015: 역할 분담과 작업 공간 운용 확정.
 
 Claude가 할 일
-1. Task 011: Hugging Face 공식 모델 카드에서 라이선스 원문 확인.
-2. Task 008·009 설정 초안(`infra-dev`).
-3. Task 016: 0단계 완료 판정. 개발 PC 쪽 도구 버전과 Claude Code·Antigravity CLI·Orca 버전을 기록한다(노트북의 WSL·Docker·Compose 버전은 Task 007에서 이미 DEVLOG에 있음).
+1. Task 008·009 설정 초안(`infra-dev`).
+2. Task 016: 0단계 완료 판정. 개발 PC 쪽 도구 버전과 Claude Code·Antigravity CLI·Orca 버전을 기록한다(노트북의 WSL·Docker·Compose 버전은 Task 007에서 이미 DEVLOG에 있음).
 
 Antigravity가 이어받을 때: 백엔드 `[B]` Task만 이어받는다. 0단계 Task는 대부분 `[H]`·`[O]`(개발자·운영)이므로 사용자가 직접 지시한 경우에만 한다(`AGENTS.md` 6절 3항).
 
