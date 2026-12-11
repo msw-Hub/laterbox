@@ -10,24 +10,25 @@ laterbox(나중에 읽기 서비스)의 인수인계 문서다. Claude Code 할�
 
 ## 2. 현재 상태
 
-- 0단계(사전 세팅): 8/16 완료. 1단계: 1/16 완료. 필수 합계 9/93(ROADMAP 2절).
-- 완료한 0단계 Task(ROADMAP 기준 ✅): 001, 002, 003, 004, 005, 006, 007, 013.
+- 0단계(사전 세팅): 9/16 완료. 1단계: 1/16 완료. 필수 합계 10/93(ROADMAP 2절).
+- 완료한 0단계 Task(ROADMAP 기준 ✅): 001, 002, 003, 004, 005, 006, 007, 013, 014.
   - 001~004: Claude Code, Antigravity CLI·Orca 설치, Orca 작업 위임 확인, Antigravity 상태줄. DEVLOG에는 완료 기록만 있고 세부 근거는 미확인.
   - 005: 도메인 `laterbox.store`(1년, 갱신 불가, 약 2027-12 만료), Cloudflare Free 등록.
   - 006: 노트북 서버 전원·Wi-Fi(전용 전원 옵션 "laterbox 서버"). Wi-Fi 운영은 결정·반영 완료(R-36).
   - 007: 노트북 Docker Desktop·WSL2 확인.
   - 013: Antigravity가 `AGENTS.md`를 자동으로 읽음 확인, `GEMINI.md`는 두지 않음.
+  - 014: Aside는 무료 요금제로 필요한 곳에 써 본다(DP-08).
 - 1단계 완료 Task: 017(모노레포 구조와 git 저장소) ✅.
 - 진행 중(🔄): Task 011(Hugging Face 모델 카드 원문 확인이 남음), Task 015(리뷰 담당 확정, Orca 병렬 운용 범위, worktree 운용 확인이 남음), 1단계 Task 018(일부 항목 완료).
-- 미착수 0단계 Task: 008, 009, 010, 012, 014, 016.
+- 미착수 0단계 Task: 008, 009, 010, 012, 016. 008·009·012는 설정 초안(`infra/stage0/`)과 가이드(`docs/guides/setup-008·009·012`)가 별도 PR로 준비됨.
 
 ## 3. 작업 중 브랜치와 worktree
 
 - worktree: 메인 `laterbox`(`C:\Users\swmoo\workspace\orca\laterbox`) 하나뿐이다(2026-12-11 `git worktree list` 확인).
-- `feature/laptop-on-demand`: 노트북 운영 방식 변경 묶음(PRD, ROADMAP, DEVLOG, 가이드 006·007, HANDOFF). 아직 커밋하지 않았다. 곧 커밋·PR 예정.
-- `feature/review-rule-align`: 리뷰 규칙 정리(`AGENTS.md`, `.claude/rules/git.md`·`workflow.md`·`docs.md`). 아직 커밋하지 않았다. 곧 커밋·PR 예정.
+- `feature/laptop-on-demand`: 노트북 운영 방식 변경 묶음(PRD, ROADMAP, DEVLOG, 가이드 006·007, HANDOFF). PR #9(2026-12-11).
+- `feature/review-rule-align`: 리뷰 규칙 정리(`AGENTS.md`, `.claude/rules/git.md`·`workflow.md`·`docs.md`). PR #10(2026-12-11).
 - 두 PR 모두 `develop` 대상이다. Gemini(Antigravity) 읽기 검수를 받고, 사용자 허락을 받아 병합한다(`AGENTS.md` 5절).
-- 파일이 속한 브랜치는 위 두 줄과 같다. 두 묶음은 이 문서를 포함해 2026-12-11에 각 브랜치에 커밋하고 PR을 연다. 이후 상태는 `git log`와 PR 목록으로 확인한다.
+- 병합 여부 등 최신 상태는 `git log`와 PR 목록으로 확인한다.
 
 ## 4. 다음 할 일 (순서)
 
@@ -36,8 +37,7 @@ laterbox(나중에 읽기 서비스)의 인수인계 문서다. Claude Code 할�
 2. Task 009: Tailscale 컨테이너 + 관리용 기기 앱 설치.
 3. Task 010: NAS 백업 계정·권한·스냅샷 확인(NAS는 08:00~22:00에만 켜져 있으므로 그 안에서, 가이드 `docs/guides/setup-010-nas-backup-account.md`).
 4. Task 012: Ollama 모델 속도 확인(`qwen3:8b`, `gemma4:e4b`).
-5. Task 014: Aside 구독 제약 확인(가이드 `docs/guides/setup-014-aside.md`).
-6. Task 015: 역할 분담과 작업 공간 운용 확정.
+5. Task 015: 역할 분담과 작업 공간 운용 확정.
 
 Claude가 할 일
 1. Task 011: Hugging Face 공식 모델 카드에서 라이선스 원문 확인.
