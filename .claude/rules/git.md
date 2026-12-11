@@ -71,12 +71,9 @@
 - 원격 저장소를 연결한 뒤부터 적용한다. 연결 전에는 로컬 브랜치 병합으로 대신한다.
 - PR은 `gh pr create --base develop`으로 만든다. base를 지정하지 않으면 기본 브랜치(`main`)가 잡힌다.
 - PR 본문에는 관련 Task 번호, 바꾼 내용, 실행한 테스트와 결과를 적는다.
-- 리뷰는 Antigravity CLI가 맡고, 결과는 Claude가 `docs/REVIEW.md`에 기록한다(DP-05).
-- **병합 전에 반드시 리뷰를 받는다.** PR을 만든 뒤 Orca로 Antigravity에 읽기 검수를 맡긴다. 지시에는 대상 파일(`git diff develop...<브랜치>`), 근거 PRD 절, "파일을 고치지 말고 worker_done으로 보고"를 적는다(`AGENTS.md` 5절).
-- 리뷰 지적 처리(2026-12-11 사용자 결정):
-  - 소규모 건(오타, 숫자·번호 불일치, 문서 간 어긋남, 확인된 사실로 고치는 표현)은 구현 담당이 바로 고치고, 보고와 `REVIEW.md`에 "반영"으로 적는다.
-  - 사용자가 알아야 하거나 판단이 필요한 건(요구사항·범위·설계 결정, PRD 변경, 보안 정책, 일정, 타당성이 애매한 지적)은 고치지 않고 선택지와 추천을 붙여 사용자에게 묻는다.
-- 반영분 커밋과 병합은 각각 묶음안을 보이고 허락을 받은 뒤 한다. 병합은 Squash로 한다(`gh pr merge --squash`).
+- **병합 전 리뷰와 지적 처리는 `AGENTS.md` 5절을 따른다**(원본은 그쪽 하나다). 요약: PR을 만들면 병합 전에 읽기 검수를 맡기고(Claude 구현분은 Antigravity가, Antigravity 구현분은 Claude가), 결과는 Claude가 `docs/REVIEW.md`에 기록한다. 소규모 지적은 바로 고치고 보고하며, 판단이 필요한 지적은 고치지 않고 사용자에게 묻는다. 사용자가 "리뷰 없이"라고 한 PR은 검수를 맡기지 않는다.
+- 반영분 커밋과 병합은 각각 묶음안을 보이고 허락을 받은 뒤 한다.
+- 위 PR 규칙(검수 대상 `git diff develop...<브랜치>`, Squash 병합 `gh pr merge --squash`)은 `feature/*` → `develop` PR 기준이다. `main` 대상 PR(배포 `develop` → `main`, `hotfix/*` → `main`)은 `git diff main...<브랜치>`로 검수하고 Merge commit으로 병합한다("작업 흐름" 절).
 
 ## 에이전트 작업 규칙
 
