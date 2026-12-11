@@ -9,7 +9,7 @@
 | 항목 | 내용 |
 | --- | --- |
 | 근거 문서 | [`docs/PRD.md`](./PRD.md) (요구사항 명세서 v3.2, 이하 "명세서"), [`docs/TECH.md`](./TECH.md) (버전 표·설계 결정, Task 095에서 생성 예정), [`.claude/rules/versions.md`](../.claude/rules/versions.md) (버전 정하기·고정·확인 규칙), [`.claude/rules/docs.md`](../.claude/rules/docs.md) (문서 우선순위: PRD → TECH → ROADMAP → 규칙) |
-| 명세서 버전 | v3.2 (2026-12-11 확정본). 2026-12-12 개발자 결정으로 10장 "개발 순서: 화면 필드표 → API 계약 → 백엔드 우선, 프론트엔드 구현은 4단계 이후" 절, 10장 1단계·6단계 행, 12장 "프론트엔드 기술 스택" 시점(1단계, API 계약을 만들기 전)과 "개발 순서" 행이 바뀌었다(같은 날 처음 반영한 "API 계약 먼저, 프론트엔드 병행"(C안)을 "D-경량"으로 바꿈, 6절 R-40). 문서 제목의 버전 표기는 v3.2 그대로 |
+| 명세서 버전 | v3.2 (2026-12-11 확정본). 2026-12-12 개발자 결정으로 10장 "개발 순서: 화면 필드표 → API 계약 → 백엔드 우선, 프론트엔드 구현은 4단계 이후" 절, 10장 1단계·6단계 행, 12장 "프론트엔드 기술 스택" 시점(1단계, API 계약을 만들기 전)과 "개발 순서" 행이 바뀌었다(같은 날 처음 반영한 "API 계약 먼저, 프론트엔드 병행"(C안)을 "D-경량"으로 바꿈, 6절 R-40). 문서 제목의 버전 표기는 v3.2 그대로. 2026-12-12 개발자 결정으로 1.1(포트폴리오 핵심을 집 노트북 직접 배포·로컬 LLM·NAS 백업과 실제 복구·여러 AI 도구 협업 네 가지로 바꾸고, SSRF·작업 큐는 그 아래에서 푼 문제로 설명), 1.4(검증 목표와 번호는 그대로, 1.1과의 연결 문장만 추가), 12장 "포트폴리오 핵심" 결정 행도 바뀌었다(PR #16). 구현 범위와 3단계 SSRF 끝났다는 기준은 바뀌지 않았다 |
 | 작성일 | 2026-12-11 |
 | 작성 | roadmap-writer 에이전트 (`.claude/agents/roadmap-writer.md`) |
 | 쓰기 대상 | 이 문서 하나. Task별 별도 파일은 두지 않는다 |
@@ -25,7 +25,7 @@
 | `AGENTS.md`, `CLAUDE.md` | 작성됨(2026-12-11). `CLAUDE.md`는 `@AGENTS.md`를 가져온다. Antigravity CLI의 `AGENTS.md` 자동 로드 확인됨(2026-12-11): 검수 때 Antigravity가 세션 시작 시 `AGENTS.md` 전문이 자동 주입된다고 보고(`docs/REVIEW.md`, `AGENTS.md` 7절). `GEMINI.md`는 두지 않는다 |
 | `REVIEW.md` | 2026-12-11 Antigravity 읽기 검수 기록으로 Claude가 생성 (파일 존재 확인, 병합 완료: PR #1 `787e053`. 내용은 이 갱신에서 확인하지 않았다) |
 | `DEVLOG.md` | 생성됨(2026-12-11, 0단계 진행 중 기록) |
-| `HANDOFF.md` | 생성됨(2026-12-11) |
+| `HANDOFF.md` | 생성됨(2026-12-11). 2026-12-12 개발자 결정으로 git에 올리지 않는 로컬 파일로 바뀌었다(`.gitignore`, `AGENTS.md` 6절, `.claude/rules/docs.md`). 메인 worktree에 하나만 두고 지금 상태만 담으며, Claude 메인 세션이 커밋·PR 없이 직접 고친다(인수인계 중에는 Antigravity) |
 | `ANTIGRAVITY-NOTES.md` | 작성됨·병합 완료(2026-12-11, PR #4 `1a8458b`, Task 013 조사 결과 기록). 이 갱신에서 내용은 확인하지 않았다 |
 | `docs/guides/setup-*.md` | 5개 작성됨·병합 완료(2026-12-11, PR #4 `1a8458b`): Task 005·006·007·010·014의 "따라 할 가이드". 2026-12-12 확인: Task 008·009·012 가이드(`setup-008-cloudflare-tunnel.md`, `setup-009-tailscale.md`, `setup-012-ollama-models.md`)도 있다(`git log`의 `ab26b23`, PR #11). 근거 문서가 아니다(`.claude/rules/docs.md`) |
 | `.claude/rules/` | 작성됨: `workflow.md`(승인 후 행동), `git.md`(브랜치·커밋 규칙), `versions.md`(버전 관리 규칙), `docs.md`(문서 체계), `environment.md`, `security.md` |
@@ -116,10 +116,10 @@
 | 개발자 | 초기 세팅, 설계·검증·핵심 판단, 구매·계정·권한 확인 |
 | Claude | Claude Code 메인 세션. 지휘 중심: 계획, 서브에이전트·Antigravity(Orca)에 작업 위임, 결과 확인, 사용자 보고. 구현·기록·검수 결과 처리는 맡기고, 맡길 곳이 없거나 몇 줄짜리 수정만 직접 한다(2026-12-12 개발자 결정, `AGENTS.md` 3절) |
 | `backend-dev` | Claude Code 서브에이전트 `backend-dev`(`.claude/agents/backend-dev.md`). 백엔드 `[B]` Task 구현. 명세서 9.1 "백엔드 구현: Claude Code"의 실행 주체이며, 이 로드맵의 `[B]` Task 담당 "Claude"는 메인 세션 또는 `backend-dev`를 뜻한다 |
-| Antigravity | Antigravity CLI. 읽기 검수(결과는 Orca `worker_done`으로 보고), Claude Code 할당량 소진 시 백엔드 이어받기. 문서 초안: `docs/DEVLOG.md`·`docs/HANDOFF.md`, 사용자가 맡긴 `docs/guides/` 문서를 메인 worktree의 현재 작업 브랜치에서 직접 쓴다(`AGENTS.md` 4절 "메인 worktree 문서 초안", 2026-12-12 개발자 결정). 2026-12-12 개발 순서 결정(명세서 10장)에 따라 화면 필드표(Task 099)·API 계약(Task 097) 초안을 사용자 지정 작업으로 맡는다(`laterbox-ag`, `feature/ag-*`, Task 015 결정). 그 초안은 Claude가 검수한다(9.1) |
+| Antigravity | Antigravity CLI. 읽기 검수(결과는 Orca `worker_done`으로 보고), Claude Code 할당량 소진 시 백엔드 이어받기. 문서 초안: `docs/DEVLOG.md`, 사용자가 맡긴 `docs/guides/` 문서를 메인 worktree의 현재 작업 브랜치에서 직접 쓴다(`AGENTS.md` 4절 "메인 worktree 문서 초안", 2026-12-12 개발자 결정. `docs/HANDOFF.md`는 같은 날 로컬 파일로 바뀌어 초안 대상에서 빠졌고, 인수인계 중에만 `AGENTS.md` 6절대로 쓴다). 2026-12-12 개발 순서 결정(명세서 10장)에 따라 화면 필드표(Task 099)·API 계약(Task 097) 초안을 사용자 지정 작업으로 맡는다(`laterbox-ag`, `feature/ag-*`, Task 015 결정). 그 초안은 Claude가 검수한다(9.1) |
 | `frontend-dev` | Claude Code 서브에이전트 `frontend-dev`(`.claude/agents/frontend-dev.md`). 프론트엔드 구현(클론 스킬 활용). 결정됨(2026-12-11, 명세서 9.1 반영). 2026-12-12 개발 순서 결정(D-경량)에 따라 1~3단계에서는 돌리지 않고, 4단계 이후(목록·읽기·검색·삭제 API가 생긴 뒤) 화면 구현을 시작한다. 백엔드 작업과 동시에 진행할 때만 `laterbox-fe` worktree를 쓴다(`AGENTS.md` 4절) |
 | `infra-dev` | Claude Code 서브에이전트 `infra-dev`(`.claude/agents/infra-dev.md`). 운영 스크립트·설정 초안: Docker Compose 서비스 정의, 백업·버전 확인 스크립트, Tunnel·Serve·작업 스케줄러 설정 초안. 초기 세팅(DP-11)과 노트북·NAS·계정에서 직접 하는 작업은 개발자. 근거: 명세서 9.1 "운영 스크립트" 행(6절 R-26 결정됨) |
-| `doc-writer` | Claude Code 서브에이전트 `doc-writer`(`.claude/agents/doc-writer.md`). ANTIGRAVITY-NOTES, 복구 런북, README 초안. DEVLOG·HANDOFF는 Antigravity를 쓸 수 없을 때만 (`.claude/rules/docs.md`, 2026-12-12) |
+| `doc-writer` | Claude Code 서브에이전트 `doc-writer`(`.claude/agents/doc-writer.md`). ANTIGRAVITY-NOTES, 복구 런북, README 초안. DEVLOG는 Antigravity를 쓸 수 없을 때만. `docs/HANDOFF.md`는 로컬 파일로 Claude 메인 세션이 직접 고친다 (`.claude/rules/docs.md`, 2026-12-12) |
 | `review-handler` | Claude Code 서브에이전트 `review-handler`(`.claude/agents/review-handler.md`, 2026-12-12 추가). Antigravity 검수 보고 대조, 소규모 건 반영(그 PR 브랜치), `docs/REVIEW.md` 기록, 판단 필요 건 요약. 검수자가 아니라 검수 결과 처리 담당이며 커밋·병합은 하지 않는다(`AGENTS.md` 5절) |
 | `roadmap-writer` | Claude Code 서브에이전트 `roadmap-writer`(`.claude/agents/roadmap-writer.md`). 이 로드맵 작성·갱신 |
 
@@ -1194,7 +1194,7 @@
 | --- | --- | --- | --- |
 | A-01 | 모노레포 구조: `backend/`(Spring Boot), `frontend/`, `infra/`(docker-compose·스크립트), `docs/` | 사용자가 이전 프로젝트와 비슷한 구조를 원함 (호출 프롬프트). 결정됨(2026-12-11): 개발자가 이 구조로 확정 | 017 |
 | A-02 | 백엔드 빌드 도구는 Gradle (`.\gradlew.bat`) | `.claude/agents/roadmap-writer.md`·`backend-dev.md`의 표기. 명세서에는 없음 | 020 |
-| A-03 | 기록 문서 위치: `docs/DEVLOG.md`, `docs/HANDOFF.md`, `docs/REVIEW.md`, `docs/ANTIGRAVITY-NOTES.md`, `docs/RECOVERY_RUNBOOK.md` | `.claude/agents/doc-writer.md`의 기본값. 명세서는 파일명만 정함. 결정됨(2026-12-11): 그대로 둔다 | 018 |
+| A-03 | 기록 문서 위치: `docs/DEVLOG.md`, `docs/HANDOFF.md`, `docs/REVIEW.md`, `docs/ANTIGRAVITY-NOTES.md`, `docs/RECOVERY_RUNBOOK.md` | `.claude/agents/doc-writer.md`의 기본값. 명세서는 파일명만 정함. 결정됨(2026-12-11): 그대로 둔다. 2026-12-12: `docs/HANDOFF.md`는 위치 그대로 git 미추적(`.gitignore`) | 018 |
 | A-04 | Docker Compose 파일 위치 `infra/docker-compose.yml` | A-01 구조에서 유추 | 021 |
 | A-05 | 원격 Git 저장소를 둔다 | IC-11(Git으로 노트북에 배포)에 필요. 결정됨(2026-12-11): GitHub 비공개 저장소 `msw-Hub/laterbox`(`origin`) | 017 |
 
@@ -1332,3 +1332,4 @@
 | 2026-12-12 | PR #13 Gemini 검수 소규모 지적·개발자 결정 반영: 2절 1단계 메모에 Task 097 추가. Task 008·009·012·015 결과 줄의 "doc-writer 갱신 중"을 "DEVLOG에 기록됨"으로. Task 008 CNAME 항목을 DEVLOG와 맞춤(Proxied로 판단, DNS·Always Use HTTPS 화면은 직접 보지 않음), 실패 사례 1건(Networks → Routes 오진입, 가이드 008 1절 5번 보완으로 해결) 기록, 포트 포워딩 항목은 [ ] 유지. Task 015 병렬 운용 문구 분리. R-42 본문을 "화면 필드표·API 계약 문서 확정"으로. Task 016 🔄: 008·009 재확인은 당일 결과로 갈음 [x], `docker ps` PORTS 확인은 `docker compose config`(PR #11)로 갈음 [x], 개발 PC 버전 기록 [x], 포트 포워딩 없음·Task 012 미보고 2건(`docker volume ls`, 측정 당시 전원 상태) 확인 대기, DEVLOG 정리·검수는 진행 중(최종 판정은 Task 010 후). R-42·R-43·R-44는 열린 채로 둠. 진행 숫자 변화 없음(0단계 14/16, 합계 15/96) |
 | 2026-12-12 | 개발자 결정·확인 반영(명세서 10장 1단계 끝났다는 기준·개발 순서 절 변경): R-42 결정됨(화면 필드표·API 계약 확정을 1단계 통과 기준에 넣음 — 2절·1단계 머리글 기준 문구, Task 030 항목을 판정 기준으로, 완료 기준 갱신), R-43 결정됨(프론트 구현은 3단계 완료 판정 Task 053 뒤, 3.1a·묶음 진행 규칙 확정 표기, Task 076 선행 053 유지), R-44 결정됨(화면 필드표는 `docs/SCREENS.md`, Task 099 저장 위치 항목 [x]·완료 기준, Task 097 초안·완료 기준에 SCREENS.md 참조, 1절 현재 상태 표·묶음 목표 갱신). 0단계: Task 008 포트 포워딩 항목 [x], Task 016 포트 포워딩 없음·Task 012 미보고 2건(`docker volume ls` named volume, 측정 때 충전기 연결·"laterbox 서버" 전원 옵션) [x], Task 012 결과 줄 보완, Task 016 남은 것(Task 010 후 최종 판정, 이 PR 병합) 명시. 진행 숫자 변화 없음(0단계 14/16, 1단계 1/19, 합계 15/96) |
 | 2026-12-12 | 개발자 결정(PR #14) 역할 표기 반영: 1절 `.claude/agents/`에 `review-handler` 추가·모델 표기(나머지 5개 sonnet). 3.4 리뷰 흐름의 REVIEW 기록 주체를 "Claude 쪽(보통 `review-handler`)"으로, 단계별 리뷰 Task의 "Claude가 기록" 뜻 명시. 3.5 Claude를 지휘 중심으로, Antigravity에 DEVLOG·HANDOFF·`docs/guides/` 초안(메인 worktree, `AGENTS.md` 4절) 추가(Task 099·097 초안의 `laterbox-ag` 결정은 유지), `doc-writer`를 ANTIGRAVITY-NOTES·런북·README와 Antigravity 불가 시 DEVLOG·HANDOFF로, `review-handler` 행 추가, 서브에이전트 모델 줄 갱신. Task 074 DEVLOG 기록 담당 표기 갱신. 진행 숫자 변화 없음(0단계 14/16, 합계 15/96) |
+| 2026-12-12 | 개발자 결정 반영. (1) HANDOFF 로컬 전환(`AGENTS.md` 6절, `.claude/rules/docs.md`, `.gitignore`): 1절 `HANDOFF.md` 행에 git 미추적·지금 상태만·Claude 메인 세션 직접 수정 표기, 3.5 Antigravity 문서 초안 대상에서 HANDOFF 제외(DEVLOG와 사용자가 맡긴 `docs/guides/`만), `doc-writer` 행에서 HANDOFF 제외, 6절 A-03에 git 미추적 덧붙임(위치 그대로). (2) 1절 명세서 버전 행에 PRD 1.1·1.4·12장 "포트폴리오 핵심" 행 변경(PR #16) 기록. 구현 범위·3단계 SSRF 기준은 그대로. 진행 숫자 변화 없음(0단계 14/16, 합계 15/96) |

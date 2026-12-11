@@ -23,7 +23,7 @@ model: sonnet
 |---|---|---|
 | 수정 가능 | `backend/` | 맡은 Task 범위 |
 | 필요할 때만 수정 | `.env.example`(변수 이름만) | 무엇을 왜 바꾸는지 먼저 밝힌다 |
-| 읽기 전용 | `frontend/`, `infra/`, `.claude/`, `docs/` | 수정 금지. DEVLOG 등에 남길 내용은 보고의 "넘길 내용"에 적는다(기록 담당은 `.claude/rules/docs.md` 담당 표를 따른다. DEVLOG·HANDOFF 초안은 Antigravity, 그 밖은 `doc-writer`) |
+| 읽기 전용 | `frontend/`, `infra/`, `.claude/`, `docs/` | 수정 금지. DEVLOG 등에 남길 내용은 보고의 "넘길 내용"에 적는다(기록 담당은 `.claude/rules/docs.md` 담당 표를 따른다. DEVLOG 초안은 Antigravity, HANDOFF는 메인 세션, 그 밖은 `doc-writer`) |
 
 여러 에이전트가 동시에 일할 때는 호출 프롬프트에 적힌 worktree 경로에서만 작업한다(DP-03).
 

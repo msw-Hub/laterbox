@@ -40,7 +40,7 @@ Claude와 Antigravity가 같은 기준으로 쓰도록 여기에 둔다. `.claud
 | 개발자 | 설계·검증·핵심 판단, 테스트 시나리오 확정(DP-06), 초기 세팅(DP-11), 승인 | — |
 | Claude Code (메인 세션) | 지휘: 계획, 서브에이전트·Antigravity에 작업 위임, 결과 확인, 사용자 보고. 구현·기록·검수 결과 처리는 직접 하지 않고 맡긴다(2026-12-12 사용자 결정, 메인 컨텍스트 절약). 맡길 곳이 없거나 몇 줄짜리 수정이면 직접 한다 | 사용자 승인 없는 실행 |
 | Claude 서브에이전트 | `backend-dev`(백엔드), `frontend-dev`(프론트), `infra-dev`(운영), `doc-writer`(기록), `roadmap-writer`(로드맵), `review-handler`(검수 결과 처리·`docs/REVIEW.md` 기록, 5절) — 정의는 `.claude/agents/` | 맡은 작업 공간 밖 수정, 리뷰 |
-| Antigravity CLI | 읽기 검수(Claude 결과물 리뷰), 문서 초안(`docs/DEVLOG.md`·`docs/HANDOFF.md`, 사용자가 맡긴 `docs/guides/` 문서. 4절 "메인 worktree 문서 초안"), 자잘한 작업(조사, 단순 수정), Claude 할당량 소진 시 작업 이어받기(6절) | 리뷰하면서 코드 고치기(DP-05), 위임 범위 밖 작업 |
+| Antigravity CLI | 읽기 검수(Claude 결과물 리뷰), 문서 초안(`docs/DEVLOG.md`, 사용자가 맡긴 `docs/guides/` 문서. 4절 "메인 worktree 문서 초안"), 자잘한 작업(조사, 단순 수정), Claude 할당량 소진 시 작업 이어받기(6절) | 리뷰하면서 코드 고치기(DP-05), 위임 범위 밖 작업 |
 
 - Antigravity가 구현한 부분은 Claude가 리뷰한다(9.1).
 - 리뷰어는 코드를 고치지 않는다. 지적만 하고, 반영은 구현 담당이 한다(DP-05).
@@ -58,7 +58,7 @@ git 저장소를 만든 뒤 적용한다. 브랜치 규칙은 `.claude/rules/git
 - **한 worktree에는 한 번에 한 주체만 쓴다.** 같은 브랜치를 두 worktree에서 동시에 체크아웃하지 않는다.
 - worktree는 Orca가 만들게 한다(`worker-start --worktree new-child --name <이름>`). 직접 `git worktree add`로 만들지 않는다.
 - **읽기 검수는 worktree를 따로 두지 않는다.** Antigravity는 검수 대상 파일을 읽기만 한다.
-- **메인 worktree 문서 초안(2026-12-12 사용자 결정).** Antigravity가 `docs/DEVLOG.md`·`docs/HANDOFF.md`·사용자가 맡긴 `docs/guides/` 문서 초안을 쓸 때는 `laterbox-ag`를 만들지 않고 메인 worktree의 현재 작업 브랜치에서 그 파일만 고친다. 조건: Claude가 지시를 보낸 뒤 결과 보고(`worker_done`)를 받을 때까지 메인 worktree를 고치지 않는다(한 worktree 한 주체). Antigravity는 브랜치를 바꾸지 않고, 커밋하지 않으며, 지시에 적힌 파일 밖은 고치지 않는다. Claude는 `git diff`로 확인한 뒤 커밋 묶음안을 올린다. 인수인계 중(6절)에는 6절 3항의 문서 제한이 우선한다.
+- **메인 worktree 문서 초안(2026-12-12 사용자 결정).** Antigravity가 `docs/DEVLOG.md`·사용자가 맡긴 `docs/guides/` 문서 초안을 쓸 때는 `laterbox-ag`를 만들지 않고 메인 worktree의 현재 작업 브랜치에서 그 파일만 고친다. 조건: Claude가 지시를 보낸 뒤 결과 보고(`worker_done`)를 받을 때까지 메인 worktree를 고치지 않는다(한 worktree 한 주체). Antigravity는 브랜치를 바꾸지 않고, 커밋하지 않으며, 지시에 적힌 파일 밖은 고치지 않는다. Claude는 `git diff`로 확인한 뒤 커밋 묶음안을 올린다. 인수인계 중(6절)에는 6절 3항의 문서 제한이 우선한다.
 
 ## 5. 리뷰 흐름 (DP-05)
 
@@ -83,6 +83,8 @@ git 저장소를 만든 뒤 적용한다. 브랜치 규칙은 `.claude/rules/git
 ## 6. 인수인계: Claude 할당량이 소진될 때 (DP-02, DP-12)
 
 할당량이 완전히 바닥나면 Claude는 문서를 쓸 수 없다. 그래서 **미리 써 두는 것**이 원칙이다.
+
+**`docs/HANDOFF.md`는 git에 올리지 않는 로컬 파일이다(2026-12-12 사용자 결정, `.gitignore`).** 커밋·PR·검수 없이 바로 고친다. 같은 PC의 메인 worktree(`laterbox`)에 하나만 두고, 다른 worktree에서 일하는 에이전트도 이 파일을 읽고 쓴다. 담는 것은 지금 상태(브랜치·worktree, 진행 중인 Task, 다음 할 일, 커밋 안 된 변경, 주의할 점)뿐이다. 결정·진행 숫자는 ROADMAP·PRD에, 남길 만한 인수인계 사례와 결과는 `docs/DEVLOG.md`에 적는다. 파일이 없으면 새로 만든다.
 
 **Claude가 평소에 하는 것**
 1. Task를 하나 끝낼 때마다 `docs/HANDOFF.md`를 최신으로 유지한다(작업 중 브랜치·worktree, 진행 중인 Task 번호, 다음 할 일 순서, 주의할 점, 건드리면 안 되는 것).
