@@ -1,0 +1,26 @@
+﻿# 비밀 값·키 (security.md)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+age-key*.txt
+
+# 백업·덤프 (PRD 7.1)
+*.age
+*.dump
+*.backup
+backups/
+
+# 빌드 결과물
+.gradle/
+build/
+out/
+node_modules/
+dist/
+
+# IDE·개인 설정
+.idea/
+*.iml
+.vscode/
+.claude/settings.local.json

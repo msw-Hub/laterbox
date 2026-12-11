@@ -1,0 +1,29 @@
+# 문서 체계와 갱신 규칙
+
+## 근거 우선순위
+
+문서끼리 어긋나면 아래 순서로 따른다. 임의로 고르지 말고 어긋난 곳을 사용자에게 올린다.
+
+1. `docs/PRD.md` — 요구사항 명세서. 기능·보안·운영 요구사항과 수용 기준의 단일 기준
+2. `docs/TECH.md` — 버전 표와 PRD에 없는 설계 결정 (1단계 Task 095에서 생성)
+3. `docs/ROADMAP.md` — 단계·Task 진행표와 완료 기준
+4. `AGENTS.md`, `.claude/rules/*.md` — 작업 방식 규칙
+
+## 문서와 담당
+
+| 문서 | 역할 | 고치는 주체 |
+|---|---|---|
+| `docs/PRD.md` | 요구사항 기준 | 개발자. AI는 승인받은 수정만 한다 |
+| `docs/TECH.md` | 버전 표, 설계 결정 | Claude (승인 후) |
+| `docs/ROADMAP.md` | 진행표 | `roadmap-writer` 에이전트 |
+| `docs/REVIEW.md` | 리뷰 기록 (DP-05) | Antigravity 검수 결과를 Claude가 기록 (`AGENTS.md` 참고) |
+| `docs/DEVLOG.md`, `docs/HANDOFF.md`, `docs/ANTIGRAVITY-NOTES.md`, `docs/RECOVERY_RUNBOOK.md`, `README.md` | 기록·인수인계 | `doc-writer` 에이전트 |
+| `docs/guides/` | 사용자가 요청한 설명·학습 문서. 근거 문서가 아니다 | 요청받은 에이전트 |
+
+## 갱신 규칙
+
+- **PRD가 바뀌면 ROADMAP을 같이 맞춘다.** PRD 수정이 끝나면 `roadmap-writer`로 영향받는 Task를 갱신할지 사용자에게 묻는다.
+- 결정이 나면 결정된 곳에 날짜와 함께 남긴다(예: PRD 12장 "결정(2026-12-11): …", ROADMAP 리스크 절 "결정됨"). 기존 항목은 지우지 않고 결정됨으로 표시한다.
+- PRD에 없는 기능·수치·일정을 다른 문서에 지어내지 않는다. 필요하면 "확인 필요"로 두고 사용자에게 올린다.
+- 문서 파일명은 영어로 짓는다(예: `ROADMAP.md`, `HANDOFF.md`). 문서 본문은 한국어로 쓴다.
+- 문서에 비밀번호, 토큰, 개인키, URL의 인증 정보, 개인 이메일을 쓰지 않는다(`security.md`).

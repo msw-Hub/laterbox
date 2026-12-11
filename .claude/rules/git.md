@@ -1,0 +1,82 @@
+> laterbox의 브랜치 전략과 커밋·병합 규칙이다. Git Flow를 1인 개발에 맞게 줄였다(release 브랜치 없음).
+> 커밋·푸시·PR·병합·태그·브랜치 삭제는 사용자가 요청할 때만 한다.
+> 근거: 명세서 DP-03(에이전트별 worktree), DP-09(한국어 Conventional Commits), IC-11(개발 PC에서 개발하고 Git으로 노트북에 배포).
+
+## 브랜치
+
+| 브랜치 | 역할 | 만드는 곳 | 합치는 곳 | 배포 |
+|---|---|---|---|---|
+| `main` | 노트북 서버에 배포된 상태. 초기 세팅 이후에는 직접 커밋하지 않는다 | — | — | 노트북에서 `main`을 받아 배포 |
+| `develop` | 개발 통합. 항상 개발 PC에서 문제없이 기동되는 상태를 유지한다 | `main` (초기 세팅 직후 1회) | `main` (배포할 때) | 배포하지 않음 |
+| `feature/*` | 기능 개발, 문서 작업 | `develop` | `develop` | 없음 |
+| `hotfix/*` | 운영 중 긴급 수정 | `main` | `main`과 `develop` 둘 다 | `main` 병합 후 노트북 배포 |
+
+- **초기 세팅**: 저장소 생성, 폴더 골격, 문서(`docs/`, `.claude/`, `AGENTS.md`)까지는 `main`에 바로 커밋한다. 그 직후 `main`에서 `develop`을 만들고, 이후 모든 개발은 `develop` 기준으로 진행한다.
+- `main`과 `develop`에는 직접 커밋하지 않는다. 항상 작업 브랜치에서 합친다.
+
+## 브랜치 이름
+
+- 형식: `{종류}/{Task번호}-{짧은-설명}` (소문자 kebab-case, 영문)
+- Task 번호는 `docs/ROADMAP.md`의 `Task XXX` 세 자리 번호를 쓴다. 여러 Task를 묶으면 첫 번호를 쓴다. 해당 Task가 없으면 생략한다.
+- 예: `feature/021-job-queue-claim`, `feature/035-ssrf-address-classifier`, `hotfix/session-cookie-secure`
+- 문서만 고치는 작업도 `feature/`를 쓴다 (예: `feature/docs-roadmap`).
+
+## 에이전트별 worktree (DP-03)
+
+- 여러 에이전트(Claude Code 세션, 서브에이전트, Antigravity CLI)가 동시에 코드를 고칠 때는 에이전트마다 git worktree를 나눠 작업 공간이 겹치지 않게 한다.
+- worktree 하나에 작업 브랜치 하나를 둔다. 같은 브랜치를 두 worktree에서 동시에 체크아웃하지 않는다.
+- Orca로 워커를 띄울 때는 `--worktree new-child --name <짧은-이름>`으로 worktree를 만들게 하고, 직접 `git worktree add`로 만들지 않는다.
+- 읽기 검수만 하는 에이전트(리뷰어)는 별도 worktree가 필요 없다. 리뷰어는 코드를 고치지 않고 `REVIEW.md`에만 쓴다(DP-05).
+- 할당량 소진으로 작업을 넘길 때는 같은 브랜치를 이어받기 전에 `HANDOFF.md`를 먼저 갱신한다(DP-02, DP-12).
+
+## 작업 흐름
+
+**기능 개발 (feature)**
+1. `develop`을 최신으로 받은 뒤 `feature/*`를 만든다.
+2. 작업 단위로 커밋한다.
+3. `develop` 대상 PR을 연다(원격 저장소 연결 후). 테스트가 통과해야 병합한다.
+4. **Squash merge**로 병합한다. `develop` 이력은 기능 단위 커밋 하나씩 남는다. 브랜치 삭제는 별도로 요청받은 경우에만 한다.
+
+**배포 (develop → main)**
+1. `develop`이 개발 PC에서 기동되고 테스트가 통과하며 해당 단계의 완료 기준(ROADMAP)을 만족하면 `main` 대상 PR을 연다.
+2. **Merge commit**으로 병합한다(이력 보존).
+3. 노트북에서 `main`을 받아 서비스를 다시 띄운다. 노트북에서 직접 코드를 고치지 않는다(IC-11).
+4. 공개 도메인 접속, 로그인, 데모 계정 확인 등 스모크 확인 뒤 `main`에 태그를 단다.
+
+**긴급 수정 (hotfix)**
+1. `main`에서 `hotfix/*`를 만든다.
+2. 수정 후 `main` 대상 PR을 열어 병합한다(Merge commit). 노트북에 배포한다.
+3. 같은 수정을 `develop`에도 반영한다. 빠뜨리면 다음 배포 때 수정이 사라진다.
+4. 패치 버전 태그를 단다.
+
+## 태그
+
+- `main`에만 단다. 형식: `vMAJOR.MINOR.PATCH`
+- 첫 공개 배포(6단계 완료)를 `v0.1.0`으로 하고, 이후 기능 배포는 MINOR, hotfix는 PATCH를 올린다.
+- 태그는 배포 확인을 마친 뒤 병합 커밋 해시를 지정해 단다(`git tag -a v0.1.0 -m "v0.1.0" <해시>`).
+
+## 커밋 메시지
+
+- 한국어, Conventional Commits, 이모지 없음 (DP-09).
+- 형식: `{type}({scope}): {요약}` — scope는 `backend`, `frontend`, `infra`, `docs`, `ci` 중 하나 또는 생략.
+- type: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `build`, `perf`, `style`
+- 예: `feat(backend): 작업 큐 claim 쿼리 추가`, `fix(infra): 백업 스크립트 종료 코드 확인 누락 수정`
+- Squash merge 커밋 메시지도 같은 형식으로 쓰고, PR 번호를 끝에 붙인다(예: `(#12)`).
+- 커밋에 Claude 서명(`Co-Authored-By`)은 넣지 않는다. 어떤 에이전트가 무엇을 했는지는 README에 기록한다(DP-10).
+- 커밋 메시지·커밋 내용에 비밀번호, 토큰, 개인키, URL의 인증 정보를 넣지 않는다.
+
+## PR
+
+- 원격 저장소를 연결한 뒤부터 적용한다. 연결 전에는 로컬 브랜치 병합으로 대신한다.
+- PR은 `gh pr create --base develop`으로 만든다. base를 지정하지 않으면 기본 브랜치(`main`)가 잡힌다.
+- PR 본문에는 관련 Task 번호, 바꾼 내용, 실행한 테스트와 결과를 적는다.
+- 리뷰는 Antigravity CLI가 맡고 결과는 `REVIEW.md`에 남긴다(DP-05). 리뷰 지적은 사람이 판단해 반영한다.
+- 병합은 사용자가 요청할 때 Squash로 한다(`gh pr merge --squash`).
+
+## Claude 작업 규칙
+
+- 새 작업을 시작할 때 현재 브랜치를 확인하고, `main`이나 `develop`이면 위 규칙대로 작업 브랜치를 먼저 만든다(브랜치 생성도 승인 후, `workflow.md`).
+- feature는 `develop`에서, hotfix는 `main`에서 만든다.
+- 커밋, 푸시, PR 생성, 병합, 브랜치 삭제, 태그는 사용자가 요청할 때만 한다.
+- hotfix를 `main`에 병합했다면 `develop` 반영이 남아 있는지 사용자에게 알린다.
+- `.env`, 개인키, 백업 파일(`*.age`), 덤프 파일은 커밋하지 않는다. 발견하면 커밋 전에 사용자에게 알린다.

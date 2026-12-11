@@ -1,0 +1,46 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+공통 규칙의 원본은 `AGENTS.md`다(PRD DP-01). 아래는 Claude Code에만 해당하는 내용이다.
+
+@AGENTS.md
+
+## 규칙 파일 (`.claude/rules/`)
+
+| 파일 | 내용 |
+|---|---|
+| `workflow.md` | 승인 후 행동, 작업 주체는 사용자가 정함, 새 에이전트·스킬이 로드되지 않으면 재시작 요청 |
+| `docs.md` | 문서 체계, 근거 우선순위, 문서별 담당, 갱신 규칙 |
+| `git.md` | 브랜치·worktree·커밋·PR·배포 규칙 |
+| `security.md` | 비밀 값, 애플리케이션 보안 요약, 사람의 장비·계정 접근 금지 |
+| `environment.md` | 개발 PC·노트북·NAS 구분, PowerShell 5.1 함정, Docker, 에이전트 도구 함정 |
+| `versions.md` | 버전 정하기·고정하기·확인하기, 에이전트가 기억으로 버전을 쓰지 않기 |
+
+`backend.md`, `frontend.md`, `testing.md`는 아직 없다. 백엔드 버전 선정(ROADMAP Task 095), 프론트 스택 결정(Task 074) 뒤에 만든다.
+
+## 서브에이전트 (`.claude/agents/`)
+
+| 에이전트 | 쓰는 때 | 작업 공간 |
+|---|---|---|
+| `roadmap-writer` | `docs/ROADMAP.md` 작성·갱신, PRD 변경 후 재정렬 | `docs/ROADMAP.md`만 |
+| `backend-dev` | `[B]` Task 구현, "계획만" 호출로 설계 계획 받기 | `backend/` |
+| `frontend-dev` | `[F]` Task 구현(클론 스킬), 브라우저 확인 | `frontend/` |
+| `infra-dev` | `[O]` Task의 Compose·Ollama·백업 스크립트 작성. 초기 세팅은 명령 제안만 | `infra/` |
+| `doc-writer` | DEVLOG, HANDOFF, ANTIGRAVITY-NOTES, 복구 런북, README | 기록 문서만 |
+
+- 모든 에이전트의 기본 모델은 opus다.
+- 읽기 검수(리뷰)용 Claude 에이전트는 두지 않는다. 검수는 Antigravity가 맡는다(`AGENTS.md` 5절).
+- 에이전트를 쓰기 전에 계획에 "누가 할지"를 적고 승인받는다(`workflow.md`).
+
+## Orca로 Antigravity에 맡길 때
+
+- 지시문은 파일로 만들어 `orca orchestration worker-start --environment local --spec-file <파일> --agent antigravity`로 넘긴다. 열려 있는 Antigravity 창을 쓰려면 `--terminal <handle>`을 붙인다(`orca terminal list`로 확인).
+- 검수 지시에는 대상 파일, 근거 PRD 절, "파일을 고치지 말고 결과를 worker_done으로 보고"를 적는다.
+- Antigravity의 허락 요청은 거절(`orchestration deny`)만 할 수 있다. 허락이 필요하면 사용자에게 Antigravity 창에서 허락해 달라고 알린다.
+- `deny --reason`처럼 파일로 넘길 수 없는 인자에는 큰따옴표를 넣지 않는다(PowerShell 5.1).
+
+## 인수인계 대비
+
+- Task를 하나 끝낼 때마다 `docs/HANDOFF.md`를 갱신하는 것을 계획에 포함한다(`AGENTS.md` 6절). 실제 작성은 `doc-writer`에 맡기거나 직접 한다.
+- 사용자가 사용량이 높다고 알리면 안전한 지점에서 멈추고 `HANDOFF.md`를 최종 갱신한다.
