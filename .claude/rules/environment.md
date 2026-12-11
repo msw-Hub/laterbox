@@ -18,6 +18,7 @@
 - **네이티브 프로그램 인자에 큰따옴표가 들어가면 깨진다.** 긴 텍스트는 파일로 넘긴다(예: Orca `--spec-file`, `--body-file`, `git commit -F`).
 - **네이티브 프로그램 사이의 바이너리 파이프가 깨진다.** `pg_dump | age`처럼 바이너리를 파이프로 넘기는 일은 컨테이너 안(bash)에서 한다(PRD 7.1, IC-12).
 - **한글이 들어간 `.ps1`은 UTF-8 BOM으로 저장한다.** BOM이 없으면 PowerShell 5.1이 시스템 코드 페이지(CP949)로 읽어 한글이 깨진다.
+- **git 설정 파일(`.gitignore`, `.gitattributes`)은 BOM 없이 저장한다.** BOM이 있으면 git이 첫 줄을 주석으로 알아보지 못한다(`is not a valid attribute name` 경고). PowerShell 5.1의 `Out-File -Encoding utf8`·`Set-Content -Encoding utf8`은 BOM을 붙이므로 이 파일들에는 쓰지 않는다.
 - `Set-Content`·`Add-Content`는 기본 인코딩이 ANSI다. 다른 도구가 읽을 파일은 `-Encoding utf8`을 붙인다.
 - 표준 입력으로 받은 UTF-8 JSON은 `[Console]::In` 대신 UTF-8 `StreamReader`로 읽는다.
 
