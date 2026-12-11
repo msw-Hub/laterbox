@@ -18,6 +18,8 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 |---|---|---|---|
 | 001~004 | Claude Code, Antigravity CLI·Orca 설치, Orca 작업 위임 확인, Antigravity 상태줄 | PASS (완료) | 완료 기록만 확인. 세부 근거는 미확인 |
 | 005 | 도메인 구매와 Cloudflare 등록 | PASS | 아래 Task 005 |
+| 006 | 노트북 서버 전원·Wi-Fi | PASS | 아래 Task 006 |
+| 007 | Docker Desktop·WSL2 실행 환경 | PASS | 아래 Task 007 |
 | 011 | 요약 모델 후보 선정 | 진행 중 | 아래 Task 011 |
 | 013 | Antigravity CLI 지침 파일·기능 확인 | PASS | 아래 Task 013 |
 
@@ -44,6 +46,54 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - Task 008에서 확인할 것: 터널 CNAME 레코드 프록시 켜짐(주황 구름), SSL/TLS "Always Use HTTPS" 켜짐.
 - 로그인 기능(1단계) 이후 Cloudflare "유출된 자격 증명 완화" 기능을 검토한다.
 - 도메인 1년 만료(약 2027-12) 대응.
+
+### Task 006 노트북 서버 전원·Wi-Fi — PASS
+
+- 실행: 개발자가 노트북에서 확인(2026-12-11).
+- Wi-Fi: 5GHz, Intel Wi-Fi 6E AX211. 장치 관리자에 전원 관리 탭이 없고, `Get-NetAdapterPowerManagement`에 Windows가 어댑터를 끄는 항목이 없으며, 전원 옵션에 "무선 어댑터 설정"이 없다. 무선 절전은 바꿀 것이 없다.
+- 전원 옵션: 기본 옵션(SAMSUNG MODE)은 바꾸지 않았다. 복사본으로 프로젝트 전용 옵션 "laterbox 서버"를 만들어 전원 연결 시에만 절전·최대 절전 안 함, 덮개 동작 없음, 화면 10분 뒤 끔을 넣었다. 시험 뒤 원래 옵션으로 되돌렸다.
+- 확인: 덮개를 닫은 상태에서 개발 PC에서 노트북으로 핑 3/3 응답(2~4ms, 손실 0). 30분 시험은 개발자 판단으로 생략했다.
+- 자동 로그인 미사용 확인(IC-04, 2026-12-11): 노트북을 켤 때 지문 또는 PIN 입력이 필요하다. 자동 로그인은 쓰지 않는다. netplwiz에는 "사용자 이름과 암호를 입력해야…" 체크 상자가 보이지 않았다(Windows 11의 "Windows Hello 로그인만 허용" 설정이 켜져 있으면 숨겨진다). 이 설정은 바꾸지 않았다.
+- 배터리 보호(선택): Samsung Settings에서 80%로 켰다.
+
+**측정값**: 핑 응답 시간 2~4ms, 3회 중 손실 0(덮개 닫은 상태).
+
+**실패 사례**
+- 증상: 처음 핑이 모두 시간 초과.
+- 원인: Windows 방화벽이 외부 핑(ICMP)에 기본으로 응답하지 않는다. 개발 PC의 ARP 표에는 노트북이 잡혀 있어 연결 자체는 되어 있었다.
+- 해결: 시험할 때만 ICMPv4 에코 허용 규칙을 넣고 시험 뒤 삭제했다.
+- 추가 메모: 처음에는 가이드의 예시 IP를 그대로 넣어 실패한 일도 있었다. 가이드에 "실제 값을 쓴다"를 보완했다.
+- 증상: 가이드의 netplwiz 안내대로 체크 상자를 찾지 못했다.
+- 원인: Windows Hello 전용 로그인 설정이 켜져 있으면 netplwiz의 해당 체크 상자가 숨겨진다.
+- 해결: 켤 때 로그인 입력(지문 또는 PIN)이 필요한지로 자동 로그인 미사용을 확인했다. 가이드 4절을 보완했다.
+
+**남은 문제**
+- 30분 연속 핑 시험은 하지 않았다(개발자 판단). 장시간 덮개 닫힘 상태의 안정성은 미확인.
+
+### Task 007 Docker Desktop·WSL2 실행 환경 — PASS
+
+- 실행: 개발자가 노트북에서 확인(2026-12-11).
+- 노트북에 Docker Desktop과 WSL2가 이미 설치되어 있었다. 설정은 바꾸지 않았다.
+- `.wslconfig` 없음 → WSL2 기본 상한(전체 메모리의 50%)이 적용된다.
+- `docker run --rm alpine free -m` 결과는 아래 측정값.
+- 노트북 WSL·Docker 버전(2026-12-11, 개발자 실행 결과)
+  - WSL 3.0.5.0, 커널 6.18.58.1-1, WSLg 1.0.79, Windows 10.0.26200.9457.
+  - Docker Desktop 4.99.0 (245822), Docker Engine 29.9.3(API 1.56), Docker Client 29.9.3, containerd v2.4.2, runc 1.5.2, docker context `desktop-linux`.
+  - Docker Compose v5.7.0(`docker compose version`: `Docker Compose version v5.7.0`).
+
+**측정값**: total 15,774MB, used 828MB, available 14,737MB, Swap 4,096MB.
+
+**실패 사례**
+- 증상: 처음 docker 명령이 `open //./pipe/docker_engine: The system cannot find the file specified`로 실패.
+- 원인: Docker Desktop이 꺼져 있었다.
+- 해결: Docker Desktop을 실행한 뒤 성공.
+- 추가 메모: `Test-Path "$env:USERPROFILE.wslconfig"`처럼 경로의 `\`가 빠진 명령으로 확인했다가 다시 확인했다.
+- 증상: 처음 `docker version`이 Client 24.0.7(2023-10 빌드), context `default`(`docker_engine` 파이프)로 나오고 Server는 `Internal Server Error`였다.
+- 원인: 이때 Docker Desktop이 업데이트 중이었다.
+- 해결: 개발자가 Docker Desktop을 업데이트했고(2026-12-11), 업데이트가 끝난 뒤 다시 실행하니 위 버전 값이 나왔다.
+
+**남은 문제**
+- 없음.
 
 ### Task 011 요약 모델 후보 선정 — 진행 중
 
@@ -75,13 +125,17 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 
 ### 0단계 측정값
 
-- 아직 없음(모델 속도·품질은 Task 012·072, 도구 버전은 Task 016).
+- 노트북 WSL2 메모리(Task 007, `docker run --rm alpine free -m`): total 15,774MB, used 828MB, available 14,737MB, Swap 4,096MB. `.wslconfig` 없음(기본 상한).
+- 노트북 핑 응답(Task 006, 덮개 닫은 상태): 3/3 응답, 2~4ms, 손실 0.
+- 노트북 WSL·Docker 버전(Task 007): WSL 3.0.5.0(커널 6.18.58.1-1), Docker Desktop 4.99.0, Docker Engine 29.9.3, Docker Compose v5.7.0, containerd v2.4.2, runc 1.5.2. 자세한 값은 Task 007 절.
+- 모델 속도·품질은 아직 없음(Task 012·072). 개발 PC 쪽 도구 버전은 아직 없음(Task 016).
 
 ### 0단계 남은 문제
 
-- 도구 버전 기록(R-27: Docker·Compose, Claude Code, Antigravity CLI, Orca 버전)은 아직 하지 않았다 → Task 016에서. 버전 값은 미확인.
+- 도구 버전 기록(R-27)은 노트북의 WSL·Docker·Compose 버전은 기록했다(Task 007). Claude Code, Antigravity CLI, Orca 버전과 개발 PC 쪽 버전은 아직 기록하지 않았다 → Task 016에서. 값은 미확인.
 - Task 011 마무리, Task 016 완료 판정.
-- 미완료 0단계 Task 10건(006~012·014~016, ROADMAP 0단계 6/16), R-36(노트북 Wi-Fi 운영, IC-06 반영 대기).
+- 미완료 0단계 Task 8건(008, 009, 010, 011(진행 중), 012, 014, 015(진행 중), 016, 완료 8/16).
+- R-36(노트북 Wi-Fi 운영)은 결정·반영 완료다(PRD IC-06, ROADMAP Task 006, 가이드 006). 남은 문제 아님.
 
 ---
 
@@ -125,6 +179,10 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 2026-12-11 | Gradle 의존성 잠금(lockfile)은 쓰지 않는다 | `.claude/rules/versions.md` |
 | 2026-12-11 | NAS는 08:00~22:00에만 가동 → 백업 예약 시각을 그 안으로 잡고, 덤프 전 NAS 접속을 확인한다 | PRD IC-10, 7.1 |
 | 2026-12-11 | 에이전트 모델: `roadmap-writer`는 opus, 구현·기록 담당은 sonnet(할당량 관리) | `CLAUDE.md` |
-| 2026-12-11 | 노트북 서버는 랜선이 없어 Wi-Fi로 운영(개발자 결정). IC-06의 유선 LAN 기준과 다름. PRD·ROADMAP·가이드 반영은 아직 안 함(대기) | PRD IC-06 |
+| 2026-12-11 | 노트북 서버는 랜선이 없어 Wi-Fi로 운영(개발자 결정). IC-06의 유선 LAN 기준과 다름. PRD IC-06·ROADMAP Task 006·가이드 006에 반영 완료(R-36) | PRD IC-06 |
 | 2026-12-11 | 도메인 `laterbox.store`는 1년 갱신 불가 | 이 문서 Task 005 |
 | 2026-12-11 | `GEMINI.md`는 두지 않는다(Antigravity가 `AGENTS.md`를 자동으로 읽음) | 이 문서 Task 013 |
+| 2026-12-11 | 노트북은 개인용으로 계속 쓰므로 필요할 때와 포트폴리오 시연 때만 서버로 켠다. 기본 설정은 바꾸지 않고 전용 전원 옵션만 쓴다(개발자 결정) | PRD IC-05, IC-07, 11장 |
+| 2026-12-11 | WSL2 메모리는 기본 상한(16GB)을 쓰고 `.wslconfig`는 조정이 필요할 때만 만든다(개발자 결정) | PRD IC-02 |
+| 2026-12-11 | cloudflared와 노트북 쪽 Tailscale은 노트북에 설치하지 않고 Docker 컨테이너로 실행한다. 관리 포트는 호스트에 매핑하지 않는다(개발자 결정) | PRD IC-08, IC-09, SEC-06 |
+| 2026-12-11 | Task 006은 30분 핑 시험 없이 덮개 닫은 상태의 짧은 핑 응답으로 완료(개발자 결정) | 이 문서 Task 006 |

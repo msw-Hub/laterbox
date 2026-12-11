@@ -1,0 +1,85 @@
+# HANDOFF
+
+laterbox(나중에 읽기 서비스)의 인수인계 문서다. Claude Code 할당량이 소진되거나 작업을 다른 에이전트·세션에 넘길 때, 받는 쪽이 이 문서만 읽고 이어갈 수 있게 한다(PRD DP-02, DP-12, `AGENTS.md` 6절). Antigravity CLI가 이어받을 때는 시작 전에 `AGENTS.md`, 이 문서, `docs/ROADMAP.md`의 해당 Task, 관련 `docs/PRD.md` 절을 읽고, `.claude/rules/*.md`도 읽고 따른다.
+
+## 1. 갱신 정보
+
+- 갱신일: 2026-12-11
+- 갱신 주체: `doc-writer`(Claude 서브에이전트)
+- 근거: `docs/ROADMAP.md` 2절·0단계 Task 008~016·6절(R-38, R-39), `docs/DEVLOG.md`, `AGENTS.md`
+
+## 2. 현재 상태
+
+- 0단계(사전 세팅): 8/16 완료. 1단계: 1/16 완료. 필수 합계 9/93(ROADMAP 2절).
+- 완료한 0단계 Task(ROADMAP 기준 ✅): 001, 002, 003, 004, 005, 006, 007, 013.
+  - 001~004: Claude Code, Antigravity CLI·Orca 설치, Orca 작업 위임 확인, Antigravity 상태줄. DEVLOG에는 완료 기록만 있고 세부 근거는 미확인.
+  - 005: 도메인 `laterbox.store`(1년, 갱신 불가, 약 2027-12 만료), Cloudflare Free 등록.
+  - 006: 노트북 서버 전원·Wi-Fi(전용 전원 옵션 "laterbox 서버"). Wi-Fi 운영은 결정·반영 완료(R-36).
+  - 007: 노트북 Docker Desktop·WSL2 확인.
+  - 013: Antigravity가 `AGENTS.md`를 자동으로 읽음 확인, `GEMINI.md`는 두지 않음.
+- 1단계 완료 Task: 017(모노레포 구조와 git 저장소) ✅.
+- 진행 중(🔄): Task 011(Hugging Face 모델 카드 원문 확인이 남음), Task 015(리뷰 담당 확정, Orca 병렬 운용 범위, worktree 운용 확인이 남음), 1단계 Task 018(일부 항목 완료).
+- 미착수 0단계 Task: 008, 009, 010, 012, 014, 016.
+
+## 3. 작업 중 브랜치와 worktree
+
+- worktree: 메인 `laterbox`(`C:\Users\swmoo\workspace\orca\laterbox`) 하나뿐이다(2026-12-11 `git worktree list` 확인).
+- `feature/laptop-on-demand`: 노트북 운영 방식 변경 묶음(PRD, ROADMAP, DEVLOG, 가이드 006·007, HANDOFF). 아직 커밋하지 않았다. 곧 커밋·PR 예정.
+- `feature/review-rule-align`: 리뷰 규칙 정리(`AGENTS.md`, `.claude/rules/git.md`·`workflow.md`·`docs.md`). 아직 커밋하지 않았다. 곧 커밋·PR 예정.
+- 두 PR 모두 `develop` 대상이다. Gemini(Antigravity) 읽기 검수를 받고, 사용자 허락을 받아 병합한다(`AGENTS.md` 5절).
+- 파일이 속한 브랜치는 위 두 줄과 같다. 두 묶음은 이 문서를 포함해 2026-12-11에 각 브랜치에 커밋하고 PR을 연다. 이후 상태는 `git log`와 PR 목록으로 확인한다.
+
+## 4. 다음 할 일 (순서)
+
+개발자가 할 일
+1. Task 008: cloudflared 컨테이너로 테스트 페이지 공개.
+2. Task 009: Tailscale 컨테이너 + 관리용 기기 앱 설치.
+3. Task 010: NAS 백업 계정·권한·스냅샷 확인(NAS는 08:00~22:00에만 켜져 있으므로 그 안에서, 가이드 `docs/guides/setup-010-nas-backup-account.md`).
+4. Task 012: Ollama 모델 속도 확인(`qwen3:8b`, `gemma4:e4b`).
+5. Task 014: Aside 구독 제약 확인(가이드 `docs/guides/setup-014-aside.md`).
+6. Task 015: 역할 분담과 작업 공간 운용 확정.
+
+Claude가 할 일
+1. Task 011: Hugging Face 공식 모델 카드에서 라이선스 원문 확인.
+2. Task 008·009 설정 초안(`infra-dev`).
+3. Task 016: 0단계 완료 판정. 개발 PC 쪽 도구 버전과 Claude Code·Antigravity CLI·Orca 버전을 기록한다(노트북의 WSL·Docker·Compose 버전은 Task 007에서 이미 DEVLOG에 있음).
+
+Antigravity가 이어받을 때: 백엔드 `[B]` Task만 이어받는다. 0단계 Task는 대부분 `[H]`·`[O]`(개발자·운영)이므로 사용자가 직접 지시한 경우에만 한다(`AGENTS.md` 6절 3항).
+
+## 5. 주의할 점
+
+1. 노트북은 개인용이다. 설정을 최소화하고 필요할 때와 포트폴리오 시연 때만 서버로 켠다(PRD IC-05, IC-07).
+2. cloudflared와 노트북 쪽 Tailscale은 노트북에 설치하지 않고 Docker 컨테이너로 실행한다(IC-08, IC-09). 이미지 태그는 `latest` 없이 고정한다.
+3. 관리 포트는 노트북 호스트에 매핑하지 않는다(SEC-06). `docker ps`의 PORTS 열로 확인한다.
+4. NAS는 매일 08:00~22:00에만 켜져 있다(IC-10). 백업 예약과 NAS 확인 작업은 그 시간 안에 한다.
+5. 커밋·PR·병합은 실행 직전에 묶음안(브랜치, 파일, 커밋 메시지)을 보이고 사용자 허락을 받는다(`.claude/rules/git.md`). 병합 전 Antigravity 읽기 검수를 받는다(`AGENTS.md` 5절).
+6. 승인 후 행동: 파일 변경·상태를 바꾸는 명령·다른 에이전트 시작은 계획을 보이고 승인을 받은 뒤에 한다(`.claude/rules/workflow.md`).
+7. PowerShell 5.1 함정(큰따옴표 인자, `;` 연결, 한글 `.ps1`의 BOM, git 설정 파일은 BOM 없이)은 `.claude/rules/environment.md`를 따른다.
+8. 비밀 값(터널 토큰, Tailscale 인증 키 등)은 문서·커밋에 쓰지 않고 `.env` 등 커밋하지 않는 곳에만 둔다(`.claude/rules/security.md`).
+
+## 6. 열린 결정
+
+- R-38: 개발 PC에서 Compose로 띄운 관리 포트를 확인하는 방법(통합 테스트로만 / 같은 Docker 네트워크 컨테이너에서 호출 / `docker-compose.dev.yml`로 `127.0.0.1`에만 매핑). Task 027 착수 전에 개발자가 정한다. 오버라이드를 쓰면 `.claude/rules/environment.md` 갱신이 필요하다.
+- R-39: 컨테이너 프록시 세부 방식(Tailscale 컨테이너의 `TS_SERVE_CONFIG` 대상 주소, 네트워크 구성)은 Task 009 설정 초안에서 확인한다. cloudflared·Tailscale 컨테이너를 본 서비스 Compose에 합치는 시점(Task 021 또는 081)은 개발자 판단이다.
+- README 시연 방법 형식(Task 090): 미정.
+- 그 밖의 알려진 남은 문제: 도메인 약 2027-12 만료 대응, DNSSEC 활성 여부 미확인, 0단계 도구 버전 기록(Task 016). 자세한 내용은 `docs/DEVLOG.md`의 "0단계 남은 문제".
+
+## 7. 건드리면 안 되는 것
+
+1. 가족 NAS, 노트북 서버, 도메인·Cloudflare·Tailscale 계정, Docker Desktop은 사용자 허락 없이 접근·실행·변경하지 않는다(`.claude/rules/security.md`, `environment.md`).
+2. `.env`, 개인키, 백업 파일(`*.age`), 덤프 파일은 커밋하지 않는다. 발견하면 커밋 전에 사용자에게 알린다.
+3. `docs/PRD.md`는 개발자 승인 없이 고치지 않는다. 이어받는 Antigravity는 `ROADMAP.md`, `DEVLOG.md`, `TECH.md`, `REVIEW.md`도 고치지 않고 반영할 내용을 아래 작업 기록에 적는다.
+4. 보안 관련 테스트(SSRF, IDOR, 데모 403)를 건너뛰거나 약하게 바꾸지 않는다.
+
+## 8. Antigravity 작업 기록
+
+Antigravity가 작업을 이어받으면 이 절에만 쓴다(`AGENTS.md` 6절 5항). 항목마다 아래를 적는다.
+
+1. 날짜
+2. Task 번호
+3. 바꾼 파일
+4. 실행한 테스트와 결과(실패 포함)
+5. 남은 일
+6. 다른 문서(`ROADMAP.md`, `DEVLOG.md` 등)에 반영할 내용
+
+(기록 없음)

@@ -1,120 +1,154 @@
-# 가이드: Task 006 노트북 서버 전원·Wi-Fi·업데이트 설정
+# 가이드: Task 006 노트북 서버 전원·Wi-Fi 설정 (필요할 때만 켜기)
 
-이 문서는 ROADMAP Task 006을 개발자가 혼자 끝낼 수 있게 정리한 것이다. 목표는 노트북(갤럭시북3 프로, Windows 11 Home)이 Wi-Fi에 연결된 채 절전·업데이트로 멈추거나 끊기지 않고 계속 켜져 있게 하는 것이다.
+이 문서는 ROADMAP Task 006을 개발자가 혼자 끝낼 수 있게 정리한 것이다. 노트북(갤럭시북3 프로, Windows 11 Home)은 프로젝트가 끝난 뒤에도 개인용으로 쓴다. 그래서 **기본 설정은 바꾸지 않고**, 서버로 켜 둘 때만 쓰는 **프로젝트 전용 전원 관리 옵션 하나**를 만든다.
 
-> **Wi-Fi로 운영한다(2026-12-11 개발자 결정, 랜선 없음).** PRD IC-06도 같은 날 Wi-Fi 기준으로 바꿨다(이전 기준은 USB-C 유선 LAN, ROADMAP R-36). Cloudflare Tunnel·Tailscale·NAS 백업은 Wi-Fi에서도 동작한다. 다만 유선보다 끊김에 약하므로 Wi-Fi 어댑터 절전을 끄고 30분 핑으로 확인한다. 나중에 랜선이 생기면 유선으로 바꾸는 것이 더 안정적이다.
+- 근거: PRD 1장(배포), IC-04(재부팅), IC-05(Windows 업데이트), IC-06(네트워크), IC-07(전원·발열), 11장(상시 운영 안 함)
+- 결정(2026-12-11): 노트북은 **필요할 때와 포트폴리오 시연 때만** 서버로 켠다. 꺼져 있으면 공개 주소에 접속되지 않으며, 이 한계는 README에 적는다.
+- 어디서: **노트북**. 확인 단계 일부는 개발 PC
+- 준비물: 충전기, 노트북 거치대(서버로 켜 둘 때)
 
-- 근거: PRD IC-04(재부팅), IC-05(Windows 업데이트), IC-06(네트워크), IC-07(전원·발열)
-- 어디서: **노트북 서버**. 확인 단계 일부는 개발 PC
-- 준비물: 충전기, 노트북 거치대, 집 Wi-Fi 이름·비밀번호
-- 명령은 **관리자 PowerShell**에서 실행한다(시작 버튼 우클릭 → 터미널(관리자)).
+**바꾸지 않는 것**: 지금 쓰는 전원 관리 옵션(SAMSUNG MODE 등)의 값, 덮개를 닫으면 수행되는 작업(기본: 절전), Windows 업데이트 사용 시간, Wi-Fi 드라이버 설정. 이 노트북의 평소 동작은 그대로다.
 
 ---
 
-## 1. Wi-Fi 연결과 무선 어댑터 절전 끄기 (IC-06)
+## 1. Wi-Fi 확인 (IC-06)
 
-1. **노트북 놓을 자리**: 공유기와 가까운 곳(가능하면 같은 방, 벽 1개 이내)에 둔다. 공유기가 2.4GHz와 5GHz 이름을 따로 보여 주면 5GHz 쪽에 연결한다(속도가 빠르고 간섭이 적다. 벽이 많아 신호가 약하면 2.4GHz가 더 안정적일 수 있다).
-2. **자동 연결**: 작업 표시줄 Wi-Fi 아이콘 → 집 Wi-Fi 선택 → **"자동으로 연결"** 체크 → 연결. 재부팅 뒤에도 같은 Wi-Fi에 다시 붙게 한다.
-3. Wi-Fi 어댑터 이름을 확인한다. `Status`가 `Up`인 무선 어댑터(보통 이름이 "Wi-Fi")를 찾는다.
+Wi-Fi는 평소 쓰던 연결을 그대로 쓴다. 바꿀 설정은 없고 확인만 한다.
+
+1. 작업 표시줄 Wi-Fi 아이콘에서 집 Wi-Fi가 **"자동으로 연결"** 인지 본다(대부분 이미 켜져 있다).
+2. 공유기에 2.4GHz와 5GHz가 따로 있으면 5GHz에 연결한다. 연결 대역은 `netsh wlan show interfaces`의 "대역(Band)" 줄로 확인한다.
+3. 무선 어댑터 절전은 바꾸지 않는다. 2026-12-11 확인 결과, 이 노트북(Intel Wi-Fi 6E AX211)은 장치 관리자에 전원 관리 탭이 없고, `Get-NetAdapterPowerManagement -Name "Wi-Fi"`에도 Windows가 어댑터를 끄는 항목이 없다. 전원 옵션에도 "무선 어댑터 설정"이 없다. 끊김 여부는 5절 핑 시험으로 판단한다.
+
+## 2. 프로젝트 전용 전원 관리 옵션 만들기 (IC-07, 처음 한 번)
+
+지금 전원 관리 옵션을 복사해 "laterbox 서버" 옵션을 만들고, **복사본에만** 서버용 값을 넣는다. 원래 옵션은 그대로 남는다.
+
+**관리자 PowerShell**(시작 버튼 우클릭 → 터미널(관리자))에서 실행한다.
+
+```powershell
+# 1. 현재 활성 옵션(예: SAMSUNG MODE)의 GUID를 확인해 적어 둔다 (되돌릴 때 쓴다)
+powercfg /getactivescheme
+
+# 2. 현재 옵션을 복사하고, 새 옵션의 GUID를 변수에 담는다
+$server = [regex]::Match((powercfg /duplicatescheme SCHEME_CURRENT), '[0-9a-fA-F-]{36}').Value
+$server   # 화면에 나온 GUID를 적어 둔다
+
+# 3. 이름을 붙인다
+powercfg /changename $server "laterbox 서버"
+
+# 4. 복사본에만 서버용 값을 넣는다 (전원 연결 시에만 적용, 배터리 값은 그대로)
+powercfg /setacvalueindex $server SUB_SLEEP STANDBYIDLE 0      # 절전 안 함
+powercfg /setacvalueindex $server SUB_SLEEP HIBERNATEIDLE 0    # 최대 절전 안 함
+powercfg /setacvalueindex $server SUB_BUTTONS LIDACTION 0      # 덮개를 닫아도 아무 것도 안 함
+# (LIDACTION 별칭이 오류를 내면 덮개 설정 GUID로: powercfg /setacvalueindex $server SUB_BUTTONS 5ca83367-6e45-459f-a27b-476b1d01c936 0)
+powercfg /setacvalueindex $server SUB_VIDEO VIDEOIDLE 600      # 화면만 10분(600초) 뒤 끈다
+
+# 5. 목록에 생겼는지 확인한다 ("laterbox 서버"가 보이면 된다. *는 지금 활성 옵션)
+powercfg /list
+```
+
+- 적어 둘 것: 원래 옵션 GUID, "laterbox 서버" GUID. 비밀 값이 아니므로 메모장 등에 적어 둬도 된다.
+- 이 명령들은 원래 옵션(SAMSUNG MODE)을 바꾸지 않는다. 새 옵션을 만들고 그 값만 바꾼다.
+
+## 3. 서버로 켤 때와 끌 때
+
+**켤 때**
+1. 충전기를 꽂는다. 덮개를 연 채 거치대에 세운다(발열 때문에 덮개는 여는 것을 권장한다. 덮개를 닫아도 전용 옵션에서는 멈추지 않는다).
+2. 전용 옵션으로 바꾼다.
    ```powershell
-   Get-NetAdapter | Format-Table Name, InterfaceDescription, Status, LinkSpeed
+   powercfg /setactive <laterbox 서버 GUID>
+   powercfg /getactivescheme   # "laterbox 서버"인지 확인
    ```
-4. **어댑터 절전 끄기 (화면에서)**: 장치 관리자(시작 버튼 우클릭 → 장치 관리자) → 네트워크 어댑터 → 무선 어댑터(이름에 "Wi-Fi", "Wireless", "AX211" 같은 말이 들어간 것) 더블클릭 → **전원 관리** 탭 → "전원을 절약하기 위해 컴퓨터가 이 장치를 끌 수 있음" **체크 해제** → 확인.
-   - 같은 일을 명령으로 하려면(어댑터가 지원할 때만 동작):
-     ```powershell
-     Disable-NetAdapterPowerManagement -Name "Wi-Fi"   # 3번에서 확인한 이름
-     Get-NetAdapterPowerManagement -Name "Wi-Fi"       # 결과 확인
-     ```
-   - 전원 관리 탭이 없으면 그 어댑터가 Windows 절전 제어를 지원하지 않는 것이다. 5번과 7절 핑 확인으로 판단한다.
-5. **무선 어댑터 절전 모드를 최대 성능으로**: 제어판 → 하드웨어 및 소리 → 전원 옵션 → 사용 중인 전원 관리 옵션의 "설정 변경" → "고급 전원 관리 옵션 설정 변경" → **무선 어댑터 설정 → 절전 모드 → 전원 사용: 최대 성능** → 확인.
-   - 이 항목이 안 보이면 이 노트북의 전원 방식(최신 대기 모드)에서 Windows가 숨긴 것이다. 4번 설정만 하고 넘어가고, 7절 핑 확인에서 끊김이 있으면 다시 본다.
+3. Docker Desktop을 켜고 서비스를 띄운다(Task 007, 6단계 이후 `docker compose up -d`).
 
-## 2. 덮개를 닫아도 절전되지 않게 (IC-07)
-
-1. **화면에서**: 제어판 → 하드웨어 및 소리 → 전원 옵션 → 왼쪽 "덮개를 닫으면 수행되는 작업 선택" → **전원 사용** 열에서 "덮개를 닫으면"을 **아무 것도 안 함**, 같은 화면에서 "절전 단추" 등은 그대로 → 변경 내용 저장.
-2. 충전기 연결 상태에서 절전·최대 절전에 들어가지 않게 한다.
+**끌 때**
+1. 서비스를 내린다(6단계 이후 `docker compose down`). Docker Desktop은 필요 없으면 종료한다.
+2. 원래 옵션으로 되돌린다.
    ```powershell
-   powercfg /change standby-timeout-ac 0     # 절전 안 함 (전원 사용)
-   powercfg /change hibernate-timeout-ac 0   # 최대 절전 안 함 (전원 사용)
-   powercfg /change monitor-timeout-ac 10    # 화면만 10분 뒤 끈다 (발열·전력 절약, 서비스에는 영향 없음)
-   ```
-3. 덮개 동작을 명령으로 확인·설정하려면:
-   ```powershell
-   powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0   # 0 = 아무 것도 안 함
-   powercfg /setactive SCHEME_CURRENT
-   powercfg /query SCHEME_CURRENT SUB_BUTTONS LIDACTION               # "현재 AC 전원 설정 인덱스: 0x00000000"이면 된다
+   powercfg /setactive <원래 옵션 GUID>
+   powercfg /getactivescheme   # 원래 옵션(예: SAMSUNG MODE)인지 확인
    ```
 
-## 3. 배터리 보호 켜기 (IC-07)
+> Samsung Settings나 Windows가 전원 관리 옵션을 스스로 바꾸는지는 확인하지 않았다(미확인). 켜 둔 뒤 `powercfg /getactivescheme`로 한 번 더 확인한다.
 
-항상 충전기에 꽂아 두므로 배터리가 100%로 오래 머물면 수명이 줄고 부풀 수 있다.
+## 4. 재부팅과 로그인 (IC-04, IC-05)
 
-1. Windows 검색에서 **Samsung Settings**를 연다.
-2. **배터리 및 성능(Battery and performance)** → **배터리 보호(Battery protection)** 켜기.
-3. 켜지면 작업 표시줄 배터리 아이콘에 하트 표시가 생긴다. 최대 충전이 85%로 제한된다(삼성 안내 기준. 지역·버전에 따라 90%로 안내되는 경우가 있으니 실제 팝업 문구를 확인한다).
+- 자동 로그인은 쓰지 않는다. 설정은 바꾸지 않고 확인만 한다.
+  - 가장 간단한 확인: 켤 때 PIN·지문·얼굴·암호 중 하나를 입력해야 바탕화면이 나오면 자동 로그인을 쓰지 않는 것이다.
+  - `Win + R` → `netplwiz`에 "사용자 이름과 암호를 입력해야 이 컴퓨터를 사용할 수 있음" 체크 상자가 보이면 체크된 채로 둔다. **체크 상자가 보이지 않으면** "Windows Hello 로그인만 허용"(설정 → 계정 → 로그인 옵션)이 켜져 있어서다. 이 상태에서는 netplwiz로 자동 로그인을 켤 수 없으므로 그대로 둔다.
+  - 명령으로 확인(읽기만 함): `Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' | Select-Object AutoAdminLogon` → `0`이거나 비어 있으면 꺼져 있다. 같은 위치에 암호가 저장되어 있을 수 있으므로 `Select-Object` 없이 전체를 출력하지 않는다.
+  - 2026-12-11 확인: 켤 때 지문 또는 PIN 입력이 필요하다(netplwiz 체크 상자는 보이지 않음).
+- Windows 업데이트 사용 시간은 바꾸지 않는다. 서버로 켜 둔 중에 업데이트로 재부팅되면 다시 로그인해 3절 "켤 때"를 반복한다(한계로 둔다).
+- 전원 관리 옵션은 재부팅 후에도 마지막에 고른 것이 유지되는 것이 Windows 기본 동작이다. 재부팅 뒤 `powercfg /getactivescheme`로 확인한다.
 
-## 4. 놓는 방법 (IC-07)
+## 5. 제대로 됐는지 확인 (완료 기준)
 
-- 상시 운영할 때는 **덮개를 연 채로 거치대에 세워 둔다.** 덮개를 닫으면 키보드 쪽 통풍이 막혀 발열이 커진다. 2절 설정은 실수로 덮개를 닫았을 때 서버가 멈추지 않게 하는 안전장치다.
-- 바닥 흡기구를 막지 않는다. 직사광선·난방기 옆은 피한다.
+Windows는 기본으로 외부에서 오는 핑에 응답하지 않는다(방화벽). 그래서 **시험할 때만** 핑을 허용하는 규칙을 넣고, 끝나면 바로 지운다.
 
-## 5. Windows 업데이트 재부팅 시간 조절 (IC-05)
-
-1. 설정 → Windows 업데이트 → 고급 옵션 → **사용 시간(Active hours)** → "수동"으로 바꾸고 시간을 정한다(최대 18시간).
-2. 추천: **08:00 ~ 02:00**. 업데이트 재부팅이 새벽 02:00~08:00에 일어나게 해서, 아침에 개발자가 확인하고 로그인할 수 있게 한다.
-   - 이유: 자동 로그인을 쓰지 않으므로(IC-04) 재부팅되면 개발자가 로그인할 때까지 서비스가 멈춘다. 저녁 백업(21:00, NAS는 22:00까지만 켜짐)과 낮 시간 데모를 지키는 쪽이 낫다. 새벽 요약 일괄 처리(01:00~07:00)는 재부팅으로 중단돼도 작업 큐가 이어서 처리한다(2단계 lease 복구).
-3. 같은 화면의 "업데이트를 완료하기 위해 다시 시작해야 할 때 알림 받기"를 켜 두면 재부팅 예정을 미리 알 수 있다.
-
-## 6. 자동 로그인을 쓰지 않음 확인과 재부팅 절차 메모 (IC-04)
-
-1. `Win + R` → `netplwiz` 실행 → "사용자 이름과 암호를 입력해야 이 컴퓨터를 사용할 수 있음"이 **체크되어 있으면** 자동 로그인을 쓰지 않는 상태다. 그대로 둔다.
-   - 이 체크 상자가 안 보이면 Windows Hello 전용 로그인 옵션이 켜진 경우다. 자동 로그인을 따로 설정한 적이 없으면 그대로 두면 된다.
-2. 재부팅 후 할 일을 메모해 둔다(지금은 Docker 설치 전이라 1~2번만 해당, 나머지는 이후 Task에서 채운다).
-   1. 노트북에 직접 로그인
-   2. Docker Desktop이 자동으로 켜졌는지 확인 (Task 007에서 "로그인 시 시작" 설정)
-   3. 서비스 다시 띄우기 (`docker compose up -d`, 6단계 이후)
-   4. 외부 주소 접속 확인 (Task 008 이후)
-
-## 7. 제대로 됐는지 확인 (완료 기준)
-
-1. 노트북의 Wi-Fi IP를 확인한다(보통 `192.168.x.x`).
+1. 3절 "켤 때" 1~2번을 한다(충전기 연결, 전용 옵션 활성).
+2. 노트북의 Wi-Fi IP를 확인한다(예: `192.168.50.x`. 예시 주소가 아니라 실제로 나온 값을 쓴다).
    ```powershell
    Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias "Wi-Fi" | Select-Object IPAddress
    ```
-2. 노트북은 **Wi-Fi를 켠 채로** 충전기를 꽂고, **덮개를 닫는다.**
-3. 같은 공유기에 연결된 **개발 PC**에서 30분 동안 핑을 보낸다(1초 간격 1800번).
+3. 노트북 **관리자 PowerShell**에서 핑 허용 규칙을 넣는다.
    ```powershell
-   ping -n 1800 <노트북 Wi-Fi IP>
+   New-NetFirewallRule -DisplayName "laterbox 핑 시험" -Direction Inbound -Protocol ICMPv4 -IcmpType 8 -Action Allow
    ```
-4. 끝에 나오는 통계에서 **손실(Lost)이 0**이거나 거의 없으면 통과다.
-   - Wi-Fi는 응답 시간(ms)이 가끔 튀는 것이 정상이다. 시간보다 손실을 본다.
-   - "요청 시간이 만료되었습니다"가 **여러 번 이어지면** 실패다. 1절 4·5번(어댑터 절전)과 2절(덮개 설정)을 다시 확인하고, 노트북을 공유기 가까이 옮겨 다시 시험한다.
-   - 개발 PC에서 핑이 처음부터 전혀 안 되면 8절 "막혔을 때"의 방화벽 항목을 본다.
-5. 확인이 끝나면 덮개를 열고 거치대에 둔다.
+4. **덮개를 닫는다.** 전용 옵션이 제대로 들어갔는지 보는 시험이다.
+5. 같은 공유기에 연결된 **개발 PC**에서 핑을 보낸다.
+   ```powershell
+   ping <노트북 Wi-Fi IP>
+   ```
+   - 응답이 모두 오고 **손실(Lost)이 0**이면 통과다. Wi-Fi는 응답 시간(ms)이 가끔 튀는 것이 정상이다. 시간보다 손실을 본다.
+   - 오래 켜 두어도 끊기지 않는지 보고 싶으면 `ping -n 1800 <IP>`(1초 간격 30분)로 길게 본다(선택).
+   - "요청 시간이 만료되었습니다"가 이어지면 6절을 본다.
+6. 덮개를 열고, 노트북 관리자 PowerShell에서 **규칙을 지운다.**
+   ```powershell
+   Remove-NetFirewallRule -DisplayName "laterbox 핑 시험"
+   ```
+7. 계속 서버로 쓰지 않을 거면 3절 "끌 때"로 원래 옵션으로 되돌린다.
 
-> 선택: 공유기 설정에서 노트북 Wi-Fi 어댑터에 고정 IP(DHCP 예약)를 걸어 두면 IP가 바뀌지 않아 관리가 편하다. PRD 요구사항은 아니다.
+> 2026-12-11 실제 결과: 덮개를 닫은 상태에서 3번 모두 응답(2~4ms, 손실 0)으로 통과했다. 처음에는 규칙 없이 시도해 시간 초과가 났고, 원인은 방화벽이었다.
 
-## 8. 막혔을 때
+## 6. 막혔을 때
 
 | 증상 | 확인할 것 |
 |---|---|
-| `Get-NetAdapter`에 Wi-Fi 어댑터가 없거나 `Disabled` | 작업 표시줄에서 Wi-Fi가 꺼져 있는지(비행기 모드 포함), 장치 관리자의 느낌표(드라이버) |
-| 전원 관리 탭이 없다 | 그 어댑터가 Windows 절전 제어를 지원하지 않는 경우. 1절 5번(무선 어댑터 최대 성능)과 핑 확인으로 판단 |
-| 덮개를 닫으면 핑이 끊긴다 | 충전기 연결 여부(설정은 "전원 사용" 열에 했는지), `powercfg /query` 결과, 1절 4·5번 |
-| 개발 PC에서 핑이 처음부터 전혀 안 된다 | 노트북 Wi-Fi가 "공용 네트워크"로 잡히면 Windows 방화벽이 핑에 응답하지 않을 수 있다. 설정 → 네트워크 및 인터넷 → Wi-Fi → 연결된 네트워크 속성 → **개인 네트워크**로 바꾼 뒤 다시 시험. 개발 PC와 노트북이 같은 공유기(같은 `192.168.x` 대역)에 있는지도 확인 |
-| 가끔 몇 초씩 끊긴다 | 공유기와의 거리·벽, 5GHz↔2.4GHz 바꿔 보기, 전자레인지 등 간섭원. 계속되면 유선 전환 검토(R-36) |
-| Samsung Settings가 없다 | Microsoft Store에서 "Samsung Settings" 설치 |
+| `powercfg /duplicatescheme`가 오류를 낸다 | 관리자 PowerShell인지. 그래도 안 되면 오류 문구를 Claude에게 알린다 |
+| `powercfg /list`에 "laterbox 서버"가 없다 | 2절 2~3번을 다시. `$server`가 비어 있으면 `powercfg /duplicatescheme SCHEME_CURRENT`를 그대로 실행해 나온 GUID를 직접 쓴다 |
+| 덮개를 열어 둬도 핑이 처음부터 전혀 안 된다 | 5절 3번 규칙을 넣었는지(Windows 방화벽은 기본으로 핑에 응답하지 않는다). IP가 실제 노트북 주소인지(2번). 개발 PC에서 `arp -a`에 노트북 IP가 보이면 연결은 된 것이고 방화벽이 막는 것이다 |
+| 덮개를 닫으면 핑이 끊긴다 | 충전기 연결 여부(서버용 값은 전원 연결 시에만 적용), `powercfg /getactivescheme` |
+| 가끔 몇 초씩 끊긴다 | 공유기와의 거리·벽, 5GHz↔2.4GHz 바꿔 보기. 계속되면 유선 LAN 어댑터 검토(IC-06) |
+
+## 7. 프로젝트가 끝나면 (되돌리기)
+
+```powershell
+powercfg /setactive <원래 옵션 GUID>      # 1. 원래 옵션으로 (활성 옵션은 지울 수 없다)
+powercfg /delete <laterbox 서버 GUID>     # 2. 전용 옵션 삭제
+powercfg /list                            # 3. 목록에서 사라졌는지 확인
+```
+
+배터리 보호(Samsung Settings)를 켰다면 원하는 대로 두거나 끈다.
+
+## 8. 선택: 배터리 보호
+
+충전기를 오래 꽂아 둘 때 배터리 수명을 지키는 기능이다. 평소에도 도움이 되므로 켜 둬도 되지만, 이 프로젝트의 필수 항목은 아니다.
+
+- Samsung Settings → 배터리 및 성능 → 배터리 보호. 켜면 최대 충전이 제한된다(삼성 안내 기준 85%, 지역·버전에 따라 다르다).
+- 2026-12-11: 이 노트북은 80%로 켜 두었다(Samsung Settings 화면에서 고른 값).
 
 ## 9. 기록할 것 (DEVLOG)
 
 결과를 Claude에게 알려 주면 DEVLOG에 정리한다.
 
-- 설정 항목별 결과: 연결한 Wi-Fi 대역(5GHz/2.4GHz) / 자동 연결 / Wi-Fi 어댑터 절전 해제 / 무선 어댑터 최대 성능 / 덮개 동작 / 절전·최대 절전 / 배터리 보호(제한 %) / 사용 시간 / 자동 로그인 미사용
-- 핑 확인: 시간(30분), 보낸 수·받은 수·손실 수
-- 재부팅 후 절차 메모
-- **적지 않는 것**: Windows 계정 비밀번호·PIN
+- Wi-Fi: 대역(5GHz/2.4GHz), 어댑터(AX211), 절전 항목 없음 확인
+- 전용 옵션: 만든 날짜, 서버용 값 4개(절전·최대 절전 안 함, 덮개 동작 없음, 화면 10분), 원래 옵션 이름
+- 핑 확인: 보낸 수·받은 수·손실 수, 응답 시간, 덮개 닫은 상태였는지, 시험 뒤 방화벽 규칙을 지웠는지
+- 자동 로그인 미사용 확인, 배터리 보호 사용 여부
+- **적지 않는 것**: Windows 계정 비밀번호·PIN, Wi-Fi 비밀번호
 
 ## 출처
 
+- `powercfg` 명령(`/duplicatescheme`, `/changename`, `/setacvalueindex`, `/setactive`, `/delete`, `/list`, `/getactivescheme`)과 별칭(`SUB_SLEEP STANDBYIDLE`, `SUB_SLEEP HIBERNATEIDLE`, `SUB_BUTTONS LIDACTION`, `SUB_VIDEO VIDEOIDLE`)은 Windows 기본 명령이다. 2026-12-11 개발 PC(데스크톱)의 `powercfg /aliases`로 `SUB_SLEEP`·`STANDBYIDLE`·`HIBERNATEIDLE`·`SUB_BUTTONS`·`SUB_VIDEO`·`VIDEOIDLE`가 있음을 확인했다. `LIDACTION`은 데스크톱에서는 확인하지 못했고, 2026-12-11 노트북에서 2절 명령이 오류 없이 실행되고 덮개를 닫은 상태에서 핑이 응답해 동작을 확인했다. `SCHEME_CURRENT`는 별칭 목록에는 없지만 `powercfg /query SCHEME_CURRENT …`와 노트북의 2절 실행으로 동작을 확인했다.
+- `New-NetFirewallRule`·`Remove-NetFirewallRule`(Windows 기본 NetSecurity 모듈): 2026-12-11 노트북에서 실행해 규칙 추가 후 핑 응답, 삭제를 확인했다.
 - Samsung Galaxy Book 배터리 보호: https://www.samsung.com/za/support/galaxy-battery/galaxy-book-battery/ , 85% 제한 안내: https://www.samsung.com/us/support/troubleshoot/TSG10001493/
-- `powercfg`, `Get-NetAdapter`, `Disable-NetAdapterPowerManagement`는 Windows 기본 명령이다. 무선 어댑터 "절전 모드" 항목이 최신 대기 모드 노트북에서 숨겨지는지는 이 노트북에서 확인하지 않았다(미확인). 메뉴 이름은 Windows 11 한국어판 기준이며 업데이트로 이름이 조금 다를 수 있다.
