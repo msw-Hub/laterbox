@@ -23,11 +23,11 @@
 | `frontend/package.json` | 미생성 (Task 076) |
 | `infra/**`, `docker-compose*.yml` | `docker-compose*.yml` 미생성 (Task 021). `infra/scripts/roadmap-view.ps1`(이 로드맵의 진행 현황을 HTML로 만드는 스크립트)는 있음(2026-12-11 확인). 폴더 구조 확정됨(2026-12-11, Task 017·A-01) |
 | `AGENTS.md`, `CLAUDE.md` | 작성됨(2026-12-11). `CLAUDE.md`는 `@AGENTS.md`를 가져온다. Antigravity CLI의 `AGENTS.md` 자동 로드 확인됨(2026-12-11): 검수 때 Antigravity가 세션 시작 시 `AGENTS.md` 전문이 자동 주입된다고 보고(`docs/REVIEW.md`, `AGENTS.md` 7절). `GEMINI.md`는 두지 않는다 |
-| `REVIEW.md` | 2026-12-11 Antigravity 읽기 검수 기록으로 Claude가 생성 (파일 존재 확인, 아직 커밋 전. 내용은 이 갱신에서 확인하지 않았다) |
+| `REVIEW.md` | 2026-12-11 Antigravity 읽기 검수 기록으로 Claude가 생성 (파일 존재 확인, 병합 완료: PR #1 `787e053`. 내용은 이 갱신에서 확인하지 않았다) |
 | `DEVLOG.md` | 생성됨(2026-12-11, 0단계 진행 중 기록) |
 | `HANDOFF.md` | 미생성 (Task 018) |
-| `ANTIGRAVITY-NOTES.md` | `doc-writer`가 같은 브랜치(`feature/docs-setup-guides`)에서 작성 중(2026-12-11, Task 013 조사 결과 기록). 이 갱신에서 내용은 확인하지 않았다 |
-| `docs/guides/setup-*.md` | Claude가 같은 브랜치에서 작성 중(2026-12-11): Task 005·006·007·010·014의 "따라 할 가이드". 근거 문서가 아니다(`.claude/rules/docs.md`) |
+| `ANTIGRAVITY-NOTES.md` | 작성됨·병합 완료(2026-12-11, PR #4 `1a8458b`, Task 013 조사 결과 기록). 이 갱신에서 내용은 확인하지 않았다 |
+| `docs/guides/setup-*.md` | 5개 작성됨·병합 완료(2026-12-11, PR #4 `1a8458b`): Task 005·006·007·010·014의 "따라 할 가이드". 근거 문서가 아니다(`.claude/rules/docs.md`) |
 | `.claude/rules/` | 작성됨: `workflow.md`(승인 후 행동), `git.md`(브랜치·커밋 규칙), `versions.md`(버전 관리 규칙), `docs.md`(문서 체계), `environment.md`, `security.md` |
 | `docs/TECH.md` | 미생성 (Task 095) |
 | `infra/scripts/check-versions.ps1` | 미생성 (Task 096) |
@@ -234,7 +234,7 @@
 - [x] Google AI Pro 구독으로 쓸 수 있는 사용량 확인 — `agy usage`, 세션 안 `/usage`로 확인. 정확한 한도 수치는 공개되지 않음
 - [x] Claude Code의 스킬·상태줄·명령어에 해당하는 Antigravity 기능을 Antigravity CLI에 물어 정리 (DP-13) — 대응표 작성
 - [x] Orca 사용 시 제약(orca 명령 실행마다 허락 프롬프트, `~/.gemini/antigravity-cli/` 읽기 불가) 기록
-- [x] 위 내용을 `docs/ANTIGRAVITY-NOTES.md`(신규)에 기록 — `doc-writer`가 `feature/docs-setup-guides` 브랜치에서 작성 중(2026-12-11)
+- [x] 위 내용을 `docs/ANTIGRAVITY-NOTES.md`에 기록 — 작성됨·병합 완료(2026-12-11, PR #4 `1a8458b`)
 - 완료 기준: "Antigravity가 `AGENTS.md`를 읽는다/읽지 않는다(대안 경로)"가 실제 실험 결과로 DEVLOG에 기록된다 — 2026-12-11 완료: "AGENTS.md를 읽는다" 실제 확인 결과가 `docs/DEVLOG.md`에 기록됨
 
 #### Task 014: Aside 구독 제약 확인으로 사용 여부 결정 ⬜
@@ -256,7 +256,7 @@
 - 태그: [H] · 담당: 개발자 (리뷰 Antigravity, 기록 Claude) · 요구사항: 10장 0단계, DP-05, DP-15 · 선행: Task 005~015
 - [ ] 외부 테스트 페이지 접속 재확인 (Task 008)
 - [ ] tailnet 안/밖 관리 포트 응답 재확인 (Task 009)
-- [ ] `docs/DEVLOG.md`(신규)에 0단계 결과(PASS/FAIL, 측정값, 실패 사례, 남은 문제) 정리
+- [ ] `docs/DEVLOG.md`(2026-12-11 생성됨, 0단계 완료 판정 추가)에 0단계 결과(PASS/FAIL, 측정값, 실패 사례, 남은 문제) 정리
 - [ ] check-versions.ps1 결과 기록: 스크립트는 1단계 Task 096에서 생기므로, 0단계에서는 같은 항목(Docker·Compose, Claude Code, Antigravity CLI, Orca 버전)을 각 도구의 버전 명령으로 직접 확인해 기록한다 (6절 R-27)
 - [ ] Antigravity CLI가 DEVLOG의 누락·민감 정보 여부를 검수해 Orca `worker_done`으로 보고 → Claude가 `docs/REVIEW.md`(2026-12-11 생성됨)에 기록
 - 완료 기준: 0단계 끝났다는 기준 두 가지가 모두 PASS로 DEVLOG에 남는다
@@ -282,7 +282,7 @@
 - [x] `CLAUDE.md`: `@AGENTS.md` 가져오기 — 2026-12-11 작성됨(파일 존재 확인)
 - [x] Antigravity CLI가 `AGENTS.md`를 읽게 설정 — 확인됨(2026-12-11): 세션 시작 시 `AGENTS.md` 전문이 자동 주입된다고 Antigravity가 검수에서 보고(`docs/REVIEW.md`, `AGENTS.md` 7절). 별도 설정·`GEMINI.md` 없이 그대로 쓴다
 - [ ] `docs/HANDOFF.md` 틀(신규). `docs/REVIEW.md`는 2026-12-11 Antigravity 검수 기록으로 이미 생성됨(Claude 작성)
-- [ ] `docs/DEVLOG.md`(Task 016에서 생성)의 단계별 틀 확인: 테스트 결과(PASS/FAIL), 측정값, 실패 사례와 원인·해결, 남은 문제 칸과 "민감한 값은 적지 않는다" 안내가 있는지 (DP-15)
+- [ ] `docs/DEVLOG.md`(2026-12-11 생성됨)의 단계별 틀 확인: 테스트 결과(PASS/FAIL), 측정값, 실패 사례와 원인·해결, 남은 문제 칸과 "민감한 값은 적지 않는다" 안내가 있는지 (DP-15)
 - 완료 기준: Claude Code와 Antigravity CLI 각각에 "AGENTS.md의 커밋 규칙을 말해 보라"고 물어 둘 다 같은 답을 하는지 확인하고 DEVLOG에 기록
 
 #### Task 095: 백엔드 버전·라이브러리 후보 대조표 작성으로 프로젝트 생성 전 선정 ⬜
@@ -1183,4 +1183,4 @@
 | 2026-12-11 | Antigravity 읽기 검수 지적 반영: 3.4와 단계별 리뷰 Task(016·030·043·053·064·073·083·091)의 기록 주체를 "Antigravity `worker_done` 보고 → Claude가 `docs/REVIEW.md` 기록"으로 통일. 3.5 역할 표에 `backend-dev`·`doc-writer` 추가, 운영 스크립트·설정 초안을 `infra-dev`로(Task 008·009·081·085~088), 런북·README 초안을 `doc-writer`로(Task 089·090). 1절 현재 상태 갱신(git 저장소·`main`/`develop`, `AGENTS.md`·`CLAUDE.md`·규칙·에이전트 작성됨, `REVIEW.md` 생성), Task 017·018 항목 단위 정리(🔄). Task 072를 개발 PC 1차 측정으로 바꾸고 요약 중 API 응답 시간을 Task 081로 분리. Task 084에 백업 보관 개수·기간 결정 [H] 추가, Task 089·090에 보관·NAS 관리자 정리 기록 추가. Task 026의 데모 관리 API 차단 항목을 Task 027로 이동(선행 026 추가). Task 021 개발용 오버라이드 기준 명시. Task 006 IC-07 거치대 항목, Task 037·039·040·067 `articles` 상태 갱신, Task 029·094 IDOR 문구·테스트, Task 024 CSRF 참조(077·080), Task 076 DP-11 헤더 정리. R-21 해결, R-29~R-31 추가. 추적표 FR-01~09↔019, DP-15↔018 등 연결. Task 수 변화 없음 |
 | 2026-12-11 | Antigravity 재검수 사실 불일치 2건 반영: 원격 저장소 연결됨(GitHub 비공개 `msw-Hub/laterbox`, 1절·Task 017 항목 [x]·A-05, 이후 병합은 PR·Squash), Antigravity `AGENTS.md` 자동 로드 확인됨·`GEMINI.md` 두지 않음(1절·Task 018 항목 [x]·R-03d·R-12). Task 017·018은 남은 항목이 있어 🔄 유지, 진행 현황 숫자 변화 없음 |
 | 2026-12-11 | 사용자 결정·확인 결과 반영: Task 017 폴더 구조 확정([x], A-01 결정됨, 1절에 `infra/scripts/roadmap-view.ps1` 존재 기록). NAS 가동 시간 08:00~22:00(IC-10, 7.1) 반영: Task 010 메모, Task 086 덤프 전 NAS 접속 확인·불가 시 경고·실패, Task 087 예약 시각을 가동 시간 안으로, Task 088·089 NAS 접근 시간, 추적표 IC-10 연결, R-32 추가. Task 011 후보 선정(`qwen3:8b`, `gemma4:e4b`, 🔄, 모델 카드 원문 확인 남음), Task 012·072 후보 이름 반영, R-02 갱신, R-33 추가. Task 013 Antigravity 조사 결과 반영(🔄, DEVLOG 기록 남음), R-03d·R-14a 갱신. Task 005·006·007·010·014에 `docs/guides/setup-*.md` 가이드 경로 추가. 3.5에 `roadmap-writer` 행과 에이전트 모델(opus/sonnet) 추가, `CLAUDE.md` 문구 불일치를 R-34로 올림. ✅ 변화 없음, 진행 현황 숫자 변화 없음 |
-| 2026-12-11 | `docs/DEVLOG.md` 생성(0단계 기록)에 맞춰 갱신: Task 005 ✅(`laterbox.store`, Cloudflare Free, 네임서버 변경·전파·대시보드 활성 확인), Task 013 ✅, Task 017 ✅(DEVLOG 기록으로 완료 기준 충족), Task 011 DEVLOG 기록 메모(모델 카드 원문 확인 남아 🔄). Task 008에 터널 CNAME 프록시·Always Use HTTPS 확인 항목 추가. R-35(도메인 갱신 불가, 약 2027-12 만료, Task 081·090 연결), R-36(노트북 Wi-Fi 운영 결정, IC-06과 다름, 반영 대기, Task 006 메모) 추가. 1절 `DEVLOG.md` 생성됨. 진행 현황 0단계 6/16, 1단계 1/16, 합계 7/93 |
+| 2026-12-11 | `docs/DEVLOG.md` 생성(0단계 기록)에 맞춰 갱신: Task 005 ✅(`laterbox.store`, Cloudflare Free, 네임서버 변경·전파·대시보드 활성 확인), Task 013 ✅, Task 017 ✅(DEVLOG 기록으로 완료 기준 충족), Task 011 DEVLOG 기록 메모(모델 카드 원문 확인 남아 🔄). Task 008에 터널 CNAME 프록시·Always Use HTTPS 확인 항목 추가. R-35(도메인 갱신 불가, 약 2027-12 만료, Task 081·090 연결), R-36(노트북 Wi-Fi 운영 결정, IC-06과 다름, 반영 대기, Task 006 메모) 추가. 1절 `DEVLOG.md` 생성됨. 진행 현황 0단계 6/16, 1단계 1/16, 합계 7/93. Antigravity 검수 반영 |

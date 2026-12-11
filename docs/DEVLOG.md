@@ -20,7 +20,6 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 005 | 도메인 구매와 Cloudflare 등록 | PASS | 아래 Task 005 |
 | 011 | 요약 모델 후보 선정 | 진행 중 | 아래 Task 011 |
 | 013 | Antigravity CLI 지침 파일·기능 확인 | PASS | 아래 Task 013 |
-| 017 | 모노레포 구조와 git 저장소 | PASS | 아래 Task 017 |
 
 ### Task 005 도메인 구매와 Cloudflare 등록 — PASS
 
@@ -69,18 +68,6 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 
 **측정값**: 없음.
 
-### Task 017 모노레포 구조와 git 저장소 — PASS
-
-- 폴더 구조 확정(개발자, 2026-12-11): `backend/`(Spring Boot), `frontend/`, `infra/`(docker-compose·스크립트), `docs/`.
-- git: `main` 첫 커밋 `86efec8`, `develop` 브랜치 생성. 원격은 GitHub 비공개 저장소 `msw-Hub/laterbox`(origin). 이후 병합은 PR(develop 대상, Squash). `.gitattributes`로 줄바꿈을 고정했다(LF, `.ps1`은 CRLF).
-
-**측정값**: 없음.
-
-**실패 사례**
-- 증상: git에서 `is not a valid attribute name` 경고.
-- 원인: `.gitattributes`·`.gitignore`를 PowerShell 5.1 `Out-File -Encoding utf8`로 만들어 UTF-8 BOM이 붙었고, git이 첫 줄 주석을 규칙으로 읽었다.
-- 해결: BOM 제거(PR #2). `.claude/rules/environment.md`에 git 설정 파일은 BOM 없이 저장하는 규칙을 추가했다.
-
 ### 그 밖의 0단계 진행
 
 - 0단계 문서 검수: Antigravity 읽기 검수 19건 + 재검수 3건 반영(`docs/REVIEW.md`, PR #1).
@@ -94,6 +81,39 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 
 - 도구 버전 기록(R-27: Docker·Compose, Claude Code, Antigravity CLI, Orca 버전)은 아직 하지 않았다 → Task 016에서. 버전 값은 미확인.
 - Task 011 마무리, Task 016 완료 판정.
+- 미완료 0단계 Task 10건(006~012·014~016, ROADMAP 0단계 6/16), R-36(노트북 Wi-Fi 운영, IC-06 반영 대기).
+
+---
+
+## 1단계 (진행 중)
+
+- 날짜: 2026-12-11
+- 단계: 1단계. Task별 기록을 아래에 쌓는다.
+
+### 테스트 결과
+
+| Task | 내용 | 결과 | 근거 |
+|---|---|---|---|
+| 017 | 모노레포 구조와 git 저장소 | PASS | 아래 Task 017 |
+
+### Task 017 모노레포 구조와 git 저장소 — PASS
+
+- 폴더 구조 확정(개발자, 2026-12-11): `backend/`(Spring Boot), `frontend/`, `infra/`(docker-compose·스크립트), `docs/`.
+- git: `main` 첫 커밋 `86efec8`, `develop` 브랜치 생성. 원격은 GitHub 비공개 저장소 `msw-Hub/laterbox`(origin). 이후 병합은 PR(develop 대상, Squash). `.gitattributes`로 줄바꿈을 고정했다(LF, `.ps1`은 CRLF).
+
+### 1단계 측정값
+
+- 없음.
+
+### 1단계 실패 사례
+
+- 증상: git에서 `is not a valid attribute name` 경고.
+- 원인: `.gitattributes`·`.gitignore`를 PowerShell 5.1 `Out-File -Encoding utf8`로 만들어 UTF-8 BOM이 붙었고, git이 첫 줄 주석을 규칙으로 읽었다.
+- 해결: BOM 제거(PR #2). `.claude/rules/environment.md`에 git 설정 파일은 BOM 없이 저장하는 규칙을 추가했다.
+
+### 1단계 남은 문제
+
+- 1단계 나머지 Task 진행 전(ROADMAP 1단계 1/16).
 
 ---
 
