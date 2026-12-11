@@ -23,10 +23,11 @@
 | `frontend/package.json` | 미생성 (Task 076) |
 | `infra/**`, `docker-compose*.yml` | `docker-compose*.yml` 미생성 (Task 021). `infra/scripts/roadmap-view.ps1`(이 로드맵의 진행 현황을 HTML로 만드는 스크립트)는 있음(2026-12-11 확인). 폴더 구조 확정됨(2026-12-11, Task 017·A-01) |
 | `AGENTS.md`, `CLAUDE.md` | 작성됨(2026-12-11). `CLAUDE.md`는 `@AGENTS.md`를 가져온다. Antigravity CLI의 `AGENTS.md` 자동 로드 확인됨(2026-12-11): 검수 때 Antigravity가 세션 시작 시 `AGENTS.md` 전문이 자동 주입된다고 보고(`docs/REVIEW.md`, `AGENTS.md` 7절). `GEMINI.md`는 두지 않는다 |
-| `REVIEW.md` | 2026-12-11 Antigravity 읽기 검수 기록으로 Claude가 생성 (파일 존재 확인, 아직 커밋 전. 내용은 이 갱신에서 확인하지 않았다) |
-| `DEVLOG.md`, `HANDOFF.md` | 미생성 (Task 016, 018) |
-| `ANTIGRAVITY-NOTES.md` | `doc-writer`가 같은 브랜치(`feature/docs-setup-guides`)에서 작성 중(2026-12-11, Task 013 조사 결과 기록). 이 갱신에서 내용은 확인하지 않았다 |
-| `docs/guides/setup-*.md` | Claude가 같은 브랜치에서 작성 중(2026-12-11): Task 005·006·007·010·014의 "따라 할 가이드". 근거 문서가 아니다(`.claude/rules/docs.md`) |
+| `REVIEW.md` | 2026-12-11 Antigravity 읽기 검수 기록으로 Claude가 생성 (파일 존재 확인, 병합 완료: PR #1 `787e053`. 내용은 이 갱신에서 확인하지 않았다) |
+| `DEVLOG.md` | 생성됨(2026-12-11, 0단계 진행 중 기록) |
+| `HANDOFF.md` | 미생성 (Task 018) |
+| `ANTIGRAVITY-NOTES.md` | 작성됨·병합 완료(2026-12-11, PR #4 `1a8458b`, Task 013 조사 결과 기록). 이 갱신에서 내용은 확인하지 않았다 |
+| `docs/guides/setup-*.md` | 5개 작성됨·병합 완료(2026-12-11, PR #4 `1a8458b`): Task 005·006·007·010·014의 "따라 할 가이드". 근거 문서가 아니다(`.claude/rules/docs.md`) |
 | `.claude/rules/` | 작성됨: `workflow.md`(승인 후 행동), `git.md`(브랜치·커밋 규칙), `versions.md`(버전 관리 규칙), `docs.md`(문서 체계), `environment.md`, `security.md` |
 | `docs/TECH.md` | 미생성 (Task 095) |
 | `infra/scripts/check-versions.ps1` | 미생성 (Task 096) |
@@ -46,8 +47,8 @@
 
 | 단계 | 완료/전체 | 상태 | 끝났다는 기준 (명세서 10장) |
 | --- | --- | --- | --- |
-| 0단계 (사전 세팅) | 4/16 | 🔄 진행 중 (Task 011·013·015 일부 항목 완료) | 외부에서 테스트 페이지가 열리고, tailnet에서만 관리 포트 테스트 응답이 온다 |
-| 1단계 | 0/16 | 🔄 진행 중 (Task 017·018 일부 항목 완료) | 로그인과 데모 403이 동작하고 IDOR(SEC-07) 통합 테스트가 통과한다 |
+| 0단계 (사전 세팅) | 6/16 | 🔄 진행 중 (Task 011·015 일부 항목 완료) | 외부에서 테스트 페이지가 열리고, tailnet에서만 관리 포트 테스트 응답이 온다 |
+| 1단계 | 1/16 | 🔄 진행 중 (Task 018 일부 항목 완료) | 로그인과 데모 403이 동작하고 IDOR(SEC-07) 통합 테스트가 통과한다 |
 | 2단계 | 0/13 | ⬜ 대기 | 동시 저장 테스트, 강제 종료 후 lease 복구 테스트, 이전 작업의 늦은 결과 반영 차단(fencing) 테스트가 통과한다. fencing 테스트는 이전 작업이 살아 있는 상태에서 lease가 만료되고 새 작업이 실행되는 상황을 가리킨다 |
 | 3단계 | 0/10 | ⬜ 대기 | 5.2의 SSRF 검증 시나리오가 모두 통과하고 연결 IP 기록이 남는다 |
 | 4단계 | 0/11 | ⬜ 대기 | 실제 기술 글 10개를 저장해 본문과 대체 요약이 채워진다 |
@@ -55,7 +56,7 @@
 | 6단계 | 0/10 | ⬜ 대기 | 공개 도메인에서 데모로 둘러볼 수 있다 |
 | 7단계 | 0/8 | ⬜ 대기 | NAS 백업으로 복구한 기록이 README에 있다 |
 | 선택 기능 | 0/3 | ⬜ 대기 | 단계가 일찍 끝나 시간이 남을 때만 (10장) |
-| **합계 (필수)** | **4/93** | | |
+| **합계 (필수)** | **7/93** | | |
 
 상태 표시: `⬜ 대기` / `🔄 진행 중` / `✅ 완료` / `⏸ 보류`
 
@@ -128,7 +129,7 @@
 
 ## 4. 단계별 Task
 
-### 0단계: 사전 세팅 (4/16) 🔄
+### 0단계: 사전 세팅 (6/16) 🔄
 
 **목표**: 코드를 쓰기 전에 외부 공개 경로, 관리 경로, 백업 대상, AI 모델, 에이전트 도구를 준비한다.
 **끝났다는 기준**: 외부에서 테스트 페이지가 열리고, tailnet에서만 관리 포트 테스트 응답이 온다.
@@ -157,17 +158,18 @@
 - [x] Antigravity CLI 상태줄을 Claude Code와 같은 형식으로 설정
 - 완료 기준: 2026-12-11 완료 (호출 프롬프트로 확인). `ANTIGRAVITY-NOTES.md` 기록은 Task 013에 남아 있다
 
-#### Task 005: 도메인 구매와 Cloudflare 등록으로 외부 공개 주소 확보 ⬜
+#### Task 005: 도메인 구매와 Cloudflare 등록으로 외부 공개 주소 확보 ✅
 - 태그: [H] · 담당: 개발자 · 요구사항: IC-08, 1.2, 1.3(비용)
 - 따라 할 가이드: `docs/guides/setup-005-domain-cloudflare.md`
-- [ ] 도메인 구매 (이 프로젝트의 유일한 비용)
-- [ ] Cloudflare에 도메인 추가, 네임서버 변경
-- [ ] 네임서버 전파 확인
-- 완료 기준: Cloudflare 대시보드에서 도메인이 활성 상태. 구매한 도메인과 확인 결과를 DEVLOG에 기록(계정 정보는 적지 않음)
+- [x] 도메인 구매 (이 프로젝트의 유일한 비용) — 2026-12-11: `laterbox.store`(카페24 구매, 1년, 갱신 불가, 6절 R-35)
+- [x] Cloudflare에 도메인 추가, 네임서버 변경 — 2026-12-11: Cloudflare Free 플랜에 추가, 네임서버를 `maciej.ns.cloudflare.com`·`poppy.ns.cloudflare.com`으로 변경
+- [x] 네임서버 전파 확인 — 2026-12-11: 레지스트리·1.1.1.1 조회로 확인
+- 완료 기준: Cloudflare 대시보드에서 도메인이 활성 상태. 구매한 도메인과 확인 결과를 DEVLOG에 기록(계정 정보는 적지 않음) — 2026-12-11 완료: 대시보드 활성 확인, DEVLOG 기록됨
 
 #### Task 006: 노트북 전원·LAN·업데이트 설정으로 서버 상시 가동 준비 ⬜
 - 태그: [H] · 담당: 개발자 · 요구사항: IC-04, IC-05, IC-06, IC-07
 - 따라 할 가이드: `docs/guides/setup-006-laptop-server.md`
+- 메모: IC-06 변경 대기(6절 R-36). 개발자가 Wi-Fi 운영을 결정했으나 명세서·이 Task 항목·가이드 반영은 별도 승인 대기라 아래 항목은 아직 바꾸지 않았다
 - [ ] USB-C 유선 LAN 어댑터 연결, 어댑터 절전 끄기 (IC-06)
 - [ ] 덮개를 닫아도 절전되지 않게 설정, Samsung Settings 배터리 보호 켜기 (IC-07)
 - [ ] 상시 운영 시 덮개를 열고 거치대에 배치 (IC-07 "덮개를 열고 거치대에 둔다")
@@ -189,6 +191,7 @@
 - [ ] 임시 테스트 페이지(방식은 개발자 선택)를 공개 포트로 띄우고 터널 경로에 연결
 - [ ] 공유기 포트 포워딩을 하지 않음을 확인
 - [ ] 관리 포트용 경로는 터널 설정에 넣지 않음
+- [ ] 확인: 터널 CNAME 프록시 켜짐, SSL/TLS Always Use HTTPS 켜짐
 - 완료 기준: tailnet 밖 기기(예: 휴대폰 LTE)에서 `https://<도메인>`으로 테스트 페이지가 열린다. 결과를 DEVLOG에 기록
 
 #### Task 009: Tailscale과 `tailscale serve` 연결로 관리 포트를 tailnet 전용으로 공개 ⬜
@@ -214,6 +217,7 @@
 - [x] 7~8B 양자화 모델 중 라이선스가 포트폴리오 공개에 문제없는 후보 2개 선정 — 개발자 선정(2026-12-11): `qwen3:8b`(Qwen3 8B, Apache 2.0, Ollama 공식, Q4_K_M 약 5.2GB), `gemma4:e4b`(Gemma 4 E4B, Apache 2.0(2026-04 Gemma 4부터), Ollama 공식, 약 6.6GB, 실효 약 4.5B라 7~8B 기준보다 작음, 6절 R-33)
 - [ ] 각 후보의 라이선스 근거(원문 위치) 정리 — 메모(2026-12-11): Ollama 라이선스 파일과 제3자 자료로 Apache 2.0을 확인했다. Hugging Face 공식 모델 카드 원문 확인이 남았다
 - 메모: 한국어 요약 품질은 미검증. Task 012(속도)·Task 072(품질)에서 두 후보를 비교한다
+- 메모(2026-12-11): 후보 2개와 현재까지의 라이선스 근거는 DEVLOG에 기록됨. Hugging Face 공식 모델 카드 원문 확인 항목이 남아 🔄 유지
 - 완료 기준: 후보 2개와 라이선스 근거를 DEVLOG에 기록
 
 #### Task 012: 모델 후보를 named volume에 내려받아 속도 확인 ⬜
@@ -223,15 +227,15 @@
 - [ ] 같은 기술 글 입력으로 후보별 처리 시간 측정 (한국어 요약 결과도 함께 남겨 Task 072 품질 비교에 쓴다)
 - 완료 기준(노트북 서버): `docker volume ls`로 named volume 확인, 후보별 처리 시간을 DEVLOG에 기록. 최종 선택은 5단계 측정(Task 072)에서 확정
 
-#### Task 013: Antigravity CLI 지침 파일 읽기 방식 확인으로 DP-01 운영 방식 결정 🔄
+#### Task 013: Antigravity CLI 지침 파일 읽기 방식 확인으로 DP-01 운영 방식 결정 ✅
 - 태그: [H] · 담당: 개발자 (보조 Antigravity) · 요구사항: DP-01, DP-13, 12장(Antigravity CLI 설정)
 - 조사 결과(2026-12-11, Orca로 Antigravity에 위임): 아래 [x] 항목. 기록은 `docs/ANTIGRAVITY-NOTES.md`
 - [x] 지침 파일 읽기 확인 — 정리(2026-12-11): `AGENTS.md`는 실제 세션에서 자동 로드 확인. `GEMINI.md`·`.agents/rules`·`.agents/skills`도 자동 탐색 대상이라는 것은 Antigravity 내장 문서 기준(실험은 하지 않음). `.claude/rules/*.md`는 자동 로드되지 않으므로 Antigravity가 직접 읽어야 한다(`AGENTS.md` 6절 4항)
 - [x] Google AI Pro 구독으로 쓸 수 있는 사용량 확인 — `agy usage`, 세션 안 `/usage`로 확인. 정확한 한도 수치는 공개되지 않음
 - [x] Claude Code의 스킬·상태줄·명령어에 해당하는 Antigravity 기능을 Antigravity CLI에 물어 정리 (DP-13) — 대응표 작성
 - [x] Orca 사용 시 제약(orca 명령 실행마다 허락 프롬프트, `~/.gemini/antigravity-cli/` 읽기 불가) 기록
-- [x] 위 내용을 `docs/ANTIGRAVITY-NOTES.md`(신규)에 기록 — `doc-writer`가 `feature/docs-setup-guides` 브랜치에서 작성 중(2026-12-11)
-- 완료 기준: "Antigravity가 `AGENTS.md`를 읽는다/읽지 않는다(대안 경로)"가 실제 실험 결과로 DEVLOG에 기록된다 — 남음: DEVLOG(Task 016에서 생성)에 기록
+- [x] 위 내용을 `docs/ANTIGRAVITY-NOTES.md`에 기록 — 작성됨·병합 완료(2026-12-11, PR #4 `1a8458b`)
+- 완료 기준: "Antigravity가 `AGENTS.md`를 읽는다/읽지 않는다(대안 경로)"가 실제 실험 결과로 DEVLOG에 기록된다 — 2026-12-11 완료: "AGENTS.md를 읽는다" 실제 확인 결과가 `docs/DEVLOG.md`에 기록됨
 
 #### Task 014: Aside 구독 제약 확인으로 사용 여부 결정 ⬜
 - 태그: [H] · 담당: 개발자 · 요구사항: DP-08, 12장(Aside 사용)
@@ -252,25 +256,25 @@
 - 태그: [H] · 담당: 개발자 (리뷰 Antigravity, 기록 Claude) · 요구사항: 10장 0단계, DP-05, DP-15 · 선행: Task 005~015
 - [ ] 외부 테스트 페이지 접속 재확인 (Task 008)
 - [ ] tailnet 안/밖 관리 포트 응답 재확인 (Task 009)
-- [ ] `docs/DEVLOG.md`(신규)에 0단계 결과(PASS/FAIL, 측정값, 실패 사례, 남은 문제) 정리
+- [ ] `docs/DEVLOG.md`(2026-12-11 생성됨, 0단계 완료 판정 추가)에 0단계 결과(PASS/FAIL, 측정값, 실패 사례, 남은 문제) 정리
 - [ ] check-versions.ps1 결과 기록: 스크립트는 1단계 Task 096에서 생기므로, 0단계에서는 같은 항목(Docker·Compose, Claude Code, Antigravity CLI, Orca 버전)을 각 도구의 버전 명령으로 직접 확인해 기록한다 (6절 R-27)
 - [ ] Antigravity CLI가 DEVLOG의 누락·민감 정보 여부를 검수해 Orca `worker_done`으로 보고 → Claude가 `docs/REVIEW.md`(2026-12-11 생성됨)에 기록
 - 완료 기준: 0단계 끝났다는 기준 두 가지가 모두 PASS로 DEVLOG에 남는다
 
 ---
 
-### 1단계: 초기 세팅, 인증·세션·CSRF, 데모 차단 (0/16) 🔄
+### 1단계: 초기 세팅, 인증·세션·CSRF, 데모 차단 (1/16) 🔄
 
 **목표**: 저장소와 프로젝트 골격을 만들고, 로그인·세션·CSRF·데모 차단·IDOR 방어를 갖춘다.
 **끝났다는 기준**: 로그인과 데모 403이 동작하고 IDOR(SEC-07) 통합 테스트가 통과한다.
 
-#### Task 017: 모노레포 구조 확정과 git 저장소 생성으로 작업 기반 마련 🔄
+#### Task 017: 모노레포 구조 확정과 git 저장소 생성으로 작업 기반 마련 ✅
 - 태그: [H] · 담당: 개발자 (AI는 PowerShell 명령만 제안) · 요구사항: DP-11, DP-03, DP-09, IC-11
 - [x] 폴더 구조 확정 — 결정됨(2026-12-11, 개발자): `backend/`(Spring Boot), `frontend/`, `infra/`(docker-compose·스크립트), `docs/` (6절 A-01)
 - [x] `git init`, `.gitignore`(`.env`, `*.age`, 덤프 파일, 빌드 산출물) — 2026-12-11 확인: 저장소 생성됨, `.gitignore`에 `.env`, `*.age`, `*.dump`, `build/` 등 있음
 - [x] 원격 저장소 생성·연결 (노트북 배포에 필요, IC-11) — 2026-12-11 확인: `git remote -v`에 `origin`(GitHub 비공개 저장소 `msw-Hub/laterbox`), `git branch -vv`에서 `main`·`develop`이 `origin/main`·`origin/develop` 추적. 이후 병합은 PR(`gh pr create --base develop`, Squash merge)
 - [x] `.claude/rules/git.md`대로 `main` 첫 커밋 → `develop` 생성 — 2026-12-11 확인: `main` 첫 커밋 `86efec8`, `develop` 브랜치 있음
-- 완료 기준: `git log --oneline`에 첫 커밋이 보이고 `git branch`에 `main`, `develop`이 있다. 확정한 구조를 DEVLOG에 기록
+- 완료 기준: `git log --oneline`에 첫 커밋이 보이고 `git branch`에 `main`, `develop`이 있다. 확정한 구조를 DEVLOG에 기록 — 2026-12-11 완료: DEVLOG 기록됨
 
 #### Task 018: `AGENTS.md`와 기록 문서 틀 작성으로 에이전트 지침 단일화 🔄
 - 태그: [H] · 담당: 개발자 (초안 Claude, 기록 문서 틀 `doc-writer`) · 요구사항: DP-01, DP-02, DP-05, DP-09, DP-12, DP-15 · 선행: Task 013, 017
@@ -278,7 +282,7 @@
 - [x] `CLAUDE.md`: `@AGENTS.md` 가져오기 — 2026-12-11 작성됨(파일 존재 확인)
 - [x] Antigravity CLI가 `AGENTS.md`를 읽게 설정 — 확인됨(2026-12-11): 세션 시작 시 `AGENTS.md` 전문이 자동 주입된다고 Antigravity가 검수에서 보고(`docs/REVIEW.md`, `AGENTS.md` 7절). 별도 설정·`GEMINI.md` 없이 그대로 쓴다
 - [ ] `docs/HANDOFF.md` 틀(신규). `docs/REVIEW.md`는 2026-12-11 Antigravity 검수 기록으로 이미 생성됨(Claude 작성)
-- [ ] `docs/DEVLOG.md`(Task 016에서 생성)의 단계별 틀 확인: 테스트 결과(PASS/FAIL), 측정값, 실패 사례와 원인·해결, 남은 문제 칸과 "민감한 값은 적지 않는다" 안내가 있는지 (DP-15)
+- [ ] `docs/DEVLOG.md`(2026-12-11 생성됨)의 단계별 틀 확인: 테스트 결과(PASS/FAIL), 측정값, 실패 사례와 원인·해결, 남은 문제 칸과 "민감한 값은 적지 않는다" 안내가 있는지 (DP-15)
 - 완료 기준: Claude Code와 Antigravity CLI 각각에 "AGENTS.md의 커밋 규칙을 말해 보라"고 물어 둘 다 같은 답을 하는지 확인하고 DEVLOG에 기록
 
 #### Task 095: 백엔드 버전·라이브러리 후보 대조표 작성으로 프로젝트 생성 전 선정 ⬜
@@ -844,6 +848,7 @@
 
 #### Task 081: 노트북 서버 배포로 공개·관리 경로 연결 ⬜
 - 태그: [O] · 담당: 개발자 (스크립트·설정 초안 `infra-dev`) · 요구사항: IC-11, IC-08, IC-09, SEC-06, SEC-02, 6.3(측정), 8장, `.claude/rules/versions.md` 3절 · 선행: Task 008, 009, 072, 075, 076~080, 096
+- 메모: 공개 도메인 `laterbox.store`는 갱신 불가, 약 2027-12 만료 예정(6절 R-35). 만료 전 새 도메인 이전(Cloudflare 추가·Tunnel 경로 재설정)이 필요하다
 - [ ] 노트북에서 `main`을 받아 `docker compose up -d` (노트북에서 코드 수정 금지)
 - [ ] Cloudflare Tunnel을 API 공개 포트(와 프론트엔드)로 연결, 관리 포트는 제외
 - [ ] `tailscale serve`를 관리 포트로 연결
@@ -929,6 +934,7 @@
 
 #### Task 090: README 작성으로 포트폴리오 증거 정리 ⬜
 - 태그: [H] · 담당: 개발자 (초안 `doc-writer`) · 요구사항: 10장 7단계, 7.2, 7.1(보관), 4.5, 6.3, 6.4, FR-09, DP-10, DP-15 · 선행: Task 071, 072, 081, 084, 088, 089
+- 메모: README·포트폴리오에 적는 공개 주소는 만료 예정 도메인이다(6절 R-35). 만료 이후 주소 처리 방식은 개발자 판단
 - [ ] 구조도(공개 경로, 관리 경로, 백업 경로)
 - [ ] 측정값(5단계 Task 072, 노트북 서버의 요약 중 API 응답 시간은 Task 081), 테스트 증거(동시 저장, lease 복구, fencing, SSRF 시나리오·연결 IP, IDOR)
 - [ ] 타임아웃 후 `docker stats` CPU 확인 결과 (4.5)
@@ -1045,6 +1051,8 @@
 | R-32 | NAS는 매일 08:00~22:00에만 켜져 있다(IC-10, 2026-12-11 확인, 명세서 7.1 "NAS 가동 시간" 행 추가). 놓친 예약 실행이 22:00 이후에 돌면 NAS에 올릴 수 없다 | Task 010(확인 작업 시간), 086(NAS 접속 선확인·실패 처리), 087(예약 시각), 088·089(복구 시 NAS 접근 시간) | 결정됨(2026-12-11, 명세서 반영): NAS 확인·업로드·복구용 다운로드는 가동 시간 안에만 한다. 스크립트는 덤프 전에 NAS 접속을 확인하고 불가하면 경고 로그·실패로 끝낸다. 예약 시각 값은 Task 087에서 개발자가 정한다(명세서 예시 21:00) |
 | R-33 | 요약 모델 후보 `gemma4:e4b`는 실효 약 4.5B로 명세서 6.3·12장의 "7~8B" 기준보다 작다. 두 후보의 라이선스는 Ollama 라이선스 파일·제3자 자료로만 확인했고 Hugging Face 공식 모델 카드 원문은 미확인 | Task 011 완료, Task 072 모델 확정 | 확인 필요: 기준보다 작은 후보를 그대로 비교할지 개발자 판단(2026-12-11 개발자가 후보로 선정함). 공식 모델 카드 원문 확인은 Task 011 남은 항목 |
 | R-34 | `CLAUDE.md` 서브에이전트 절은 "모든 에이전트의 기본 모델은 opus다"라고 적혀 있지만, 2026-12-11 변경으로 `backend-dev`·`frontend-dev`·`infra-dev`·`doc-writer`는 sonnet, `roadmap-writer`만 opus다(각 `.claude/agents/*.md`의 `model:` 확인) | 에이전트 정의와 안내 문서 불일치 | 해결(2026-12-11): Claude가 같은 브랜치에서 `CLAUDE.md` 서브에이전트 절을 "모델(2026-12-11, 할당량 관리): `roadmap-writer`는 opus, `backend-dev`·`frontend-dev`·`infra-dev`·`doc-writer`는 sonnet"으로 고쳤다(파일 확인) |
+| R-35 | 도메인 `laterbox.store`(카페24)는 1년만 쓸 수 있고 갱신이 안 된다(2026-12-11 개발자 확인). 만료 예정 약 2027-12 | README·포트폴리오에 적는 공개 주소(Task 090), 배포 경로(Task 081). 만료 전 새 도메인으로 이전 필요(Cloudflare 추가·Tunnel 경로 재설정) | 확인 필요: 이전 시점과 새 도메인은 개발자가 정한다. 명세서에는 도메인 기간 관련 내용이 없다 |
+| R-36 | 노트북 서버를 Wi-Fi로 운영하기로 개발자가 결정(2026-12-11, 랜선 없음). 명세서 IC-06(USB-C 유선 LAN)과 다르다 | Task 006(LAN 항목·완료 기준 "유선으로 핑 유지"), `docs/guides/setup-006-laptop-server.md`, 명세서 IC-06 | 결정 반영 대기: 명세서·Task 006 항목·가이드 수정은 별도 승인 후. 그때까지 Task 006에는 메모만 둔다 |
 
 ### 6.4 가정
 
@@ -1175,3 +1183,4 @@
 | 2026-12-11 | Antigravity 읽기 검수 지적 반영: 3.4와 단계별 리뷰 Task(016·030·043·053·064·073·083·091)의 기록 주체를 "Antigravity `worker_done` 보고 → Claude가 `docs/REVIEW.md` 기록"으로 통일. 3.5 역할 표에 `backend-dev`·`doc-writer` 추가, 운영 스크립트·설정 초안을 `infra-dev`로(Task 008·009·081·085~088), 런북·README 초안을 `doc-writer`로(Task 089·090). 1절 현재 상태 갱신(git 저장소·`main`/`develop`, `AGENTS.md`·`CLAUDE.md`·규칙·에이전트 작성됨, `REVIEW.md` 생성), Task 017·018 항목 단위 정리(🔄). Task 072를 개발 PC 1차 측정으로 바꾸고 요약 중 API 응답 시간을 Task 081로 분리. Task 084에 백업 보관 개수·기간 결정 [H] 추가, Task 089·090에 보관·NAS 관리자 정리 기록 추가. Task 026의 데모 관리 API 차단 항목을 Task 027로 이동(선행 026 추가). Task 021 개발용 오버라이드 기준 명시. Task 006 IC-07 거치대 항목, Task 037·039·040·067 `articles` 상태 갱신, Task 029·094 IDOR 문구·테스트, Task 024 CSRF 참조(077·080), Task 076 DP-11 헤더 정리. R-21 해결, R-29~R-31 추가. 추적표 FR-01~09↔019, DP-15↔018 등 연결. Task 수 변화 없음 |
 | 2026-12-11 | Antigravity 재검수 사실 불일치 2건 반영: 원격 저장소 연결됨(GitHub 비공개 `msw-Hub/laterbox`, 1절·Task 017 항목 [x]·A-05, 이후 병합은 PR·Squash), Antigravity `AGENTS.md` 자동 로드 확인됨·`GEMINI.md` 두지 않음(1절·Task 018 항목 [x]·R-03d·R-12). Task 017·018은 남은 항목이 있어 🔄 유지, 진행 현황 숫자 변화 없음 |
 | 2026-12-11 | 사용자 결정·확인 결과 반영: Task 017 폴더 구조 확정([x], A-01 결정됨, 1절에 `infra/scripts/roadmap-view.ps1` 존재 기록). NAS 가동 시간 08:00~22:00(IC-10, 7.1) 반영: Task 010 메모, Task 086 덤프 전 NAS 접속 확인·불가 시 경고·실패, Task 087 예약 시각을 가동 시간 안으로, Task 088·089 NAS 접근 시간, 추적표 IC-10 연결, R-32 추가. Task 011 후보 선정(`qwen3:8b`, `gemma4:e4b`, 🔄, 모델 카드 원문 확인 남음), Task 012·072 후보 이름 반영, R-02 갱신, R-33 추가. Task 013 Antigravity 조사 결과 반영(🔄, DEVLOG 기록 남음), R-03d·R-14a 갱신. Task 005·006·007·010·014에 `docs/guides/setup-*.md` 가이드 경로 추가. 3.5에 `roadmap-writer` 행과 에이전트 모델(opus/sonnet) 추가, `CLAUDE.md` 문구 불일치를 R-34로 올림. ✅ 변화 없음, 진행 현황 숫자 변화 없음 |
+| 2026-12-11 | `docs/DEVLOG.md` 생성(0단계 기록)에 맞춰 갱신: Task 005 ✅(`laterbox.store`, Cloudflare Free, 네임서버 변경·전파·대시보드 활성 확인), Task 013 ✅, Task 017 ✅(DEVLOG 기록으로 완료 기준 충족), Task 011 DEVLOG 기록 메모(모델 카드 원문 확인 남아 🔄). Task 008에 터널 CNAME 프록시·Always Use HTTPS 확인 항목 추가. R-35(도메인 갱신 불가, 약 2027-12 만료, Task 081·090 연결), R-36(노트북 Wi-Fi 운영 결정, IC-06과 다름, 반영 대기, Task 006 메모) 추가. 1절 `DEVLOG.md` 생성됨. 진행 현황 0단계 6/16, 1단계 1/16, 합계 7/93. Antigravity 검수 반영 |
