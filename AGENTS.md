@@ -58,7 +58,7 @@ git 저장소를 만든 뒤 적용한다. 브랜치 규칙은 `.claude/rules/git
 - **한 worktree에는 한 번에 한 주체만 쓴다.** 같은 브랜치를 두 worktree에서 동시에 체크아웃하지 않는다.
 - worktree는 Orca가 만들게 한다(`worker-start --worktree new-child --name <이름>`). 직접 `git worktree add`로 만들지 않는다.
 - **읽기 검수는 worktree를 따로 두지 않는다.** Antigravity는 검수 대상 파일을 읽기만 한다.
-- **메인 worktree 문서 초안(2026-12-12 사용자 결정).** Antigravity가 `docs/DEVLOG.md`·`docs/HANDOFF.md`·사용자가 맡긴 `docs/guides/` 문서 초안을 쓸 때는 `laterbox-ag`를 만들지 않고 메인 worktree의 현재 작업 브랜치에서 그 파일만 고친다. 조건: Claude가 지시를 보낸 뒤 결과 보고(`worker_done`)를 받을 때까지 메인 worktree를 고치지 않는다(한 worktree 한 주체). Antigravity는 브랜치를 바꾸지 않고, 커밋하지 않으며, 지시에 적힌 파일 밖은 고치지 않는다. Claude는 `git diff`로 확인한 뒤 커밋 묶음안을 올린다.
+- **메인 worktree 문서 초안(2026-12-12 사용자 결정).** Antigravity가 `docs/DEVLOG.md`·`docs/HANDOFF.md`·사용자가 맡긴 `docs/guides/` 문서 초안을 쓸 때는 `laterbox-ag`를 만들지 않고 메인 worktree의 현재 작업 브랜치에서 그 파일만 고친다. 조건: Claude가 지시를 보낸 뒤 결과 보고(`worker_done`)를 받을 때까지 메인 worktree를 고치지 않는다(한 worktree 한 주체). Antigravity는 브랜치를 바꾸지 않고, 커밋하지 않으며, 지시에 적힌 파일 밖은 고치지 않는다. Claude는 `git diff`로 확인한 뒤 커밋 묶음안을 올린다. 인수인계 중(6절)에는 6절 3항의 문서 제한이 우선한다.
 
 ## 5. 리뷰 흐름 (DP-05)
 
@@ -95,7 +95,7 @@ git 저장소를 만든 뒤 적용한다. 브랜치 규칙은 `.claude/rules/git
 3. 이어받는 범위와 판단 기준:
    - **영역**: PRD 9.1에 따라 백엔드 작업(`[B]` Task)을 이어받는다. 프론트·운영 Task는 사용자가 이어받으라고 직접 지시한 경우에만 한다.
    - **승인**: 사용자가 "HANDOFF.md 읽고 이어가"라고 지시하면 `HANDOFF.md`의 "다음 할 일"에 적힌 일은 승인된 것으로 본다. 그 밖의 일, 새 Task 시작, 범위 변경, 새 설계 결정은 멈추고 사용자에게 묻는다.
-   - **문서**: `docs/HANDOFF.md`의 "Antigravity 작업 기록" 절에만 쓴다. `ROADMAP.md`, `DEVLOG.md`, `TECH.md`, `REVIEW.md`는 고치지 않고 반영할 내용을 작업 기록에 적어 둔다. Claude가 돌아온 뒤 반영한다.
+   - **문서**: `docs/HANDOFF.md`의 "Antigravity 작업 기록" 절에만 쓴다. `ROADMAP.md`, `DEVLOG.md`, `TECH.md`, `REVIEW.md`는 고치지 않고 반영할 내용을 작업 기록에 적어 둔다. Claude가 돌아온 뒤 반영한다(평소의 문서 초안 예외는 4절이지만 인수인계 중에는 이 항이 우선한다).
    - **브랜치**: Claude가 쓰던 브랜치를 그대로 쓴다. 다음 Task로 넘어가야 하면 새 브랜치를 만들지 말고 멈추고 사용자에게 묻는다(`.claude/rules/git.md` "에이전트 작업 규칙").
    - **문서 확인**: context7을 쓸 수 없으면 공식 문서 사이트에서 확인하고 출처를 적는다(`.claude/rules/versions.md` 4절).
 4. 이 파일의 2절(승인, 사실, 실행 확인, 보안, 커밋 규칙, 주석)을 Claude와 똑같이 지킨다. `.claude/rules/*.md`도 읽고 따른다.

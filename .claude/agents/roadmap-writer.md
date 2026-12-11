@@ -45,7 +45,7 @@ Task별 별도 파일은 만들지 않는다. 소스 코드, 설정 파일, 다�
 - **DP-11**: 초기 세팅(프로젝트 생성, 의존성, Docker Compose 뼈대)은 개발자가 직접 한다. 이런 Task는 `[H]`로 두고 "AI는 PowerShell 명령만 제안"을 적는다.
 - **직접 설명할 코드**(1.3): 작업 큐 상태 전이와 소유권 검증, SSRF 필터, 일일 한도 처리, 검색 쿼리를 다루는 Task에는 `설명 필요` 표시를 단다.
 - **DP-05, DP-15**: 단계마다 리뷰(`REVIEW.md`, 리뷰어는 코드를 고치지 않음)와 DEVLOG 기록 Task를 둔다.
-- **9.1 역할**: Task마다 담당을 적는다(개발자 / Claude / Antigravity / 서브에이전트 `backend-dev`·`frontend-dev`·`infra-dev`·`doc-writer`). 담당 기준은 명세서 9.1과 `AGENTS.md` 3절이다. 그래도 정해지지 않은 담당은 "미정"으로 두고 리스크 절에 올린다.
+- **9.1 역할**: Task마다 담당을 적는다(개발자 / Claude / Antigravity / 서브에이전트 `backend-dev`·`frontend-dev`·`infra-dev`·`doc-writer`·`review-handler`). 담당 기준은 명세서 9.1과 `AGENTS.md` 3절이다. 그래도 정해지지 않은 담당은 "미정"으로 두고 리스크 절에 올린다.
 - **리뷰 기록(DP-05)**: 단계 리뷰 Task는 "Antigravity가 Orca `worker_done`으로 보고 → Claude가 `docs/REVIEW.md`에 기록"으로 쓴다(`AGENTS.md` 5절).
 
 참고 원칙:

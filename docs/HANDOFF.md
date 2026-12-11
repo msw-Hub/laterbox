@@ -62,7 +62,7 @@ Antigravity가 이어받을 때: 백엔드 `[B]` Task만 이어받는다. 0단�
 
 - R-38: 개발 PC에서 Compose로 띄운 관리 포트를 확인하는 방법(통합 테스트로만 / 같은 Docker 네트워크 컨테이너에서 호출 / `docker-compose.dev.yml`로 `127.0.0.1`에만 매핑). Task 027 착수 전에 개발자가 정한다. 오버라이드를 쓰면 `.claude/rules/environment.md` 갱신이 필요하다.
 - 결정됨(2026-12-12, 개발자 확정, 근거 Antigravity 검수 의견과 Claude 추천 일치): R-42 화면 필드표(`docs/SCREENS.md`)·API 계약(`docs/API.md`) 확정을 1단계 통과 기준에 넣는다(PRD 10장). R-43 프론트 구현은 아무리 앞당겨도 3단계 완료 판정(Task 053) 뒤. R-44 화면 필드표는 별도 파일 `docs/SCREENS.md`.
-- 검수 처리 전담 에이전트 제안: 보류 중이다(개발자 결정 대기).
+- 결정됨(2026-12-12, 개발자): 검수 처리 전담 에이전트 `review-handler` 추가, DEVLOG·HANDOFF·개념 문서 초안은 Antigravity가 메인 worktree에서 작성, 메인 세션은 지휘 중심(PR #14, `AGENTS.md` 3~5절).
 - R-39(컨테이너 프록시 방식)는 Task 009 실측으로 동작이 확인됐다. 남은 것은 cloudflared·Tailscale 컨테이너를 본 서비스 Compose에 합치는 시점(Task 021 또는 081)으로, 개발자 판단이다.
 - README 시연 방법 형식(Task 090): 미정.
 - 그 밖의 알려진 남은 문제: 도메인 약 2027-12 만료 대응, DNSSEC 활성 여부 미확인. 자세한 내용은 `docs/DEVLOG.md`의 "0단계 남은 문제".
