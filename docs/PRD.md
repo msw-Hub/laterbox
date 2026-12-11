@@ -319,7 +319,7 @@ README의 데이터 정책에 다음을 적는다.
 | IC-03 | Ollama 컨테이너 | 호스트 포트 미공개, `mem_limit`, `cpus` 제한, `OLLAMA_KEEP_ALIVE`, `OLLAMA_NUM_PARALLEL=1`. 모델 경로(`/root/.ollama`)는 Windows 폴더 바인드 마운트가 아니라 Docker named volume에 둔다 (바인드 마운트는 모델 로딩이 매우 느리다) |
 | IC-04 | 재부팅 | 자동 로그인은 쓰지 않는다. 재부팅 뒤에는 개발자가 직접 로그인해 서비스를 다시 띄운다 (Docker Desktop은 로그인 후 시작). 놓친 백업은 7.1의 작업 스케줄러 옵션으로 로그인 후 실행된다 |
 | IC-05 | Windows 업데이트 | 사용 시간대를 설정해 업데이트 재부팅 시점을 조절한다. 재부팅 중 중단은 한계로 둔다 |
-| IC-06 | 네트워크 | 노트북에 유선 포트가 없으므로 USB-C 유선 LAN 어댑터를 쓰고 어댑터 절전을 끈다 |
+| IC-06 | 네트워크 | 노트북은 Wi-Fi로 연결하고 무선 어댑터 절전을 끈다(결정(2026-12-11): 랜선이 없어 Wi-Fi로 운영. 이전 기준은 USB-C 유선 LAN 어댑터). 공유기 가까이 두고, 일정 시간 핑으로 끊김이 없는지 확인한다. 끊김이 잦으면 유선 LAN 어댑터로 바꾼다 |
 | IC-07 | 전원·발열 | 덮개를 열고 거치대에 둔다. Samsung Settings 배터리 보호를 켠다. 덮개를 닫아도 절전되지 않게 설정한다 |
 | IC-08 | 외부 공개 | 도메인을 구매해 Cloudflare Tunnel로 고정 주소를 쓴다. 공유기 포트 포워딩은 하지 않는다. 관리 포트는 Tunnel 경로에 넣지 않는다 |
 | IC-09 | 원격 관리 | Tailscale + `tailscale serve`. Windows 11 Home은 원격 데스크톱 호스트가 될 수 없으므로 관리 API는 Tailscale Serve로만 접근한다 |
@@ -366,7 +366,7 @@ README의 데이터 정책에 다음을 적는다.
 
 | 단계 | 할 일 | 끝났다는 기준 |
 | --- | --- | --- |
-| 0단계 (사전 세팅) | 도메인 구매, Cloudflare Tunnel·Tailscale·Tailscale Serve 연결, 노트북 전원·LAN·업데이트 시간 설정, `.wslconfig`, NAS 백업 계정·권한·스냅샷 확인, 모델 후보 2개를 named volume에 내려받아 속도 확인, Claude Code·Antigravity CLI·Orca 설치와 로그인 | 외부에서 테스트 페이지가 열리고, tailnet에서만 관리 포트 테스트 응답이 온다 |
+| 0단계 (사전 세팅) | 도메인 구매, Cloudflare Tunnel·Tailscale·Tailscale Serve 연결, 노트북 전원·Wi-Fi·업데이트 시간 설정, `.wslconfig`, NAS 백업 계정·권한·스냅샷 확인, 모델 후보 2개를 named volume에 내려받아 속도 확인, Claude Code·Antigravity CLI·Orca 설치와 로그인 | 외부에서 테스트 페이지가 열리고, tailnet에서만 관리 포트 테스트 응답이 온다 |
 | 1단계 | 초기 세팅(개발자 직접), Spring Boot 4.x 시도(1시간 안에 안 되면 3.x), Docker Compose, 로그인·세션·CSRF, 데모 계정 차단 | 로그인과 데모 403이 동작하고 IDOR(SEC-07) 통합 테스트가 통과한다 |
 | 2단계 | URL 저장(정규화, 중복, 일일 한도), 작업 큐(claim, fencing, lease 복구, 최종 실패) | 동시 저장 테스트, 강제 종료 후 lease 복구 테스트, 이전 작업의 늦은 결과 반영 차단(fencing) 테스트가 통과한다. fencing 테스트는 이전 작업이 살아 있는 상태에서 lease가 만료되고 새 작업이 실행되는 상황을 가리킨다 |
 | 3단계 | 주소 분류기, SafeHttpClient, 리다이렉트·크기·타임아웃 제한 | 5.2의 SSRF 검증 시나리오가 모두 통과하고 연결 IP 기록이 남는다 |
