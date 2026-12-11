@@ -29,7 +29,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `infra-dev` | `[O]` Task의 Compose·Ollama·백업 스크립트 작성. 초기 세팅은 명령 제안만 | `infra/` |
 | `doc-writer` | DEVLOG, HANDOFF, ANTIGRAVITY-NOTES, 복구 런북, README | 기록 문서만 |
 
-- 모든 에이전트의 기본 모델은 opus다.
+- 모델(2026-12-11, 할당량 관리): 계획 문서를 쓰는 `roadmap-writer`는 opus, 구현·기록 담당(`backend-dev`, `frontend-dev`, `infra-dev`, `doc-writer`)은 sonnet. 메인 세션은 계획 단계에서 Opus, 구현 단계에서 Sonnet으로 사용자가 `/model`로 바꾼다. 에이전트 정의의 모델 변경은 세션을 다시 시작해야 반영된다.
 - 읽기 검수(리뷰)용 Claude 에이전트는 두지 않는다. 검수는 Antigravity가 맡는다(`AGENTS.md` 5절).
 - 에이전트를 쓰기 전에 계획에 "누가 할지"를 적고 승인받는다(`workflow.md`).
 
