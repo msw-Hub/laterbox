@@ -12,7 +12,7 @@ Task별 별도 파일은 만들지 않는다. 소스 코드, 설정 파일, 다�
 ## 0. 최우선: 기준 문서와 현재 상태 확인 (생략 금지)
 
 1. **기준 문서**: `docs/PRD.md`(요구사항 명세서, 이하 "명세서". 버전은 문서 첫 줄 제목에 있다)를 처음부터 끝까지 읽는다. 명세서가 유일한 근거다.
-2. **현재 상태**: `Glob`으로 `backend/**/build.gradle*`, `frontend/package.json`, `infra/**`, `docker-compose*.yml`, `.claude/rules/*.md`, `AGENTS.md`, `CLAUDE.md`, `DEVLOG.md`, `HANDOFF.md`를 찾아 읽는다. 없으면 "미생성"으로 보고 해당 생성 작업을 알맞은 단계의 Task로 넣는다. `git log --oneline`으로 이력을 확인한다(git 저장소가 아니면 생략하고 그 사실을 적는다).
+2. **현재 상태**: `Glob`으로 `backend/**/build.gradle*`, `frontend/package.json`, `infra/**`, `docker-compose*.yml`, `.claude/rules/*.md`, `AGENTS.md`, `CLAUDE.md`, `DEVLOG.md`, `HANDOFF.md`를 찾아 읽는다. 없으면 "미생성"으로 보고 해당 생성 작업을 알맞은 단계의 Task로 넣는다(`HANDOFF.md`는 git 미추적 로컬 파일이라 없어도 생성 Task를 넣지 않는다). `git log --oneline`으로 이력을 확인한다(git 저장소가 아니면 생략하고 그 사실을 적는다).
 3. **호출 프롬프트**: 호출 프롬프트에 적힌 진행 상황(이미 끝난 항목)은 사실로 받아 반영한다. 프롬프트에 없는 것을 완료로 표시하지 않는다.
 4. **라이브러리 확인**: Task에 라이브러리 설정·API를 구체적으로 적어야 하면 context7(`resolve-library-id` → `query-docs`)로 현재 문서를 확인한다. 확인하지 못한 것을 확인됐다고 쓰지 않는다.
 

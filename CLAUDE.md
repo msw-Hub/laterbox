@@ -27,10 +27,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `backend-dev` | `[B]` Task 구현, "계획만" 호출로 설계 계획 받기 | `backend/` |
 | `frontend-dev` | `[F]` Task 구현(클론 스킬), 브라우저 확인 | `frontend/` |
 | `infra-dev` | `[O]` Task의 Compose·Ollama·백업 스크립트 작성. 초기 세팅은 명령 제안만 | `infra/` |
-| `doc-writer` | ANTIGRAVITY-NOTES, 복구 런북, README. DEVLOG·HANDOFF는 Antigravity를 쓸 수 없을 때만 | 기록 문서만 |
+| `doc-writer` | ANTIGRAVITY-NOTES, 복구 런북, README. DEVLOG는 Antigravity를 쓸 수 없을 때만 | 기록 문서만 |
 | `review-handler` | Antigravity 검수 보고 대조, 소규모 건 반영, `docs/REVIEW.md` 기록, 판단 필요 건 요약 | 검수 대상 PR 브랜치 |
 
-- **메인 세션은 지휘만 한다(2026-12-12 사용자 결정).** 계획·위임·결과 확인·사용자 보고를 맡고, 구현은 `backend-dev`·`frontend-dev`·`infra-dev`, 검수 결과 처리는 `review-handler`, DEVLOG·HANDOFF와 사용자가 맡긴 개념 문서 초안은 Antigravity(Orca)에 맡긴다. 몇 줄짜리 수정이나 맡길 곳이 없는 일만 직접 한다.
+- **메인 세션은 지휘만 한다(2026-12-12 사용자 결정).** 계획·위임·결과 확인·사용자 보고를 맡고, 구현은 `backend-dev`·`frontend-dev`·`infra-dev`, 검수 결과 처리는 `review-handler`, DEVLOG와 사용자가 맡긴 개념 문서 초안은 Antigravity(Orca)에 맡긴다. 로컬 파일인 HANDOFF는 메인 세션이 직접 짧게 쓴다. 몇 줄짜리 수정이나 맡길 곳이 없는 일만 직접 한다.
 - 검수 보고가 오면(`You have N orchestration message`) 메인 세션이 보고를 읽지 말고 `review-handler`에 `check` 명령, PR 번호·브랜치를 넘긴다.
 - 모델(2026-12-11, 할당량 관리): 계획 문서를 쓰는 `roadmap-writer`는 opus, 구현·기록·검수 처리 담당(`backend-dev`, `frontend-dev`, `infra-dev`, `doc-writer`, `review-handler`)은 sonnet. 메인 세션은 계획 단계에서 Opus, 구현 단계에서 Sonnet으로 사용자가 `/model`로 바꾼다. 에이전트 정의의 모델 변경은 세션을 다시 시작해야 반영된다.
 - 읽기 검수(리뷰)용 Claude 에이전트는 두지 않는다. 검수는 Antigravity가 맡는다(`AGENTS.md` 5절). `review-handler`는 검수자가 아니라 검수 결과를 처리하는 담당이다.
@@ -45,5 +45,5 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 인수인계 대비
 
-- Task를 하나 끝낼 때마다 `docs/HANDOFF.md`를 갱신하는 것을 계획에 포함한다(`AGENTS.md` 6절). 실제 작성은 Antigravity에 사실 목록을 보내 초안을 받고(`AGENTS.md` 4절 "메인 worktree 문서 초안"), 쓸 수 없으면 `doc-writer`에 맡긴다. 할당량이 바닥나기 직전의 최종 갱신은 Antigravity 응답을 기다리지 말고 직접 한다.
+- `docs/HANDOFF.md`는 git에 올리지 않는 로컬 파일이다(`AGENTS.md` 6절, 2026-12-12 결정). Task를 하나 끝낼 때마다, 그리고 브랜치·다음 할 일이 바뀔 때마다 메인 세션이 직접 짧게 고친다. 커밋·PR이 필요 없으므로 따로 승인을 받지 않는다.
 - 사용자가 사용량이 높다고 알리면 안전한 지점에서 멈추고 `HANDOFF.md`를 최종 갱신한다.

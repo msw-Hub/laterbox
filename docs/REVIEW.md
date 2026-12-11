@@ -8,6 +8,30 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-12 · PR #17 HANDOFF.md를 git 미추적 로컬 파일로 전환
+
+- 리뷰어: Antigravity CLI (Orca 읽기 검수, worker_done). 처리: `review-handler`
+- 대상: `git diff develop...feature/docs-handoff-local` (커밋 `2d4d380`, 9개 파일)
+- 결과: 4건 (높음 0 · 중간 2 · 낮음 2). `.gitignore` 추가(BOM 없음), HANDOFF를 추적 대상으로 전제한 잔존 문구 없음, ROADMAP 12줄 명세서 버전 기록과 PR #16 일치는 이상 없음 확인
+- 처리: 소규모 4건 반영(일부 타당 2건 포함), 판단 필요 0건, 타당하지 않음 0건. 사용자 결정 3가지와 충돌하는 지적은 없음
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `AGENTS.md` 16줄, `.claude/rules/workflow.md` "승인 없이 해도 되는 것" | 로컬 HANDOFF 갱신은 `CLAUDE.md`·`AGENTS.md` 6절에서 승인 예외인데 승인 원칙 본문과 예외 목록에 빠짐 | 반영(타당): 두 곳에 예외 추가 |
+| 2 | 중간 | `AGENTS.md` 6절 HANDOFF 문단 | "다른 worktree의 에이전트도 읽고 쓴다"는 Antigravity의 작업 폴더 밖 읽기 불가(`ANTIGRAVITY-NOTES.md` 5.2)와 `frontend-dev`의 `docs/` 읽기 전용에 어긋남 | 반영(타당): 메인 worktree에서만 읽고 쓰며 별도 worktree에는 지시문으로 상태를 넘긴다고 수정 |
+| 3 | 낮음 | `.claude/agents/roadmap-writer.md` 15줄 | HANDOFF.md가 없으면 생성 Task를 넣게 되어 있음 | 반영(타당): 미추적 로컬 파일이라 생성 Task를 넣지 않는다고 덧붙임 |
+| 4 | 낮음 | `.claude/agents/doc-writer.md` 3·8줄 | "기록·인수인계 문서 담당" 표기가 `docs.md` 담당 표와 어긋남 | 반영(일부 타당): 표기를 "기록 문서"로 정리. 호출 프롬프트가 맡길 때만 HANDOFF를 고치는 13줄 예외는 유지 |
+
+### 판단이 필요한 건 (사용자 결정 대기)
+
+없음.
+
+### 남은 일
+
+- 없음. `docs/HANDOFF.md`는 로컬 파일이라 이 검수에서 고치지 않았다
+
+---
+
 ## 2026-12-12 · PR #16 PRD 1.1·1.4 포트폴리오 핵심 재정의와 12장 결정 행
 
 - 리뷰어: Antigravity CLI (Orca 읽기 검수, worker_done). 처리: `review-handler`

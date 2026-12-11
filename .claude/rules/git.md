@@ -28,7 +28,7 @@
 - worktree 하나에 작업 브랜치 하나를 둔다. 같은 브랜치를 두 worktree에서 동시에 체크아웃하지 않는다.
 - Orca로 워커를 띄울 때는 `--worktree new-child --name <짧은-이름>`으로 worktree를 만들게 하고, 직접 `git worktree add`로 만들지 않는다.
 - 읽기 검수만 하는 에이전트(리뷰어)는 별도 worktree가 필요 없다. 리뷰어는 파일을 고치지 않고 결과를 Orca `worker_done`으로 보고하며, Claude가 `docs/REVIEW.md`에 기록한다(DP-05, `AGENTS.md` 5절).
-- 할당량 소진으로 작업을 넘길 때는 같은 브랜치를 이어받기 전에 `HANDOFF.md`를 먼저 갱신한다(DP-02, DP-12).
+- 할당량 소진으로 작업을 넘길 때는 같은 브랜치를 이어받기 전에 `HANDOFF.md`를 먼저 갱신한다(DP-02, DP-12). `docs/HANDOFF.md`는 로컬 파일이라 커밋하지 않는다(`.gitignore`).
 
 ## 작업 흐름
 
