@@ -1,0 +1,66 @@
+# 0단계 임시 구성 (Task 008·009). 본 서비스 Compose(Task 021)와 별개다.
+# 이 파일의 어떤 서비스도 호스트 포트(ports)를 열지 않는다. 공유기 포트 포워딩도 쓰지 않는다(IC-08, SEC-06).
+# 서버를 켤 때만 띄운다.
+#   Task 008(공개 통로만): docker compose -f infra/stage0/compose.yaml up -d
+#   Task 009(관리 통로까지): docker compose -f infra/stage0/compose.yaml --profile admin up -d
+# Tailscale 쪽은 profile "admin"으로 묶어, Task 009 전(키가 없을 때)에도 Task 008을 시험할 수 있게 했다.
+
+services:
+  # 공개 테스트 페이지(정적 HTML 한 장).
+  # 호스트 포트가 없는 이유: 외부 접속은 cloudflared가 Docker 내부 네트워크로만 연결하기 때문이다.
+  test-web:
+    image: nginx:1.30.9-alpine
+    volumes:
+      - ./test-web/index.html:/usr/share/nginx/html/index.html:ro
+    restart: unless-stopped
+
+  # Cloudflare Tunnel 커넥터. 대시보드에서 만든 원격 관리 터널의 토큰으로 접속한다.
+  # 대시보드 공개 호스트 이름의 서비스 URL은 http://test-web:80 으로 지정한다.
+  # 토큰은 .env의 값으로만 주입한다(TUNNEL_TOKEN은 cloudflared가 읽는 환경 변수).
+  # 호스트 포트가 없는 이유: cloudflared가 밖으로 먼저 연결(outbound)하므로 들어오는 포트가 필요 없다.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?.env에 CLOUDFLARE_TUNNEL_TOKEN을 설정한다}
+    depends_on:
+      - test-web
+    restart: unless-stopped
+
+  # 관리 포트 테스트 응답 서버(응답 본문 "admin ok", 8080).
+  # network_mode: service:tailscale 로 tailscale 컨테이너의 네트워크를 공유한다.
+  # 이유: Tailscale 공식 문서가 serve 프록시 대상으로 http://127.0.0.1 만 지원한다고 적었기 때문이다(R-39).
+  # 호스트 포트가 없는 이유: 관리 포트는 tailnet 안에서만 보여야 한다(SEC-06, IC-09).
+  admin-test:
+    image: busybox:1.38.0
+    profiles: ["admin"]
+    network_mode: service:tailscale
+    command:
+      - sh
+      - -c
+      - mkdir -p /www && echo "admin ok" > /www/index.html && exec httpd -f -p 8080 -h /www
+    depends_on:
+      - tailscale
+    restart: unless-stopped
+
+  # 노트북 쪽 Tailscale. tailscale serve 설정(serve.json)으로 8080을 tailnet 안에만 공개한다.
+  # TS_SERVE_CONFIG는 파일이 아니라 폴더로 마운트해야 변경을 감지한다(공식 문서).
+  # TS_STATE_DIR을 named volume에 두어 재시작해도 같은 기기로 유지한다.
+  # 호스트 포트가 없는 이유: tailnet 접속은 Tailscale 터널로만 들어온다.
+  # 변수는 필수 표시(:?)를 쓰지 않는다. 필수로 두면 profile을 켜지 않은 Task 008 실행에서도 값이 없다고 멈추기 때문이다.
+  tailscale:
+    image: tailscale/tailscale:v1.104.7
+    profiles: ["admin"]
+    hostname: ${TS_HOSTNAME:-laterbox-server}
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: ${TS_HOSTNAME:-laterbox-server}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./tailscale:/config:ro
+    restart: unless-stopped
+
+volumes:
+  tailscale-state:
