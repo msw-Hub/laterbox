@@ -8,7 +8,7 @@
 - 걸리는 시간: 30~40분
 - 설정 파일: `infra/stage0/compose.yaml`(`tailscale`, `admin-test`, profile `admin`), `infra/stage0/tailscale/serve.json`
 
-**개념 한 줄**: Tailscale은 내 기기끼리만 쓰는 사설 네트워크(tailnet)를 만든다. `tailscale serve`는 "이 관리 창구를 tailnet 안에만 보여 줘"라는 기능이다(`architecture-and-concepts.md` 4.5절).
+**개념 한 줄**: Tailscale은 내 기기끼리만 쓰는 사설 네트워크(tailnet)를 만든다. `tailscale serve`는 "이 관리 창구를 tailnet 안에만 보여 줘"라는 기능이다(`architecture-and-concepts.md` 4.2절).
 
 **구성**: 노트북 쪽은 Tailscale 컨테이너(설치 없음). 관리 테스트 서버(`admin-test`, "admin ok"를 답함)는 Tailscale 컨테이너와 네트워크를 함께 써서, 노트북 바깥 포트는 하나도 열리지 않는다.
 

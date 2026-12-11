@@ -8,7 +8,7 @@
 - 걸리는 시간: 30~40분
 - 설정 파일: `infra/stage0/` (`compose.yaml`, `.env.example`, `test-web/index.html`)
 
-**개념 한 줄**: cloudflared는 노트북이 Cloudflare로 먼저 연결을 걸어 두는 프로그램이다. 공유기 설정을 바꾸지 않고, 집 IP도 드러나지 않는다(`architecture-and-concepts.md` 4.5절).
+**개념 한 줄**: cloudflared는 노트북이 Cloudflare로 먼저 연결을 걸어 두는 프로그램이다. 공유기 설정을 바꾸지 않고, 집 IP도 드러나지 않는다(`architecture-and-concepts.md` 4.2절).
 
 **노트북에 남는 것**: Docker 이미지와 컨테이너뿐이다(Task 008은 2개, Task 009까지 하면 4개). 프로그램을 설치하지 않는다.
 
