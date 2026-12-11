@@ -22,7 +22,8 @@
 4. 설치 방법 화면에서 **Docker**를 고른다. 화면에 나오는 명령 안의 `--token` 뒤 긴 문자열이 **터널 토큰**이다. 복사해 둔다.
    - 명령을 노트북에서 그대로 실행하지 않는다. 토큰만 쓴다(2절).
    - **토큰은 비밀 값이다.** 채팅·문서·커밋에 붙이지 않는다.
-5. 공개 주소(라우트)를 연결한다. 터널의 **Routes** 탭(또는 Public Hostname) → **Add route** → **Published application**.
+5. 공개 주소(라우트)를 연결한다. Tunnels 목록에서 **터널 이름(`laterbox`)을 눌러 들어간 화면**의 **Routes** 탭(또는 Public Hostname) → **Add route** → **Published application**.
+   - 왼쪽 메뉴의 **Networks → Routes**가 아니다. 그곳은 사설 네트워크용(Tunnel CIDR, Mesh 등)이라 고르지 않는다(2026-12-12 Task 008에서 헷갈린 곳). 터널을 처음 만드는 중이면 토큰 화면에서 **Next**를 누르면 이 단계가 바로 나온다.
    - 도메인: `laterbox.store` (하위 이름 칸은 비운다)
    - Service: `http://test-web:80`
    - `test-web`은 같은 Docker 안의 테스트 페이지 컨테이너 이름이다. 노트북 주소(`localhost`)가 아니다.

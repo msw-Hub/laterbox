@@ -22,7 +22,11 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 007 | Docker Desktop·WSL2 실행 환경 | PASS | 아래 Task 007 |
 | 011 | 요약 모델 후보 선정과 라이선스 확인 | PASS | 아래 Task 011 |
 | 013 | Antigravity CLI 지침 파일·기능 확인 | PASS | 아래 Task 013 |
+| 008 | Cloudflare Tunnel로 테스트 페이지 공개 | PASS | 아래 Task 008 |
+| 009 | Tailscale 관리 통로 | PASS | 아래 Task 009 |
+| 012 | Ollama 모델 속도 측정 | PASS | 아래 Task 012 |
 | 014 | Aside 구독 제약 확인 | PASS | 아래 Task 014 |
+| 015 | 역할 분담·작업 공간 운용 확정 | PASS (결정) | 아래 Task 015 |
 
 ### Task 005 도메인 구매와 Cloudflare 등록 — PASS
 
@@ -144,6 +148,89 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - 미확인: 무료 크레딧 125가 실제 작업에 충분한지, 브라우징 데이터 처리 방식(약관), Windows 지원 세부. 써 보면서 확인한다.
 - 주의: 개인 계정이 로그인된 브라우저 프로필에서는 쓰지 않는다(가이드 `docs/guides/setup-014-aside.md` 3절).
 
+### Task 008 Cloudflare Tunnel로 테스트 페이지 공개 — PASS
+
+- 실행: 개발자가 노트북에서 확인(2026-12-12 새벽, 가이드 `docs/guides/setup-008`).
+- 터널 이름 `laterbox`. 원격 관리 터널을 cloudflared 컨테이너로 실행했다(`C:\laterbox-stage0`에서 `docker compose up -d`).
+- 라우트는 하나: `laterbox.store` → `http://test-web:80`. 관리 포트로 가는 경로는 없다.
+- 확인
+  - Cloudflare 대시보드의 터널 상태 HEALTHY.
+  - 휴대폰 데이터(LTE)로 `https://laterbox.store` 접속 성공(테스트 페이지).
+  - `http://`로 접속하면 `https://`로 자동 전환된다.
+  - DNS CNAME은 터널 라우트가 자동으로 만든 것으로, Proxied로 판단한다(http에서 https로 자동 전환되고 터널 라우트가 자동 생성되는 동작이 근거). DNS·Always Use HTTPS 설정 화면은 직접 보지 않았다. A 레코드는 만들지 않았다.
+  - 가이드 범위에서 공유기를 건드리지 않았다. 공유기 포트 포워딩은 개발자가 공유기 관리 화면 기준으로 off임을 확인했다(노트북으로 향하는 항목 없음, 2026-12-12).
+
+**측정값**: 없음.
+
+**실패 사례**
+- 증상: 대시보드에서 공개 주소 라우트를 만들려고 왼쪽 메뉴 Networks → Routes로 들어갔는데 사설 네트워크용 화면(Tunnel CIDR 등)이 나왔다.
+- 원인: 공개 주소 라우트는 그 메뉴가 아니라 터널 이름을 눌러 들어간 화면에 있다.
+- 해결: 터널 이름 → Routes 탭 → Add route → Published application으로 만들었다. 가이드 008 1절 5번 문구를 이렇게 고쳤다.
+
+**남은 문제**
+- Task 005에서 미룬 확인 중 "터널 CNAME 프록시 켜짐"은 Proxied로 판단했으나 DNS 화면은 직접 보지 않았다. SSL/TLS "Always Use HTTPS" 설정 화면 자체는 확인하지 않았다. `http://` → `https://` 자동 전환은 동작했다.
+
+### Task 009 Tailscale 관리 통로 — PASS
+
+- 실행: 개발자가 노트북·휴대폰에서 확인(2026-12-12 새벽, 가이드 `docs/guides/setup-009`).
+- 관리 콘솔에서 MagicDNS와 HTTPS Certificates(Enable HTTPS)를 켰다.
+- 인증 키: Reusable 켬, Ephemeral 끔(가이드대로). 키 값은 적지 않는다.
+- `docker compose --profile admin up -d`로 test-web, cloudflared, tailscale, admin-test를 띄웠고, Machines 목록에 `laterbox-server`가 나타났다. 관리용 기기는 휴대폰이다.
+- 구성(R-39 방식): admin-test는 `network_mode: service:tailscale`로 Tailscale 컨테이너의 네트워크를 쓰고, `serve` 프록시 대상은 `http://127.0.0.1:8080`이다. 이 방식이 실제로 동작함을 확인했다.
+
+| 시나리오 | 결과 | 근거 |
+|---|---|---|
+| Tailscale 켠 휴대폰에서 `https://laterbox-server.<tailnet>.ts.net` 접속 | PASS | admin 페이지(`admin ok`) 표시 |
+| 휴대폰 Tailscale 앱을 끄고 같은 주소 접속 | PASS | 열리지 않음 |
+| LTE(Tailscale 끔)에서 같은 주소 접속 | PASS | 열리지 않음 |
+| LTE에서 `https://laterbox.store/` 접속 | PASS | 테스트 페이지만 보임(관리 페이지 노출 없음) |
+
+- 확인 뒤 `docker compose --profile admin down`으로 내렸다.
+
+**측정값**: 없음.
+
+**실패 사례**: 없음.
+
+**남은 문제**
+- R-39 중 "cloudflared·Tailscale 컨테이너를 본 서비스 Compose에 합치는 시점(Task 021 또는 081)"은 개발자 판단으로 남아 있다.
+- 노트북 `docker ps` PORTS 확인은 다시 띄우지 않고, `compose.yaml`에 포트 매핑이 없음을 `docker compose config`로 확인한 것(PR #11)으로 갈음한다(개발자 결정 2026-12-12).
+
+### Task 012 Ollama 모델 속도 측정 — PASS
+
+- 실행: 2026-12-12 01:00 노트북, `bench.ps1`(가이드 `docs/guides/setup-012`).
+- 조건: 입력은 한국어 기술 글 3,954자, num_ctx 8192, stream false, think false. 모델마다 2회 실행.
+- 결과 폴더(노트북): `C:\laterbox-stage0\ollama\results\20261212-010048`(요약 파일 4개). Task 072 품질 비교용으로 보관한다.
+- 요약 글의 원문 주소는 개발자가 따로 메모했다(여기에는 적지 않음).
+
+| Model | Run | Total_s | Load_s | PromptTok | PromptEval_s | EvalTok | Eval_s | TokPerSec | Wall_s |
+|---|---|---|---|---|---|---|---|---|---|
+| qwen3:8b | 1 | 131.64 | 7.6 | 2209 | 96.21 | 111 | 27.81 | 3.99 | 132.02 |
+| qwen3:8b | 2 | 27.22 | 0 | 2209 | 0.27 | 107 | 26.93 | 3.97 | 27.6 |
+| gemma4:e4b | 1 | 64.06 | 12.01 | 1912 | 28.36 | 118 | 23 | 5.13 | 64.45 |
+| gemma4:e4b | 2 | 18.27 | 0 | 1912 | 0.12 | 105 | 18.11 | 5.8 | 18.69 |
+
+**측정값 해석**
+- 2회차의 PromptEval이 거의 0인 것은 같은 글을 다시 넣어 앞서 처리한 결과를 재사용했기 때문이다. 매번 새 글을 넣는 실제 사용과 다르므로, 새 글 기준 소요는 1회차에서 로딩(Load_s)을 뺀 값으로 본다: `qwen3:8b` 약 124초, `gemma4:e4b` 약 52초.
+- 차이는 대부분 입력 처리(PromptEval) 단계에서 난다. 같은 글을 gemma가 더 적은 토큰(1912 대 2209)으로 나누고 처리 속도도 약 3배 빠르다. 생성 속도는 `gemma4:e4b`가 약간 빠르다(5.13~5.8 대 약 4 tok/s).
+- 최종 모델은 Task 072에서 품질까지 보고 정한다. 지금은 정하지 않는다.
+
+**실패 사례**: 없음. 첫 실행에서 `curlimages/curl:8.24.0` 이미지를 내려받았다.
+
+**남은 문제**
+- 한국어 요약 품질 비교(Task 072). 이 측정은 속도만 본다.
+- 개발자 확인(2026-12-12): `docker volume ls`로 named volume을 확인했고, 측정 때 충전기가 연결돼 있었으며 전원 옵션은 "laterbox 서버" 상태였다.
+
+### Task 015 역할 분담과 작업 공간 운용 확정 — PASS (결정)
+
+개발자가 확정했다(2026-12-12). 규칙 파일은 고치지 않았다.
+
+1. 리뷰 담당: 현행 규칙(`AGENTS.md` 5절)을 그대로 쓴다. Claude 구현은 Antigravity가 검수하고, Antigravity 구현은 Claude가 검수하며, "리뷰 없이" PR은 검수를 생략한다.
+2. Orca 병렬 범위: "Claude 구현 + Antigravity 읽기 작업(조사·검수)"까지. Claude 워커를 여러 개 동시에 돌리지 않고, Antigravity는 백엔드 구현을 하지 않는다(할당량 소진 인수인계 때만). Antigravity가 파일을 고치는 자잘한 작업은 사용자가 지정할 때만 `laterbox-ag`와 `feature/ag-*`에서 한다.
+3. worktree: `AGENTS.md` 4절대로 운용한다. 읽기 검수는 메인 worktree를 같이 쓰므로 검수 지시에 "브랜치를 바꾸지 말 것"을 넣는다.
+4. DP-04 결론: 구독 제약 때문에 못 쓸 정도는 아니므로 Orca 병렬을 쓴다.
+
+**측정값**: 없음.
+
 ### 그 밖의 0단계 진행
 
 - 0단계 문서 검수: Antigravity 읽기 검수 19건 + 재검수 3건 반영(`docs/REVIEW.md`, PR #1).
@@ -154,13 +241,24 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - 노트북 WSL2 메모리(Task 007, `docker run --rm alpine free -m`): total 15,774MB, used 828MB, available 14,737MB, Swap 4,096MB. `.wslconfig` 없음(기본 상한).
 - 노트북 핑 응답(Task 006, 덮개 닫은 상태): 3/3 응답, 2~4ms, 손실 0.
 - 노트북 WSL·Docker 버전(Task 007): WSL 3.0.5.0(커널 6.18.58.1-1), Docker Desktop 4.99.0, Docker Engine 29.9.3, Docker Compose v5.7.0, containerd v2.4.2, runc 1.5.2. 자세한 값은 Task 007 절.
-- 모델 속도·품질은 아직 없음(Task 012·072). 개발 PC 쪽 도구 버전은 아직 없음(Task 016).
+- 모델 속도(Task 012, 노트북, 같은 한국어 글 3,954자, 1회차 기준): `qwen3:8b` 총 131.64초(로딩 7.6초 제외 약 124초, 3.99 tok/s), `gemma4:e4b` 총 64.06초(로딩 12.01초 제외 약 52초, 5.13 tok/s). 표와 해석은 Task 012 절. 모델 품질은 아직 없음(Task 072).
+- 개발 PC 쪽 도구 버전(2026-12-12)은 위 "개발 PC 버전" 소절.
+
+### 개발 PC 버전 (2026-12-12)
+
+- Docker Desktop 4.102.0 (247973), Docker Engine·Client 29.10.1(API 1.57), containerd v2.4.2, runc 1.5.3, context `desktop-linux`, Docker Compose v5.8.1.
+- Docker 메모리 약 15.6GiB(`docker info` MemTotal 16725577728).
+- 수집 직전 개발 PC Docker는 Client 28.3.2 / Compose 2.38.2-desktop.1이었고 노트북(Task 007: Desktop 4.99.0, Engine 29.9.3, Compose v5.7.0)보다 오래돼, 개발자가 같은 날 업데이트했다(IC-11 환경 차이 줄이기). 업데이트 후에도 노트북과 Desktop·Engine·Compose 패치/마이너 차이가 있다 → 6단계 배포 때 비교한다.
+- Claude Code 2.1.345, Antigravity CLI(agy) 1.5.28, Orca 1.4.304.
+- git 2.55.0.windows.4, gh 2.102.0, PowerShell 5.1.26100.10248, Windows 10.0.26300.
+- WSL 3.0.5.0 / 커널 6.18.58.1-1 / WSLg 1.0.79.
 
 ### 0단계 남은 문제
 
-- 도구 버전 기록(R-27)은 노트북의 WSL·Docker·Compose 버전은 기록했다(Task 007). Claude Code, Antigravity CLI, Orca 버전과 개발 PC 쪽 버전은 아직 기록하지 않았다 → Task 016에서. 값은 미확인.
+- 도구 버전 기록(R-27)은 노트북의 WSL·Docker·Compose 버전은 기록했다(Task 007). 개발 PC 쪽 버전과 Claude Code, Antigravity CLI, Orca 버전은 "개발 PC 버전(2026-12-12)" 소절에 기록했다. 노트북 쪽 Claude Code·Antigravity CLI·Orca 버전은 미확인.
 - Task 016 완료 판정.
-- 미완료 0단계 Task 6건(008, 009, 010, 012, 015(진행 중), 016, 완료 10/16).
+- 미완료 0단계 Task 2건(010, 016). 완료 14/16(2026-12-12). 0단계 완료 판정은 아직 아니다.
+- Task 010(NAS 백업 계정·권한·스냅샷)은 NAS 가동 시간(08:00 이후)에 개발자가 확인한다.
 - Task 014에서 확인하지 못한 것(무료 크레딧 충분 여부, 약관의 브라우징 데이터 처리, Windows 지원 세부)은 Aside를 쓰면서 확인한다.
 - R-36(노트북 Wi-Fi 운영)은 결정·반영 완료다(PRD IC-06, ROADMAP Task 006, 가이드 006). 남은 문제 아님.
 
@@ -194,7 +292,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 
 ### 1단계 남은 문제
 
-- 1단계 나머지 Task 진행 전(ROADMAP 1단계 1/16).
+- 1단계 나머지 Task 진행 전(ROADMAP 1단계 1/19, 합계 15/96).
 
 ---
 
@@ -215,3 +313,13 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 2026-12-11 | Task 006은 30분 핑 시험 없이 덮개 닫은 상태의 짧은 핑 응답으로 완료(개발자 결정) | 이 문서 Task 006 |
 | 2026-12-11 | 요약 모델 후보 `qwen3:8b`, `gemma4:e4b`는 둘 다 Apache 2.0(공식 원문 확인). 가중치를 재배포하지 않으므로 사용 제약·표기 의무 없음. README에 모델명과 라이선스를 적는다 | 이 문서 Task 011 |
 | 2026-12-11 | Aside는 무료 요금제로 필요한 곳(참고 사이트 탐색, 기술 자료 조사, Task 074 등)에 써 본다(개발자 결정). 무료라 DP-08의 구독 제약에 해당하지 않는다 | PRD DP-08, 이 문서 Task 014 |
+| 2026-12-12 | R-39 컨테이너 프록시 방식 확정: admin-test가 `network_mode: service:tailscale`로 Tailscale 네트워크를 쓰고 serve 프록시 대상은 `http://127.0.0.1:8080`. 실측으로 동작 확인 | 이 문서 Task 009 |
+| 2026-12-12 | Task 015: 리뷰는 현행 규칙(`AGENTS.md` 5절), Orca 병렬은 "Claude 구현 + Antigravity 읽기 작업"까지, worktree는 `AGENTS.md` 4절대로, DP-04는 Orca 병렬 사용으로 결론. 규칙 파일 수정 없음(개발자 확정) | `AGENTS.md` 4·5절, 이 문서 Task 015 |
+| 2026-12-12 | 최종 요약 모델은 지금 정하지 않고 Task 072에서 품질까지 보고 정한다(개발자 결정) | 이 문서 Task 012 |
+| 2026-12-12 | Task 016: Task 008·009 재확인은 2026-12-12 당일 결과로 갈음한다(그 뒤 설정 변경 없음, 개발자 결정) | 이 문서 Task 008·009 |
+| 2026-12-12 | 개발 순서: D-경량 확정. 1단계에 Aside 참고 사이트 조사와 개발자 스택 확정(Task 074 이동), Antigravity가 화면 필드표 1장과 `docs/API.md` 초안을 쓰고 Claude가 백엔드 관점으로 검수한 뒤 개발자가 확정한다. 1~3단계는 백엔드 집중, 프론트 구현은 4단계 이후(할당량이 남으면 앞당김), 없는 API만 가짜 API로 두고 6단계에서 실제로 교체한다 | PRD 10장·12장 |
+| 2026-12-12 | R-42: 화면 필드표(`docs/SCREENS.md`)·API 계약(`docs/API.md`) 확정을 1단계 통과 기준에 넣는다. R-43: 프론트 구현은 아무리 앞당겨도 3단계 완료 판정(Task 053) 뒤. R-44: 화면 필드표는 별도 파일 `docs/SCREENS.md`(개발자 확정. Antigravity 검수 의견과 Claude 추천이 일치) | PRD 10장 |
+
+**개발 순서 결정 상세(2026-12-12, 개발자 확정)**
+- 비교한 안: A 백엔드 먼저·6단계 프론트(원래 안), B 클론 프론트 먼저, C API 계약 먼저 + 2단계부터 프론트 병행, D 화면 설계 → 계약 → 병행, D-경량(Gemini 추천).
+- 근거: `backend-dev`와 `frontend-dev`가 같은 Claude 할당량을 쓰므로 2~3단계에 병행하면 핵심 구간(작업 큐·SSRF)에서 할당량을 나눠 쓴다. 조사와 초안을 Aside·Antigravity로 옮겨 Claude 할당량을 아낀다. Orca로 Antigravity에 의견을 물어 반영했다.
