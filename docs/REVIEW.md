@@ -1,0 +1,56 @@
+# REVIEW.md
+
+laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 Claude Code가 Antigravity 구현분을 리뷰한 결과를 남긴다. 기록은 Claude 메인 세션이 한다(`AGENTS.md` 5절).
+
+- 리뷰어는 파일을 고치지 않는다. 지적 반영 여부는 개발자가 정하고, 반영은 구현 담당이 한다.
+- 새 리뷰는 위에 추가한다(최신순).
+- 처리 칸: `반영`(어디에 반영했는지) / `보류`(이유) / `기각`(이유) / `대기`
+
+---
+
+## 2026-12-11 · 0단계 문서 검수 반영분 재검수
+
+- 리뷰어: Antigravity CLI (Gemini 4 Neon), Orca 위임 (Task `task_52ce48e2527b`)
+- 대상: 아래 "0단계 문서 읽기 검수" 19건의 반영분(`feature/docs-review-fixes`, 커밋 전 `git diff`)과 이 파일
+- 결과: 19건 중 18건 해결, 1건 일부(5번: ROADMAP에 AGENTS.md 자동 로드 확인 미반영 → 아래 새 지적 3과 같음). R-29·R-31은 PRD와 어긋나지 않음. 진행 현황 숫자와 Task 017·018의 [x] 표시는 실제 상태와 일치
+- 새 지적: 3건 (높음 1 · 중간 2)
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 높음 | 작업 폴더 현재 브랜치 | 체크아웃 브랜치가 `main`이라 그대로 커밋하면 `main` 직접 커밋 금지(`git.md`) 위반 | 반영: 커밋 전에 `feature/docs-review-fixes`로 전환(수정 내용은 그대로 옮겨짐) |
+| 2 | 중간 | `ROADMAP.md` 1절, Task 017 | 원격 저장소가 연결 안 됨으로 적힘(실제로는 `origin` = GitHub `msw-Hub/laterbox` 연결, `main`·`develop` 푸시됨) | 반영: roadmap-writer |
+| 3 | 중간 | `ROADMAP.md` 1절, Task 018, R-03d, R-12 | AGENTS.md 자동 로드 확인 결과가 미반영되어 `AGENTS.md` 7절·이 파일과 모순 | 반영: roadmap-writer |
+
+---
+
+## 2026-12-11 · 0단계 문서 읽기 검수
+
+- 리뷰어: Antigravity CLI (Gemini 4 Neon), Orca 위임 (Task `task_cc4800b006c6`)
+- 기준: `docs/PRD.md`
+- 대상(14개): `docs/ROADMAP.md`, `AGENTS.md`, `CLAUDE.md`, `.claude/rules/` 6개(workflow, docs, git, security, environment, versions), `.claude/agents/` 5개(roadmap-writer, backend-dev, frontend-dev, infra-dev, doc-writer)
+- 기준 커밋: `86efec8` (main 첫 커밋)
+- 함께 확인한 것: Antigravity 세션 시작 시 `AGENTS.md`가 자동으로 읽힌다 → PRD 12장 확인 항목 해결, `GEMINI.md` 불필요
+- 결과: 19건 (높음 5 · 중간 10 · 낮음 4)
+- 반영 브랜치: `feature/docs-review-fixes`
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 높음 | `git.md`, `doc-writer.md`, `ROADMAP.md` 3.4절·단계 리뷰 Task | `REVIEW.md` 기록 주체가 문서마다 다름(AGENTS.md는 Claude 기록, 나머지는 리뷰어 직접 기록) | 반영: `git.md`, `doc-writer.md`, `roadmap-writer.md`, `docs.md`를 "worker_done 보고 → Claude 기록"으로 통일. ROADMAP은 roadmap-writer |
+| 2 | 높음 | `ROADMAP.md` Task 072 | 5단계에서 아직 배포 전인 앱의 API 응답 시간을 노트북에서 측정하게 되어 있음(배포는 6단계 Task 081, IC-11) | 반영(결정): 5단계는 개발 PC 또는 노트북 Ollama 단독으로 1차 수치, 노트북 API 응답 시간은 Task 081 배포 후. ROADMAP은 roadmap-writer |
+| 3 | 높음 | `frontend-dev.md` | 화면 3개로 남아 있음(PRD 1.2는 4개). FR-01·08·09 근거와 로그인 화면 규칙 누락 | 반영: 화면 4개, 근거에 FR-01·02·06~09, 로그인·검색·삭제 화면 규칙 추가 |
+| 4 | 높음 | `ROADMAP.md` 3.5절, Task 008·009·081·085~088 | `infra-dev` 담당이 Task 096에만 한정, 운영 스크립트 Task 담당이 Claude로 남음(PRD 9.1과 어긋남) | 반영: ROADMAP은 roadmap-writer |
+| 5 | 높음 | `ROADMAP.md` Task 016·018, 1절 | 0단계 Task 016이 1단계 Task 018에서 만드는 `REVIEW.md`에 기록. 이미 있는 `AGENTS.md`·`CLAUDE.md`가 미생성으로 표시 | 반영: 이 검수 기록으로 `REVIEW.md` 생성. ROADMAP 현재 상태는 roadmap-writer |
+| 6 | 중간 | `ROADMAP.md` 7단계 | 백업 보관 개수·기간과 NAS 관리자 정리 절차 Task 없음(PRD 6.4, 7.1) | 반영(결정): PRD에 수치가 없으므로 "보관 개수·기간 결정 [H]" 항목 추가, 런북·README에 기록. ROADMAP은 roadmap-writer |
+| 7 | 중간 | `ROADMAP.md` Task 029·059·061·094 | 수정 IDOR 테스트 참조가 틀림, FR-12(Task 094)에 SEC-07 테스트 없음 | 반영: ROADMAP은 roadmap-writer |
+| 8 | 중간 | `ROADMAP.md` Task 026·027 | Task 026이 뒤의 Task 027에서 만드는 관리 API 접근 차단을 검증 | 반영: ROADMAP은 roadmap-writer |
+| 9 | 중간 | `environment.md`, `ROADMAP.md` Task 021 | 127.0.0.1 매핑 허용과 Task 021 "포트 미공개" 기준이 충돌 | 반영: 기본 Compose는 포트 없음, 필요 시 `docker-compose.dev.yml`로만 매핑(`environment.md`). ROADMAP은 roadmap-writer |
+| 10 | 중간 | `ROADMAP.md` 3.5절, Task 089·090, `backend-dev.md` | 역할 표에 backend-dev·doc-writer 없음, 기록 Task 담당 불일치, backend-dev의 `docs/` 쓰기 권한이 `docs.md`와 충돌 | 반영: `backend-dev.md`의 `docs/`를 읽기 전용으로. ROADMAP은 roadmap-writer |
+| 11 | 중간 | `AGENTS.md`, `git.md` | `feature/ag-*` 브랜치가 `git.md` 이름 규칙에 없음 | 반영: `git.md` 브랜치 이름 절에 추가 |
+| 12 | 중간 | `ROADMAP.md` Task 006 | IC-07 "덮개를 열고 거치대에 둔다" 누락 | 반영: ROADMAP은 roadmap-writer |
+| 13 | 중간 | 에이전트 정의, `AGENTS.md` | 주석 규칙이 전역 `~/.claude/CLAUDE.md`에만 있어 Antigravity가 볼 수 없음 | 반영: `AGENTS.md` 2절에 "코드 주석과 로그" 추가, 에이전트 정의의 참조를 이 절로 변경 |
+| 14 | 중간 | `AGENTS.md` 6절, `git.md` | 이어받기 영역·문서 범위·승인 단위·브랜치 기준이 모호 | 반영(결정): `AGENTS.md` 6절에 기준 추가(백엔드 기본, HANDOFF "다음 할 일"은 승인된 것으로 봄, 문서는 HANDOFF 작업 기록만, 브랜치 유지). `git.md` 절 제목을 "에이전트 작업 규칙"으로 |
+| 15 | 중간 | `versions.md`, `AGENTS.md`, `docs.md` | context7을 못 쓸 때 대안 없음, Claude의 리뷰 결과 기록 위치 불명확 | 반영(결정): `versions.md`에 공식 문서·출처 기록 대안, `AGENTS.md` 5절·`docs.md`에 Claude 리뷰도 `REVIEW.md`에 기록 |
+| 16 | 낮음 | `ROADMAP.md` Task 037·039·040·067 | `articles` 추출·요약 상태 갱신 누락(PRD 4.2) | 반영: ROADMAP은 roadmap-writer |
+| 17 | 낮음 | `roadmap-writer.md`, `ROADMAP.md` 1절·R-21 | 옛 역할 표기와 "작성 중" 메모가 남음 | 반영: `roadmap-writer.md` 역할 표기 갱신. ROADMAP은 roadmap-writer |
+| 18 | 낮음 | `git.md` | 브랜치 예시의 Task 번호가 실제와 다름 | 반영: 037·045로 수정 |
+| 19 | 낮음 | `ROADMAP.md` Task 024, 7장 추적표 | CSRF 연동 참조 번호와 추적표 요구사항 ID 불일치 | 반영: ROADMAP은 roadmap-writer |

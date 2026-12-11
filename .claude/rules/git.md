@@ -18,15 +18,16 @@
 
 - 형식: `{종류}/{Task번호}-{짧은-설명}` (소문자 kebab-case, 영문)
 - Task 번호는 `docs/ROADMAP.md`의 `Task XXX` 세 자리 번호를 쓴다. 여러 Task를 묶으면 첫 번호를 쓴다. 해당 Task가 없으면 생략한다.
-- 예: `feature/021-job-queue-claim`, `feature/035-ssrf-address-classifier`, `hotfix/session-cookie-secure`
+- 예: `feature/037-job-queue-claim`, `feature/045-ssrf-address-classifier`, `hotfix/session-cookie-secure`
 - 문서만 고치는 작업도 `feature/`를 쓴다 (예: `feature/docs-roadmap`).
+- **Antigravity가 자기 worktree(`laterbox-ag`)에서 맡은 작업**은 `feature/ag-{Task번호}-{짧은-설명}`을 쓴다(예: `feature/ag-089-runbook-draft`). Claude 작업을 이어받을 때는 새 브랜치를 만들지 않고 Claude가 쓰던 브랜치를 그대로 쓴다(`AGENTS.md` 6절).
 
 ## 에이전트별 worktree (DP-03)
 
 - 여러 에이전트(Claude Code 세션, 서브에이전트, Antigravity CLI)가 동시에 코드를 고칠 때는 에이전트마다 git worktree를 나눠 작업 공간이 겹치지 않게 한다.
 - worktree 하나에 작업 브랜치 하나를 둔다. 같은 브랜치를 두 worktree에서 동시에 체크아웃하지 않는다.
 - Orca로 워커를 띄울 때는 `--worktree new-child --name <짧은-이름>`으로 worktree를 만들게 하고, 직접 `git worktree add`로 만들지 않는다.
-- 읽기 검수만 하는 에이전트(리뷰어)는 별도 worktree가 필요 없다. 리뷰어는 코드를 고치지 않고 `REVIEW.md`에만 쓴다(DP-05).
+- 읽기 검수만 하는 에이전트(리뷰어)는 별도 worktree가 필요 없다. 리뷰어는 파일을 고치지 않고 결과를 Orca `worker_done`으로 보고하며, Claude가 `docs/REVIEW.md`에 기록한다(DP-05, `AGENTS.md` 5절).
 - 할당량 소진으로 작업을 넘길 때는 같은 브랜치를 이어받기 전에 `HANDOFF.md`를 먼저 갱신한다(DP-02, DP-12).
 
 ## 작업 흐름
@@ -70,10 +71,12 @@
 - 원격 저장소를 연결한 뒤부터 적용한다. 연결 전에는 로컬 브랜치 병합으로 대신한다.
 - PR은 `gh pr create --base develop`으로 만든다. base를 지정하지 않으면 기본 브랜치(`main`)가 잡힌다.
 - PR 본문에는 관련 Task 번호, 바꾼 내용, 실행한 테스트와 결과를 적는다.
-- 리뷰는 Antigravity CLI가 맡고 결과는 `REVIEW.md`에 남긴다(DP-05). 리뷰 지적은 사람이 판단해 반영한다.
+- 리뷰는 Antigravity CLI가 맡고, 결과는 Claude가 `docs/REVIEW.md`에 기록한다(DP-05). 리뷰 지적은 사람이 판단해 반영한다.
 - 병합은 사용자가 요청할 때 Squash로 한다(`gh pr merge --squash`).
 
-## Claude 작업 규칙
+## 에이전트 작업 규칙
+
+Claude Code와 Antigravity CLI 모두 지킨다(Antigravity가 Claude 작업을 이어받을 때 포함).
 
 - 새 작업을 시작할 때 현재 브랜치를 확인하고, `main`이나 `develop`이면 위 규칙대로 작업 브랜치를 먼저 만든다(브랜치 생성도 승인 후, `workflow.md`).
 - feature는 `develop`에서, hotfix는 `main`에서 만든다.

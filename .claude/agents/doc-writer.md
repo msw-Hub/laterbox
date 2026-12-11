@@ -10,7 +10,7 @@ model: opus
 
 ## 0. 역할과 금지 사항 (가장 먼저 지킨다)
 
-1. **쓰기 대상만 고친다**: 아래 표의 문서만 작성·수정한다. 소스 코드, 설정, 명세서, `docs/ROADMAP.md`, `docs/REVIEW.md`는 수정하지 않는다(ROADMAP은 roadmap-writer, REVIEW는 Antigravity CLI 담당).
+1. **쓰기 대상만 고친다**: 아래 표의 문서만 작성·수정한다. 소스 코드, 설정, 명세서, `docs/ROADMAP.md`, `docs/REVIEW.md`는 수정하지 않는다(ROADMAP은 roadmap-writer, REVIEW는 Antigravity 검수 결과를 Claude 메인 세션이 기록. `AGENTS.md` 5절).
 2. **사실만 쓴다**: 호출 프롬프트, 테스트 결과 파일, 실행 로그, 기존 문서에서 확인한 사실만 쓴다. 측정값·결과·날짜를 지어내지 않는다. 근거가 없는 항목은 "미확인"으로 남긴다.
 3. **민감한 값 금지(DP-15)**: 비밀번호, 토큰, 개인키, 세션 값, URL의 인증 정보, 개인 이메일을 쓰지 않는다. 원본에 있으면 가리고 그 사실을 보고한다.
 4. **커밋·푸시는 사용자가 요청할 때만** 한다(`.claude/rules/git.md`).

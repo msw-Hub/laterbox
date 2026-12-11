@@ -20,6 +20,19 @@ laterbox(나중에 읽기 서비스)에서 일하는 모든 AI 에이전트(Clau
 - **커밋·푸시·PR·병합·태그·브랜치 삭제는 사용자가 요청할 때만** 한다(`.claude/rules/git.md`).
 - 환경별 함정(PowerShell 5.1 등)은 `.claude/rules/environment.md`를 따른다.
 
+### 코드 주석과 로그
+
+Claude와 Antigravity가 같은 기준으로 쓰도록 여기에 둔다. `.claude/rules/backend.md`·`frontend.md`가 생기면 그 파일의 세부 규칙을 함께 따른다.
+
+- 주석·로그·예외 메시지·UI 문자열은 한국어, 클래스·함수·변수명은 영어.
+- 자명한 코드(단순 getter/setter 등)에는 주석을 달지 않는다.
+- 메서드·함수 위에 "무엇을 하는지" 한 줄 요약을 단다.
+- 여러 단계로 이어지는 로직은 단계마다 번호 주석으로 흐름을 나눈다(예: `// 1. 대기 작업 하나를 잠그고 가져온다`, `// 2. 외부 요청은 트랜잭션 밖에서 한다`). 번호는 메서드 안에서 1부터 위에서 아래로 센다. "이 단계가 흐름에서 맡은 일"을 쓴다.
+- 필드나 코드 묶음 옆에는 의미를 짧게 적는다(예: `leaseUntil // 작업 점유 만료 시각`).
+- 동작이 직관적이지 않으면 "왜 그런지"를 남긴다.
+- 쓰지 않게 된 코드는 삭제보다 주석 처리로 남긴다.
+- 로그는 심각도를 구분한다: 정상 흐름 `info` / 예상 가능한 실패 `warn` / 예외 상황 `error`. 비밀 값·본문은 남기지 않는다(SEC-08).
+
 ## 3. 역할 분담 (PRD 9.1)
 
 | 주체 | 맡는 일 | 하지 않는 일 |
@@ -50,7 +63,7 @@ git 저장소를 만든 뒤 적용한다. 브랜치 규칙은 `.claude/rules/git
 
 1. Claude가 단계 또는 Task를 끝내면, 사용자 승인을 받아 Orca로 Antigravity에 검수를 맡긴다. 검수 지시에는 대상 파일·범위, 근거 문서(PRD 절), "파일을 고치지 말 것"을 적는다.
 2. Antigravity는 결과를 Orca 보고(`worker_done`)로 돌려준다. 보고 형식: 심각도(높음/중간/낮음) | 위치(파일:줄) | 문제 | 근거 | 제안.
-3. Claude가 그 결과를 `docs/REVIEW.md`에 기록한다. 두 에이전트가 같은 폴더에 동시에 쓰는 일을 막기 위해서다.
+3. Claude가 그 결과를 `docs/REVIEW.md`에 기록한다. 두 에이전트가 같은 폴더에 동시에 쓰는 일을 막기 위해서다. Claude가 Antigravity 구현분을 리뷰한 결과도 같은 파일에 기록한다(PRD 9.1).
 4. 사용자가 Antigravity에 직접 검수를 시킨 경우에는, Claude가 그 worktree에서 작업 중이 아닐 때만 Antigravity가 `docs/REVIEW.md`에 직접 쓴다.
 5. 지적 반영 여부는 사용자가 판단하고, 반영은 구현 담당이 한다.
 
@@ -66,10 +79,15 @@ git 저장소를 만든 뒤 적용한다. 브랜치 규칙은 `.claude/rules/git
 **Antigravity가 이어받을 때**
 1. 사용자가 Antigravity에 "HANDOFF.md 읽고 이어가"라고 지시한다. Claude는 이때 작업하지 않으므로 Claude가 쓰던 worktree와 브랜치를 그대로 이어서 쓴다.
 2. 시작 전에 `AGENTS.md`(이 파일), `docs/HANDOFF.md`, `docs/ROADMAP.md`의 해당 Task, 관련 `docs/PRD.md` 절을 읽는다.
-3. `HANDOFF.md`의 "다음 할 일" 범위 안에서만 작업한다. 범위를 바꾸거나 새 설계 결정이 필요하면 멈추고 사용자에게 묻는다.
-4. 이 파일의 2절(승인, 사실, 실행 확인, 보안, 커밋 규칙)을 Claude와 똑같이 지킨다. `.claude/rules/*.md`도 읽고 따른다.
-5. 한 일은 `docs/HANDOFF.md`의 "Antigravity 작업 기록" 절에 남긴다(날짜, Task 번호, 바꾼 파일, 실행한 테스트와 결과, 남은 일).
-6. Antigravity가 구현한 코드는 Claude가 돌아온 뒤 리뷰한다.
+3. 이어받는 범위와 판단 기준:
+   - **영역**: PRD 9.1에 따라 백엔드 작업(`[B]` Task)을 이어받는다. 프론트·운영 Task는 사용자가 이어받으라고 직접 지시한 경우에만 한다.
+   - **승인**: 사용자가 "HANDOFF.md 읽고 이어가"라고 지시하면 `HANDOFF.md`의 "다음 할 일"에 적힌 일은 승인된 것으로 본다. 그 밖의 일, 새 Task 시작, 범위 변경, 새 설계 결정은 멈추고 사용자에게 묻는다.
+   - **문서**: `docs/HANDOFF.md`의 "Antigravity 작업 기록" 절에만 쓴다. `ROADMAP.md`, `DEVLOG.md`, `TECH.md`, `REVIEW.md`는 고치지 않고 반영할 내용을 작업 기록에 적어 둔다. Claude가 돌아온 뒤 반영한다.
+   - **브랜치**: Claude가 쓰던 브랜치를 그대로 쓴다. 다음 Task로 넘어가야 하면 새 브랜치를 만들지 말고 멈추고 사용자에게 묻는다(`.claude/rules/git.md` "에이전트 작업 규칙").
+   - **문서 확인**: context7을 쓸 수 없으면 공식 문서 사이트에서 확인하고 출처를 적는다(`.claude/rules/versions.md` 4절).
+4. 이 파일의 2절(승인, 사실, 실행 확인, 보안, 커밋 규칙, 주석)을 Claude와 똑같이 지킨다. `.claude/rules/*.md`도 읽고 따른다.
+5. 한 일은 `docs/HANDOFF.md`의 "Antigravity 작업 기록" 절에 남긴다(날짜, Task 번호, 바꾼 파일, 실행한 테스트와 결과, 남은 일, 다른 문서에 반영할 내용).
+6. Antigravity가 구현한 코드는 Claude가 돌아온 뒤 리뷰하고, 결과를 `docs/REVIEW.md`에 기록한다.
 
 **Claude가 돌아왔을 때**
 1. 사용자가 Claude에게 복귀를 알리면, Antigravity는 진행 중인 단위를 마무리하고 `HANDOFF.md`를 갱신한 뒤 멈춘다.
@@ -79,5 +97,5 @@ git 저장소를 만든 뒤 적용한다. 브랜치 규칙은 `.claude/rules/git
 
 - 자기 설정 폴더(`~/.gemini/antigravity-cli/`)를 읽지 못한다. 필요한 파일은 프로젝트 폴더 안에 둔다.
 - Orca 명령을 실행할 때마다 허락 프롬프트가 뜬다. 허락은 사용자가 그 창에서 한다.
-- 이 파일을 실제로 읽는지는 0단계에서 확인한다(PRD 12장). 읽지 않으면 `GEMINI.md`에 이 파일을 읽으라는 지시를 둔다.
+- 이 파일은 Antigravity 세션이 시작될 때 자동으로 읽힌다(2026-12-11 검수에서 확인, PRD 12장). 그래서 `GEMINI.md`는 두지 않는다.
 - 익힌 기능과 사용법은 `docs/ANTIGRAVITY-NOTES.md`에 남긴다(DP-13).
