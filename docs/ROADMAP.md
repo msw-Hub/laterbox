@@ -18,17 +18,17 @@
 
 | 대상 | 결과 |
 | --- | --- |
-| git 저장소 | **아직 git 저장소가 아니다.** `git log` 확인은 생략했다. 저장소 생성은 Task 017 |
+| git 저장소 | 생성됨(2026-12-11 재확인). `git log --oneline`: `86efec8 docs: 요구사항 명세서·로드맵·에이전트 규칙 초기 구성`(`main` 첫 커밋). 브랜치 `main`, `develop`, `feature/docs-review-fixes`. 원격 저장소 연결됨(2026-12-11 확인): GitHub 비공개 저장소 `msw-Hub/laterbox`(`origin`), `main`·`develop`이 `origin/main`·`origin/develop`을 추적. 이후 병합은 PR(`gh pr create --base develop`, Squash merge)로 한다(`.claude/rules/git.md`) |
 | `backend/**/build.gradle*` | 미생성 (Task 020) |
 | `frontend/package.json` | 미생성 (Task 076) |
 | `infra/**`, `docker-compose*.yml` | 미생성 (Task 021) |
-| `AGENTS.md`, `CLAUDE.md` | 미생성 (Task 018) |
-| `DEVLOG.md`, `HANDOFF.md`, `REVIEW.md`, `ANTIGRAVITY-NOTES.md` | 미생성 (Task 013, 018) |
-| `.claude/rules/` | `workflow.md`(승인 후 행동), `git.md`(브랜치·커밋 규칙) 있음. `git.md`는 다른 작성자가 만드는 중일 수 있다. 2026-12-11 추가 확인: `versions.md`(버전 관리 규칙), `docs.md`(문서 체계), `environment.md`, `security.md` 있음 |
+| `AGENTS.md`, `CLAUDE.md` | 작성됨(2026-12-11). `CLAUDE.md`는 `@AGENTS.md`를 가져온다. Antigravity CLI의 `AGENTS.md` 자동 로드 확인됨(2026-12-11): 검수 때 Antigravity가 세션 시작 시 `AGENTS.md` 전문이 자동 주입된다고 보고(`docs/REVIEW.md`, `AGENTS.md` 7절). `GEMINI.md`는 두지 않는다 |
+| `REVIEW.md` | 2026-12-11 Antigravity 읽기 검수 기록으로 Claude가 생성 (파일 존재 확인, 아직 커밋 전. 내용은 이 갱신에서 확인하지 않았다) |
+| `DEVLOG.md`, `HANDOFF.md`, `ANTIGRAVITY-NOTES.md` | 미생성 (Task 013, 016, 018) |
+| `.claude/rules/` | 작성됨: `workflow.md`(승인 후 행동), `git.md`(브랜치·커밋 규칙), `versions.md`(버전 관리 규칙), `docs.md`(문서 체계), `environment.md`, `security.md` |
 | `docs/TECH.md` | 미생성 (Task 095) |
 | `infra/scripts/check-versions.ps1` | 미생성 (Task 096) |
-| `.claude/agents/` | `roadmap-writer.md`, `backend-dev.md`, `frontend-dev.md`, `infra-dev.md`, `doc-writer.md` 있음. 다른 작성자가 만드는 중일 수 있어 내용은 참고만 했다 |
-| 기타 | 루트에 빈 `test.txt` 하나 |
+| `.claude/agents/` | 작성됨: `roadmap-writer.md`, `backend-dev.md`, `frontend-dev.md`, `infra-dev.md`, `doc-writer.md` |
 
 **context7 확인 (2026-12-11)**
 
@@ -45,7 +45,7 @@
 | 단계 | 완료/전체 | 상태 | 끝났다는 기준 (명세서 10장) |
 | --- | --- | --- | --- |
 | 0단계 (사전 세팅) | 4/16 | 🔄 진행 중 | 외부에서 테스트 페이지가 열리고, tailnet에서만 관리 포트 테스트 응답이 온다 |
-| 1단계 | 0/16 | ⬜ 대기 | 로그인과 데모 403이 동작하고 IDOR(SEC-07) 통합 테스트가 통과한다 |
+| 1단계 | 0/16 | 🔄 진행 중 (Task 017·018 일부 항목 완료) | 로그인과 데모 403이 동작하고 IDOR(SEC-07) 통합 테스트가 통과한다 |
 | 2단계 | 0/13 | ⬜ 대기 | 동시 저장 테스트, 강제 종료 후 lease 복구 테스트, 이전 작업의 늦은 결과 반영 차단(fencing) 테스트가 통과한다. fencing 테스트는 이전 작업이 살아 있는 상태에서 lease가 만료되고 새 작업이 실행되는 상황을 가리킨다 |
 | 3단계 | 0/10 | ⬜ 대기 | 5.2의 SSRF 검증 시나리오가 모두 통과하고 연결 IP 기록이 남는다 |
 | 4단계 | 0/11 | ⬜ 대기 | 실제 기술 글 10개를 저장해 본문과 대체 요약이 채워진다 |
@@ -81,10 +81,11 @@
 ### 3.4 리뷰·기록 흐름 (DP-02, DP-05, DP-12, DP-15)
 
 1. 구현 담당이 Task를 끝내면 실행 검증 결과를 남긴다.
-2. 리뷰어가 `docs/REVIEW.md`에 지적을 남긴다. **리뷰어는 코드를 고치지 않는다(DP-05).** 읽기 검수는 가능한 한 Antigravity CLI가 맡는다. Antigravity CLI가 구현한 부분은 Claude Code가 리뷰한다(9.1).
-3. 지적 반영 여부는 개발자가 판단한다.
-4. 단계를 마칠 때 `docs/DEVLOG.md`에 테스트 결과(PASS/FAIL), 측정값, 실패 사례와 원인·해결, 남은 문제, `infra/scripts/check-versions.ps1` 결과(`docs/TECH.md` 버전 표와 비교, `.claude/rules/versions.md` 3절)를 적는다. 비밀번호, 토큰, URL의 인증 정보는 적지 않는다(DP-15).
-5. 작업을 다른 에이전트·세션에 넘길 때(Claude Code 할당량 소진 포함)는 `docs/HANDOFF.md`에 한 일, 남은 일, 주의할 점을 먼저 적는다(DP-02, DP-12).
+2. 읽기 검수는 Antigravity CLI가 맡는다. Claude가 사용자 승인을 받아 Orca로 검수를 맡기면, Antigravity는 파일을 고치지 않고 결과를 Orca `worker_done`으로 보고하고, **Claude가 그 결과를 `docs/REVIEW.md`에 기록**한다(`AGENTS.md` 5절). **리뷰어는 코드를 고치지 않는다(DP-05).**
+3. Antigravity CLI가 구현한 부분은 Claude Code가 리뷰하고(9.1), 그 결과도 Claude가 `docs/REVIEW.md`에 기록한다.
+4. 지적 반영 여부는 개발자가 판단하고, 반영은 구현 담당이 한다.
+5. 단계를 마칠 때 `docs/DEVLOG.md`에 테스트 결과(PASS/FAIL), 측정값, 실패 사례와 원인·해결, 남은 문제, `infra/scripts/check-versions.ps1` 결과(`docs/TECH.md` 버전 표와 비교, `.claude/rules/versions.md` 3절)를 적는다. 비밀번호, 토큰, URL의 인증 정보는 적지 않는다(DP-15).
+6. 작업을 다른 에이전트·세션에 넘길 때(Claude Code 할당량 소진 포함)는 `docs/HANDOFF.md`에 한 일, 남은 일, 주의할 점을 먼저 적는다(DP-02, DP-12).
 
 문서 위치(`docs/DEVLOG.md` 등)는 `.claude/agents/doc-writer.md`의 기본값을 따른다. 결정됨(2026-12-11): `docs/` 아래 그대로 둔다.
 
@@ -93,10 +94,12 @@
 | 담당 표기 | 의미 |
 | --- | --- |
 | 개발자 | 초기 세팅, 설계·검증·핵심 판단, 구매·계정·권한 확인 |
-| Claude | Claude Code. 백엔드 구현, 운영 스크립트 초안, 문서 초안 |
-| Antigravity | Antigravity CLI. 리뷰(우선), Claude Code 할당량 소진 시 백엔드 이어받기 |
+| Claude | Claude Code 메인 세션. 구현 주도, 서브에이전트 지휘, Orca로 Antigravity에 검수 위임, 검수 결과를 `docs/REVIEW.md`에 기록, 조사·대조표 작성 |
+| `backend-dev` | Claude Code 서브에이전트 `backend-dev`(`.claude/agents/backend-dev.md`). 백엔드 `[B]` Task 구현. 명세서 9.1 "백엔드 구현: Claude Code"의 실행 주체이며, 이 로드맵의 `[B]` Task 담당 "Claude"는 메인 세션 또는 `backend-dev`를 뜻한다 |
+| Antigravity | Antigravity CLI. 읽기 검수(결과는 Orca `worker_done`으로 보고), Claude Code 할당량 소진 시 백엔드 이어받기 |
 | `frontend-dev` | Claude Code 서브에이전트 `frontend-dev`(`.claude/agents/frontend-dev.md`). 프론트엔드 구현(클론 스킬 활용). 결정됨(2026-12-11, 명세서 9.1 반영) |
-| `infra-dev` | Claude Code 서브에이전트 `infra-dev`(`.claude/agents/infra-dev.md`). 운영 스크립트(Task 096). 2026-12-11 사용자 지정. 근거: 명세서 9.1 "운영 스크립트" 행(6절 R-26 결정됨) |
+| `infra-dev` | Claude Code 서브에이전트 `infra-dev`(`.claude/agents/infra-dev.md`). 운영 스크립트·설정 초안: Docker Compose 서비스 정의, 백업·버전 확인 스크립트, Tunnel·Serve·작업 스케줄러 설정 초안. 초기 세팅(DP-11)과 노트북·NAS·계정에서 직접 하는 작업은 개발자. 근거: 명세서 9.1 "운영 스크립트" 행(6절 R-26 결정됨) |
+| `doc-writer` | Claude Code 서브에이전트 `doc-writer`(`.claude/agents/doc-writer.md`). DEVLOG, HANDOFF, ANTIGRAVITY-NOTES, 복구 런북, README 초안 (`.claude/rules/docs.md`) |
 
 - 커밋 메시지는 한국어 Conventional Commits(DP-09), 브랜치·worktree 운용은 `.claude/rules/git.md`를 따른다(DP-03).
 - 어떤 에이전트가 무엇을 했는지는 README에 남긴다(DP-10, Task 090).
@@ -159,7 +162,8 @@
 #### Task 006: 노트북 전원·LAN·업데이트 설정으로 서버 상시 가동 준비 ⬜
 - 태그: [H] · 담당: 개발자 · 요구사항: IC-04, IC-05, IC-06, IC-07
 - [ ] USB-C 유선 LAN 어댑터 연결, 어댑터 절전 끄기 (IC-06)
-- [ ] 덮개를 닫아도 절전되지 않게 설정, 거치대 배치, Samsung Settings 배터리 보호 켜기 (IC-07)
+- [ ] 덮개를 닫아도 절전되지 않게 설정, Samsung Settings 배터리 보호 켜기 (IC-07)
+- [ ] 상시 운영 시 덮개를 열고 거치대에 배치 (IC-07 "덮개를 열고 거치대에 둔다")
 - [ ] Windows 업데이트 사용 시간대 설정 (IC-05)
 - [ ] 자동 로그인을 쓰지 않음을 확인하고, 재부팅 후 수동 로그인 → 서비스 기동 절차를 메모 (IC-04)
 - 완료 기준: 노트북 서버에서 덮개를 닫은 채 유선으로 일정 시간 핑이 유지되는지 확인하고 설정 항목별 결과를 DEVLOG에 기록
@@ -172,7 +176,7 @@
 - 완료 기준(노트북 서버): `docker info`가 성공하고, `docker run --rm alpine free -m` 등으로 WSL2 메모리 상한이 반영됐는지 확인해 DEVLOG에 기록
 
 #### Task 008: Cloudflare Tunnel 연결로 외부 테스트 페이지 공개 ⬜
-- 태그: [O] · 담당: 개발자 (설정 초안 Claude) · 요구사항: IC-08, 8장 · 선행: Task 005, 007
+- 태그: [O] · 담당: 개발자 (설정 초안 `infra-dev`) · 요구사항: IC-08, 8장 · 선행: Task 005, 007
 - [ ] 노트북 서버에 cloudflared 설치·로그인, 터널 생성
 - [ ] 임시 테스트 페이지(방식은 개발자 선택)를 공개 포트로 띄우고 터널 경로에 연결
 - [ ] 공유기 포트 포워딩을 하지 않음을 확인
@@ -180,7 +184,7 @@
 - 완료 기준: tailnet 밖 기기(예: 휴대폰 LTE)에서 `https://<도메인>`으로 테스트 페이지가 열린다. 결과를 DEVLOG에 기록
 
 #### Task 009: Tailscale과 `tailscale serve` 연결로 관리 포트를 tailnet 전용으로 공개 ⬜
-- 태그: [O] · 담당: 개발자 (설정 초안 Claude) · 요구사항: IC-09, SEC-06, 8장 · 선행: Task 007
+- 태그: [O] · 담당: 개발자 (설정 초안 `infra-dev`) · 요구사항: IC-09, SEC-06, 8장 · 선행: Task 007
 - [ ] 노트북 서버와 관리용 기기에 Tailscale 설치, 같은 tailnet 가입
 - [ ] 임시 관리 테스트 서버를 노트북 `127.0.0.1:<관리 포트>`에만 바인딩
 - [ ] `tailscale serve`로 해당 로컬 포트를 tailnet에 공개
@@ -232,35 +236,36 @@
 - 완료 기준: 결정 사항을 DEVLOG에 기록한다 (3.5의 프론트 담당은 2026-12-11 갱신 완료)
 
 #### Task 016: 0단계 완료 판정과 DEVLOG 기록 ⬜
-- 태그: [H] · 담당: 개발자 (리뷰 Antigravity) · 요구사항: 10장 0단계, DP-05, DP-15 · 선행: Task 005~015
+- 태그: [H] · 담당: 개발자 (리뷰 Antigravity, 기록 Claude) · 요구사항: 10장 0단계, DP-05, DP-15 · 선행: Task 005~015
 - [ ] 외부 테스트 페이지 접속 재확인 (Task 008)
 - [ ] tailnet 안/밖 관리 포트 응답 재확인 (Task 009)
 - [ ] `docs/DEVLOG.md`(신규)에 0단계 결과(PASS/FAIL, 측정값, 실패 사례, 남은 문제) 정리
 - [ ] check-versions.ps1 결과 기록: 스크립트는 1단계 Task 096에서 생기므로, 0단계에서는 같은 항목(Docker·Compose, Claude Code, Antigravity CLI, Orca 버전)을 각 도구의 버전 명령으로 직접 확인해 기록한다 (6절 R-27)
-- [ ] Antigravity CLI가 DEVLOG의 누락·민감 정보 여부를 검수해 `docs/REVIEW.md`에 기록
+- [ ] Antigravity CLI가 DEVLOG의 누락·민감 정보 여부를 검수해 Orca `worker_done`으로 보고 → Claude가 `docs/REVIEW.md`(2026-12-11 생성됨)에 기록
 - 완료 기준: 0단계 끝났다는 기준 두 가지가 모두 PASS로 DEVLOG에 남는다
 
 ---
 
-### 1단계: 초기 세팅, 인증·세션·CSRF, 데모 차단 (0/16) ⬜
+### 1단계: 초기 세팅, 인증·세션·CSRF, 데모 차단 (0/16) 🔄
 
 **목표**: 저장소와 프로젝트 골격을 만들고, 로그인·세션·CSRF·데모 차단·IDOR 방어를 갖춘다.
 **끝났다는 기준**: 로그인과 데모 403이 동작하고 IDOR(SEC-07) 통합 테스트가 통과한다.
 
-#### Task 017: 모노레포 구조 확정과 git 저장소 생성으로 작업 기반 마련 ⬜
+#### Task 017: 모노레포 구조 확정과 git 저장소 생성으로 작업 기반 마련 🔄
 - 태그: [H] · 담당: 개발자 (AI는 PowerShell 명령만 제안) · 요구사항: DP-11, DP-03, DP-09, IC-11
 - [ ] 폴더 구조 확정. **가정**: `backend/`(Spring Boot), `frontend/`, `infra/`(docker-compose·스크립트), `docs/` (6절 A-01)
-- [ ] `git init`, `.gitignore`(`.env`, `*.age`, 덤프 파일, 빌드 산출물)
-- [ ] 원격 저장소 생성·연결 (노트북 배포에 필요, IC-11)
-- [ ] `.claude/rules/git.md`대로 `main` 첫 커밋 → `develop` 생성
+- [x] `git init`, `.gitignore`(`.env`, `*.age`, 덤프 파일, 빌드 산출물) — 2026-12-11 확인: 저장소 생성됨, `.gitignore`에 `.env`, `*.age`, `*.dump`, `build/` 등 있음
+- [x] 원격 저장소 생성·연결 (노트북 배포에 필요, IC-11) — 2026-12-11 확인: `git remote -v`에 `origin`(GitHub 비공개 저장소 `msw-Hub/laterbox`), `git branch -vv`에서 `main`·`develop`이 `origin/main`·`origin/develop` 추적. 이후 병합은 PR(`gh pr create --base develop`, Squash merge)
+- [x] `.claude/rules/git.md`대로 `main` 첫 커밋 → `develop` 생성 — 2026-12-11 확인: `main` 첫 커밋 `86efec8`, `develop` 브랜치 있음
 - 완료 기준: `git log --oneline`에 첫 커밋이 보이고 `git branch`에 `main`, `develop`이 있다. 확정한 구조를 DEVLOG에 기록
 
-#### Task 018: `AGENTS.md`와 기록 문서 틀 작성으로 에이전트 지침 단일화 ⬜
-- 태그: [H] · 담당: 개발자 (초안 Claude) · 요구사항: DP-01, DP-02, DP-05, DP-09, DP-12, DP-15 · 선행: Task 013, 017
-- [ ] `AGENTS.md`(신규): 프로젝트 개요, 폴더 구조, 커밋 규칙, 리뷰·기록 규칙, 금지 사항
-- [ ] `CLAUDE.md`(신규): `@AGENTS.md` 가져오기
-- [ ] Antigravity CLI가 `AGENTS.md`를 읽게 설정 (Task 013 결과에 따라 방식 결정)
-- [ ] `docs/HANDOFF.md`, `docs/REVIEW.md` 틀(신규)
+#### Task 018: `AGENTS.md`와 기록 문서 틀 작성으로 에이전트 지침 단일화 🔄
+- 태그: [H] · 담당: 개발자 (초안 Claude, 기록 문서 틀 `doc-writer`) · 요구사항: DP-01, DP-02, DP-05, DP-09, DP-12, DP-15 · 선행: Task 013, 017
+- [x] `AGENTS.md`: 프로젝트 개요, 역할 분담, 작업 공간, 리뷰 흐름, 인수인계 — 2026-12-11 작성됨(파일 존재 확인). 폴더 구조는 Task 017 확정 후 반영 필요
+- [x] `CLAUDE.md`: `@AGENTS.md` 가져오기 — 2026-12-11 작성됨(파일 존재 확인)
+- [x] Antigravity CLI가 `AGENTS.md`를 읽게 설정 — 확인됨(2026-12-11): 세션 시작 시 `AGENTS.md` 전문이 자동 주입된다고 Antigravity가 검수에서 보고(`docs/REVIEW.md`, `AGENTS.md` 7절). 별도 설정·`GEMINI.md` 없이 그대로 쓴다
+- [ ] `docs/HANDOFF.md` 틀(신규). `docs/REVIEW.md`는 2026-12-11 Antigravity 검수 기록으로 이미 생성됨(Claude 작성)
+- [ ] `docs/DEVLOG.md`(Task 016에서 생성)의 단계별 틀 확인: 테스트 결과(PASS/FAIL), 측정값, 실패 사례와 원인·해결, 남은 문제 칸과 "민감한 값은 적지 않는다" 안내가 있는지 (DP-15)
 - 완료 기준: Claude Code와 Antigravity CLI 각각에 "AGENTS.md의 커밋 규칙을 말해 보라"고 물어 둘 다 같은 답을 하는지 확인하고 DEVLOG에 기록
 
 #### Task 095: 백엔드 버전·라이브러리 후보 대조표 작성으로 프로젝트 생성 전 선정 ⬜
@@ -299,7 +304,8 @@
 - [ ] `ollama`: `mem_limit`, `cpus`, `OLLAMA_KEEP_ALIVE`, `OLLAMA_NUM_PARALLEL=1` (IC-03)
 - [ ] 비밀 값은 `.env`로 분리하고 커밋하지 않음
 - [ ] `backup` 서비스 자리는 7단계(Task 085)에서 추가
-- 완료 기준(개발 PC): `docker compose config` 성공, `docker compose up -d` 후 `docker compose ps`에서 db·api가 정상. `docker compose port db 5432`·`docker compose port ollama 11434`가 비어 있음을 확인하고, `docker compose config --images`에 `latest` 태그가 없음을 확인해 DEVLOG에 기록
+- [ ] 기본 `infra/docker-compose.yml`은 `db`·`ollama` 호스트 포트를 공개하지 않는다. 개발 PC에서 DB 직접 접속이 필요할 때만 개발용 오버라이드 `infra/docker-compose.dev.yml`(신규, 가정 경로)로 `127.0.0.1`에만 매핑한다(`.claude/rules/environment.md` Docker 절). 노트북 서버 배포에는 오버라이드를 쓰지 않는다
+- 완료 기준(개발 PC, 기본 파일 기준 — 오버라이드 없이 실행): `docker compose config` 성공, `docker compose up -d` 후 `docker compose ps`에서 db·api가 정상. `docker compose port db 5432`·`docker compose port ollama 11434`가 비어 있음을 확인하고, `docker compose config --images`에 `latest` 태그가 없음을 확인해 DEVLOG에 기록
 
 #### Task 096: 버전 확인 스크립트 작성으로 TECH.md 버전 표와 실제 환경 대조 ⬜
 - 태그: [O] · 담당: `infra-dev` · 요구사항: `.claude/rules/versions.md` 3절, DP-15, IC-11 · 선행: Task 095, 021
@@ -330,7 +336,7 @@
 - 태그: [B] · 담당: Claude · 요구사항: SEC-04 · 선행: Task 023
 - [ ] 변경 요청(POST/PUT/PATCH/DELETE)에 CSRF 토큰 검사
 - [ ] 같은 요청에 `Origin` 헤더 검사 (허용 출처는 설정값)
-- [ ] 프론트엔드가 토큰을 받는 방식 결정 (6단계 Task 080과 연결)
+- [ ] 프론트엔드가 토큰을 받는 방식 결정 (6단계 Task 077 로그인 화면의 CSRF 토큰 연동, Task 080 저장·삭제 요청과 연결)
 - [ ] 통합 테스트: 토큰 없음/틀린 토큰/허용되지 않은 Origin 각각 거부
 - 완료 기준(개발 PC Docker): `.\gradlew.bat test` 통과
 
@@ -345,18 +351,18 @@
 #### Task 026: 데모 계정 변경 API 403 차단 구현 ⬜
 - 태그: [B] · 담당: Claude · 요구사항: SEC-05, FR-01, 2장 · 선행: Task 023
 - [ ] 데모 역할이 모든 변경 API를 호출하면 서버에서 403
-- [ ] 데모 역할은 관리 API에 접근 불가
 - [ ] 이후 추가되는 변경 API에도 자동 적용되는 위치(보안 설정 계층)에 둔다
 - [ ] 통합 테스트: 데모 세션으로 변경 요청 → 403
 - 완료 기준(개발 PC Docker): `.\gradlew.bat test` 통과, 데모 로그인 후 변경 API 호출이 403
 
 #### Task 027: 관리 포트 분리 골격 구현으로 관리 API 노출 경로 제한 ⬜
-- 태그: [B] · 담당: Claude · 요구사항: SEC-06, IC-09, 7.3 · 선행: Task 019, 021
+- 태그: [B] · 담당: Claude · 요구사항: SEC-06, SEC-05, IC-09, 7.3 · 선행: Task 019, 021, 026
 - [ ] 애플리케이션에서 관리 API를 공개 포트와 다른 별도 포트로 분리 (구현 방식은 6절 R-09)
 - [ ] 관리 포트에 테스트용 상태 엔드포인트 하나
 - [ ] 공개 포트로 관리 경로를 호출하면 응답하지 않음(404 등). 공개 포트에는 `/api/auth/**`, `/api/**`만 둔다 (3.7)
-- [ ] 관리 API도 소유자 인증 필요
-- 완료 기준(개발 PC Docker): 공개 포트로 관리 경로 호출 실패, `127.0.0.1:<관리 포트>`로는 응답. `.\gradlew.bat test` 통과
+- [ ] 관리 API도 소유자 인증 필요. 데모 역할은 관리 API에 접근 불가 (Task 026에서 옮겨 옴)
+- [ ] 통합 테스트: 데모 세션으로 관리 포트 테스트 엔드포인트 호출 → 거부
+- 완료 기준(개발 PC Docker): 공개 포트로 관리 경로 호출 실패, `127.0.0.1:<관리 포트>`로는 소유자 세션만 응답, 데모 세션은 거부. `.\gradlew.bat test` 통과
 
 #### Task 028: 로그 마스킹 적용으로 민감 정보 유출 방지 ⬜
 - 태그: [B] · 담당: Claude · 요구사항: SEC-08, 7.3 · 선행: Task 020
@@ -372,12 +378,12 @@
 - [ ] `/api/**` 아래 글 단건 조회 골격 (세부 경로는 Task 019 문서)
 - [ ] 다른 사용자 글 ID로 조회하면 404 (존재 여부를 드러내지 않음, `ProblemDetail` + `errorCode`)
 - [ ] 통합 테스트: 소유자 글을 데모가, 데모 글을 소유자가 조회 → 404. 없는 ID → 404 (같은 응답)
-- [ ] 수정·삭제 IDOR 테스트는 4단계(Task 059, 061)에서 같은 테스트에 추가
+- [ ] 이후 IDOR 테스트 확장: 삭제는 Task 059, 읽기 API 확장은 Task 061, 읽음 표시 변경(FR-12, 선택)은 Task 094에서 같은 테스트에 추가. 필수 범위에는 글 수정 API가 없다
 - 완료 기준(개발 PC Docker): `.\gradlew.bat test` 통과 (통합 테스트 DB는 개발 PC Docker, 결정됨 2026-12-11)
 
 #### Task 030: 1단계 리뷰·DEVLOG 기록과 완료 판정 ⬜
-- 태그: [H] · 담당: 개발자 (리뷰 Antigravity) · 요구사항: 10장 1단계, DP-05, DP-15, `.claude/rules/versions.md` 3절 · 선행: Task 017~029, 095, 096
-- [ ] Antigravity CLI가 1단계 변경을 리뷰해 `docs/REVIEW.md`에 기록
+- 태그: [H] · 담당: 개발자 (리뷰 Antigravity, 기록 Claude) · 요구사항: 10장 1단계, DP-05, DP-15, `.claude/rules/versions.md` 3절 · 선행: Task 017~029, 095, 096
+- [ ] Antigravity CLI가 1단계 변경을 리뷰해 Orca `worker_done`으로 보고 → Claude가 `docs/REVIEW.md`에 기록
 - [ ] 지적 반영 여부 판단·반영
 - [ ] 로그인, 데모 403, IDOR 통합 테스트 결과를 DEVLOG에 기록
 - [ ] check-versions.ps1 결과 기록 (개발 PC, `docs/TECH.md` 버전 표와 비교)
@@ -446,8 +452,9 @@
 - [ ] 짧은 트랜잭션에서 `FOR UPDATE SKIP LOCKED`로 `PENDING`이고 `next_retry_at`이 지난 작업 선택
 - [ ] `PROCESSING`으로 바꾸고 새 `lock_token`, `worker_id`, `lease_until`(추출 2분, 요약 30분) 설정, `attempt_count + 1`
 - [ ] 삭제된 글의 작업은 가져오지 않고 `CANCELLED` (4.4)
+- [ ] 같은 트랜잭션에서 `articles` 상태를 4.2 표대로 갱신: `EXTRACT` claim → 추출 `PROCESSING`(요약 `WAITING`), `SUMMARIZE` claim → 요약 `PROCESSING`(추출 `COMPLETED`)
 - [ ] 동시 claim 테스트: 워커 2개가 같은 작업을 동시에 가져가지 않음
-- 완료 기준(개발 PC Docker): `.\gradlew.bat test` 통과
+- 완료 기준(개발 PC Docker): `.\gradlew.bat test` 통과. claim 후 `jobs.status`와 `articles` 추출·요약 상태가 4.2 표의 한 행과 일치하는지 테스트로 확인
 
 #### Task 038: fencing 결과 반영 구현으로 늦게 끝난 이전 작업의 덮어쓰기 차단 ⬜
 - 태그: [B] · 담당: Claude · 요구사항: 4장 머리말, 4.3(결과 반영), 4.4 · 선행: Task 037 · 설명 필요
@@ -463,7 +470,8 @@
 - [ ] 재시도 예약 시 글이 삭제됐으면 `CANCELLED`
 - [ ] 실패 반영도 `lock_token` 조건부 갱신
 - [ ] 오류 유형별 최대 시도 횟수 적용 지점을 열어 둔다 (4단계 Task 058)
-- 완료 기준(개발 PC Docker): 시도 횟수별 상태·`next_retry_at` 테스트 통과
+- [ ] 같은 트랜잭션에서 `articles` 상태를 4.2 표대로 갱신: `EXTRACT` 최종 실패 → 추출 `FAILED`, 요약 `NOT_AVAILABLE` / `SUMMARIZE` 최종 실패 → 요약 `FAILED`(추출 `COMPLETED`, 대체 요약 유지) / 재시도 예약 → 대기 행으로 되돌림(추출 `PENDING`·요약 `WAITING`, 또는 추출 `COMPLETED`·요약 `PENDING`). 재시도 대기 중 글 상태는 4.2 표에 따로 적혀 있지 않아 대기 행으로 해석했다(6절 R-29)
+- 완료 기준(개발 PC Docker): 시도 횟수별 `jobs` 상태·`next_retry_at`과 `articles` 추출·요약 상태 테스트 통과
 
 #### Task 040: lease 만료 복구 구현으로 강제 종료된 작업 재개 ⬜
 - 태그: [B] · 담당: Claude · 요구사항: 4.3(lease 만료 복구, 최종 실패), 4.4 · 선행: Task 039 · 설명 필요
@@ -471,7 +479,8 @@
 - [ ] `attempt_count >= 4`이면 `FAILED`, 아니면 `PENDING` + 재시도와 같은 대기 간격
 - [ ] 글이 삭제됐으면 `CANCELLED`
 - [ ] 복구 갱신과 claim이 경합하지 않게 조건부 갱신
-- 완료 기준(개발 PC Docker): 만료 작업 복구 테스트 통과
+- [ ] 같은 트랜잭션에서 `articles` 상태를 4.2 표대로 갱신: `FAILED`면 Task 039와 같은 최종 실패 상태, `PENDING`이면 대기 행으로 되돌림 (Task 039와 같은 상태 갱신 경로를 쓴다)
+- 완료 기준(개발 PC Docker): 만료 작업 복구 테스트에서 `jobs` 상태와 `articles` 추출·요약 상태가 함께 바뀌는지 확인하고 통과
 
 #### Task 041: 작업 워커 실행 루프 구현으로 큐 처리 흐름 완성 ⬜
 - 태그: [B] · 담당: Claude · 요구사항: 4.3(트랜잭션 범위), 7.3 · 선행: Task 037~040 · 설명 필요
@@ -490,8 +499,8 @@
 - 완료 기준(개발 PC Docker): 세 테스트가 통과하고 결과(작업 상태 변화, `attempt_count`)를 DEVLOG 초안에 남긴다
 
 #### Task 043: 2단계 리뷰·DEVLOG 기록과 완료 판정 ⬜
-- 태그: [H] · 담당: 개발자 (리뷰 Antigravity) · 요구사항: 10장 2단계, DP-05, DP-15, 1.3(직접 설명할 코드) · 선행: Task 031~042
-- [ ] Antigravity CLI 리뷰 → `docs/REVIEW.md`
+- 태그: [H] · 담당: 개발자 (리뷰 Antigravity, 기록 Claude) · 요구사항: 10장 2단계, DP-05, DP-15, 1.3(직접 설명할 코드) · 선행: Task 031~042
+- [ ] Antigravity CLI가 리뷰해 Orca `worker_done`으로 보고 → Claude가 `docs/REVIEW.md`에 기록. Antigravity가 구현한 부분이 있으면 Claude가 리뷰해 같은 파일에 기록
 - [ ] 저장 트랜잭션, claim, fencing, lease 복구 코드를 개발자가 한 줄씩 설명할 수 있는지 확인
 - [ ] 동시 저장·강제 종료 복구·fencing 결과를 DEVLOG에 기록
 - [ ] check-versions.ps1 결과 기록 (개발 PC, `docs/TECH.md` 버전 표와 비교)
@@ -575,8 +584,8 @@
 - 완료 기준(개발 PC Docker): 전체 시나리오 통과, 시나리오별 결과와 연결 IP 기록을 DEVLOG 초안에 남긴다
 
 #### Task 053: 3단계 리뷰·DEVLOG 기록과 완료 판정 ⬜
-- 태그: [H] · 담당: 개발자 (리뷰 Antigravity) · 요구사항: 10장 3단계, DP-05, DP-15, 1.3 · 선행: Task 044~052
-- [ ] Antigravity CLI 리뷰 → `docs/REVIEW.md`
+- 태그: [H] · 담당: 개발자 (리뷰 Antigravity, 기록 Claude) · 요구사항: 10장 3단계, DP-05, DP-15, 1.3 · 선행: Task 044~052
+- [ ] Antigravity CLI가 리뷰해 Orca `worker_done`으로 보고 → Claude가 `docs/REVIEW.md`에 기록. Antigravity가 구현한 부분이 있으면 Claude가 리뷰해 같은 파일에 기록
 - [ ] 주소 분류기·Dns·SocketFactory·리다이렉트 코드를 개발자가 설명할 수 있는지 확인
 - [ ] 시나리오 결과와 연결 IP 기록을 DEVLOG에 기록
 - [ ] check-versions.ps1 결과 기록 (개발 PC, `docs/TECH.md` 버전 표와 비교)
@@ -671,8 +680,8 @@
 - 완료 기준(개발 PC): 10개 모두 본문과 대체 요약이 채워진다(실패 시 원인·해결을 DEVLOG에 기록)
 
 #### Task 064: 4단계 리뷰·DEVLOG 기록과 완료 판정 ⬜
-- 태그: [H] · 담당: 개발자 (리뷰 Antigravity) · 요구사항: 10장 4단계, DP-05, DP-15, 1.3 · 선행: Task 054~063
-- [ ] Antigravity CLI 리뷰 → `docs/REVIEW.md`
+- 태그: [H] · 담당: 개발자 (리뷰 Antigravity, 기록 Claude) · 요구사항: 10장 4단계, DP-05, DP-15, 1.3 · 선행: Task 054~063
+- [ ] Antigravity CLI가 리뷰해 Orca `worker_done`으로 보고 → Claude가 `docs/REVIEW.md`에 기록. Antigravity가 구현한 부분이 있으면 Claude가 리뷰해 같은 파일에 기록
 - [ ] 검색 쿼리, 삭제 전이 코드를 개발자가 설명할 수 있는지 확인
 - [ ] 10개 글 결과를 DEVLOG에 기록
 - [ ] check-versions.ps1 결과 기록 (개발 PC, `docs/TECH.md` 버전 표와 비교)
@@ -705,6 +714,7 @@
 #### Task 067: SUMMARIZE 처리기와 결과 반영 단일 트랜잭션 구현 ⬜
 - 태그: [B] · 담당: Claude · 요구사항: FR-05, 4.1(4), 4.3(동시성), 6.3(실패) · 선행: Task 058, 066 · 설명 필요
 - [ ] 요약 결과 저장과 `SUMMARIZE` `COMPLETED`를 fencing 조건과 함께 한 트랜잭션으로
+- [ ] 같은 트랜잭션에서 `articles` 요약 상태를 4.2 표대로 `COMPLETED`로 갱신(추출 `COMPLETED` 유지). claim 시 요약 `PROCESSING`, 실패·재시도 시 상태는 Task 037·039 경로를 그대로 쓴다
 - [ ] AI 요약은 동시에 1개만 실행
 - [ ] 최종 실패해도 대체 요약 유지, 요약 상태만 `FAILED`
 - [ ] 오류 유형 `MODEL_TIMEOUT`, `MODEL_ERROR`, `MODEL_INVALID_OUTPUT` 매핑
@@ -740,17 +750,18 @@
 - [ ] 클라이언트 연결 종료 후 생성이 멈추는지 판단
 - 완료 기준(노트북 서버 권장, 개발 PC 가능): CPU 변화와 판단 결과를 DEVLOG에 기록 (README 반영은 Task 090)
 
-#### Task 072: 요약 측정과 수치 조정으로 모델·한도 확정 ⬜
-- 태그: [O] · 담당: 개발자 (보조 Claude) · 요구사항: 6.3(측정, 모델), 12장(요약 모델, 한도·타임아웃 수치) · 선행: Task 012, 067
-- [ ] 글 하나당 처리 시간, 요약 중 API 응답 시간, Ollama 컨테이너 메모리·CPU 측정
+#### Task 072: 요약 측정과 수치 조정으로 모델·한도 1차 확정 ⬜
+- 태그: [O] · 담당: 개발자 (보조 Claude) · 요구사항: 6.3(측정, 모델), 12장(요약 모델, 한도·타임아웃 수치), IC-11 · 선행: Task 012, 067
+- 결정됨(2026-12-11, 사용자): 5단계에서는 개발 PC(또는 노트북 서버의 Ollama 단독 실행)로 모델과 요약 시간 1차 수치를 정한다. 노트북 서버에서 애플리케이션 전체를 띄운 상태의 "요약 중 API 응답 시간"은 6단계 배포(Task 081) 뒤에 측정한다. 노트북에서 코드를 고치거나 개발 브랜치를 띄우지 않는다(IC-11)
+- [ ] 글 하나당 처리 시간, Ollama 컨테이너 메모리·CPU 측정 (측정 환경을 함께 기록)
 - [ ] 요약 품질: 샘플 10개를 직접 평가
-- [ ] `prompt_eval_count`·`eval_count`를 보고 입력 글자 수, `num_ctx`, `num_predict`, 회로 차단 시간, 일일 저장 개수 조정
+- [ ] `prompt_eval_count`·`eval_count`를 보고 입력 글자 수, `num_ctx`, `num_predict`, 회로 차단 시간, 일일 저장 개수 1차 조정
 - [ ] 후보 2개 중 모델 확정
-- 완료 기준(노트북 서버): 측정값, 품질 평가, 조정한 수치와 확정 모델을 DEVLOG에 기록
+- 완료 기준(개발 PC Docker 또는 노트북 서버 Ollama 단독): 측정값과 측정 환경, 품질 평가, 조정한 수치와 확정 모델을 DEVLOG에 기록. 요약 중 API 응답 시간은 Task 081에서 측정한다
 
 #### Task 073: 5단계 리뷰·DEVLOG 기록과 완료 판정 ⬜
-- 태그: [H] · 담당: 개발자 (리뷰 Antigravity) · 요구사항: 10장 5단계, DP-05, DP-15 · 선행: Task 065~072
-- [ ] Antigravity CLI 리뷰 → `docs/REVIEW.md`
+- 태그: [H] · 담당: 개발자 (리뷰 Antigravity, 기록 Claude) · 요구사항: 10장 5단계, DP-05, DP-15 · 선행: Task 065~072
+- [ ] Antigravity CLI가 리뷰해 Orca `worker_done`으로 보고 → Claude가 `docs/REVIEW.md`에 기록. Antigravity가 구현한 부분이 있으면 Claude가 리뷰해 같은 파일에 기록
 - [ ] 수동 실행 상태 전이 코드를 개발자가 설명할 수 있는지 확인
 - [ ] 요약 결과, 측정값, CPU 확인 결과가 DEVLOG에 있는지 확인
 - [ ] check-versions.ps1 결과 기록 (개발 PC, `docs/TECH.md` 버전 표와 비교. Task 072에서 모델을 확정했으면 Ollama 이미지 태그·모델이 표와 맞는지 포함)
@@ -782,7 +793,7 @@
 - 완료 기준(개발 PC Docker): 데모 로그인 후 목록 API에 샘플만 보이고 소유자 글은 보이지 않는다
 
 #### Task 076: 클론 스킬로 화면 골격 생성 ⬜
-- 태그: [F] · 담당: `frontend-dev` · 요구사항: DP-07, 1.2(화면 4개) · 선행: Task 074
+- 태그: [F] · 담당: `frontend-dev` (프로젝트 생성은 개발자, DP-11) · 요구사항: DP-07, DP-11, 1.2(화면 4개) · 선행: Task 074
 - [ ] `frontend/`(신규, 가정 경로) 프로젝트 생성 (DP-11: 생성은 개발자, AI는 명령 제안). 스택은 Task 074 결정을 따른다
 - [ ] 클론 스킬로 참고 사이트 구조를 가져와 로그인·목록·읽기·저장 화면 4개의 골격과 라우팅
 - [ ] API 호출 공통부: 성공 `CommonResponse` 해석, 오류 `ProblemDetail`의 `errorCode`로 안내 문구 분기 (3.7)
@@ -819,7 +830,7 @@
 - 완료 기준(개발 PC): 소유자로 저장·삭제 동작, 데모로 로그인하면 저장·삭제 버튼이 보이지 않음을 브라우저로 확인, 콘솔 에러 없음
 
 #### Task 081: 노트북 서버 배포로 공개·관리 경로 연결 ⬜
-- 태그: [O] · 담당: 개발자 (스크립트·절차 초안 Claude) · 요구사항: IC-11, IC-08, IC-09, SEC-06, SEC-02, 8장, `.claude/rules/versions.md` 3절 · 선행: Task 008, 009, 075, 076~080, 096
+- 태그: [O] · 담당: 개발자 (스크립트·설정 초안 `infra-dev`) · 요구사항: IC-11, IC-08, IC-09, SEC-06, SEC-02, 6.3(측정), 8장, `.claude/rules/versions.md` 3절 · 선행: Task 008, 009, 072, 075, 076~080, 096
 - [ ] 노트북에서 `main`을 받아 `docker compose up -d` (노트북에서 코드 수정 금지)
 - [ ] Cloudflare Tunnel을 API 공개 포트(와 프론트엔드)로 연결, 관리 포트는 제외
 - [ ] `tailscale serve`를 관리 포트로 연결
@@ -827,7 +838,8 @@
 - [ ] 실제 cloudflared 경로에서 `CF-Connecting-IP` 처리 확인 (Task 025)
 - [ ] 개발 PC Docker에서 테스트를 마친 `main`만 배포한다 (통합 테스트 DB 결정, 2026-12-11)
 - [ ] 노트북 서버에서 `infra/scripts/check-versions.ps1` 실행 → 개발 PC 결과와 비교 (Docker·Compose·컨테이너 이미지 태그가 같은지, `.claude/rules/versions.md` 3절)
-- 완료 기준(노트북 서버): `docker compose ps` 정상, tailnet에서 관리 API 응답, 공개 도메인으로 관리 경로 접근 불가. check-versions.ps1의 노트북·개발 PC 비교 결과(차이가 있으면 원인)를 DEVLOG에 기록
+- [ ] 요약 중 API 응답 시간 측정 (6.3 측정 항목, Task 072에서 분리, 2026-12-11 사용자 결정): 배포된 `main` 그대로, 관리 API 수동 실행(Task 070)으로 요약을 돌리는 동안 목록·읽기 API 응답 시간을 잰다. 측정을 위해 노트북에서 코드·설정을 고치지 않는다(IC-11). 수치 조정이 필요하면 개발 PC에서 고쳐 다시 배포한다
+- 완료 기준(노트북 서버): `docker compose ps` 정상, tailnet에서 관리 API 응답, 공개 도메인으로 관리 경로 접근 불가. check-versions.ps1의 노트북·개발 PC 비교 결과(차이가 있으면 원인)와 요약 중 API 응답 시간 측정값을 DEVLOG에 기록
 
 #### Task 082: 공개 도메인 데모 둘러보기로 6단계 기준 확인 ⬜
 - 태그: [O] · 담당: 개발자 · 요구사항: 10장 6단계, SEC-03, SEC-05 · 선행: Task 081
@@ -838,8 +850,8 @@
 - 완료 기준(노트북 서버, 외부 기기): 위 항목 결과를 DEVLOG에 기록
 
 #### Task 083: 6단계 리뷰·DEVLOG 기록과 완료 판정 ⬜
-- 태그: [H] · 담당: 개발자 (리뷰 Antigravity) · 요구사항: 10장 6단계, DP-05, DP-15 · 선행: Task 074~082
-- [ ] Antigravity CLI 리뷰 → `docs/REVIEW.md` (프론트 구현이 `frontend-dev`이므로 Antigravity가 리뷰)
+- 태그: [H] · 담당: 개발자 (리뷰 Antigravity, 기록 Claude) · 요구사항: 10장 6단계, DP-05, DP-15 · 선행: Task 074~082
+- [ ] Antigravity CLI가 리뷰해 Orca `worker_done`으로 보고 → Claude가 `docs/REVIEW.md`에 기록 (프론트 구현이 `frontend-dev`이므로 Antigravity가 리뷰)
 - [ ] 배포 절차와 결과를 DEVLOG에 기록
 - [ ] check-versions.ps1 결과 기록 (개발 PC와 노트북 서버 양쪽, Task 081 비교 결과 포함)
 - 완료 기준: 6단계 끝났다는 기준이 DEVLOG에 PASS로 남는다. 첫 공개 배포 태그는 `.claude/rules/git.md`를 따른다
@@ -856,17 +868,19 @@
 - [ ] age 키 쌍 생성
 - [ ] 개인키 오프라인 사본 2개(예: USB, 비밀번호 관리자). 노트북과 NAS에는 두지 않음
 - [ ] 공개키만 노트북 백업 설정에 둠
-- 완료 기준: 보관 "위치"만 DEVLOG에 기록 (키 자체는 어디에도 적지 않음)
+- [ ] 백업 보관 개수(N)·기간 결정 [H]: 명세서 7.1은 "최근 일별 백업 N개 유지"만 있고 N과 기간 값이 없다(6.4 "보관 기간이 지나야 사라짐"). Task 010의 NAS 쿼터를 보고 개발자가 정한다 (2026-12-11 사용자 결정으로 항목 추가, 6절 R-30)
+- [ ] 오래된 백업 정리는 백업 계정이 아니라 NAS 관리자 계정이 직접 한다(7.1). 정리 주기·방법을 정한다 (백업 스크립트는 삭제하지 않는다)
+- 완료 기준: 보관 "위치"만 DEVLOG에 기록 (키 자체는 어디에도 적지 않음). 정한 보관 개수·기간과 NAS 관리자 정리 방법을 DEVLOG에 기록
 
 #### Task 085: 백업 컨테이너 작성으로 평문 없이 암호화 덤프 생성 ⬜
-- 태그: [O] · 담당: Claude · 요구사항: 7.1(3), IC-12 · 선행: Task 021, 084
+- 태그: [O] · 담당: `infra-dev` · 요구사항: 7.1(3), IC-12 · 선행: Task 021, 084
 - [ ] Compose에 `backup` 서비스 추가: postgres 클라이언트 + `age`. 이미지 태그는 `latest`가 아닌 고정 태그로, `docs/TECH.md` 버전 표에 먼저 넣는다 (`.claude/rules/versions.md` 1·2절)
 - [ ] 컨테이너 안 `bash`에서 `set -euo pipefail`로 `pg_dump | age -r <공개키>`
 - [ ] 암호화 파일만 노트북 백업 폴더에 생성, 평문 덤프 파일 없음
 - 완료 기준(개발 PC): `docker compose run --rm backup` 후 백업 폴더에 암호화 파일만 있고, DB를 멈춘 상태에서 실행하면 0이 아닌 종료 코드로 끝난다
 
 #### Task 086: PowerShell 백업 스크립트 작성으로 확인·복사·체크섬 자동화 ⬜
-- 태그: [O] · 담당: Claude · 요구사항: 7.1(2·4·5·6, NAS 업로드 방식), IC-12, 7.3 · 선행: Task 010, 085
+- 태그: [O] · 담당: `infra-dev` (노트북 서버 실행 확인은 개발자) · 요구사항: 7.1(2·4·5·6, NAS 업로드 방식), IC-12, 7.3 · 선행: Task 010, 085
 - [ ] `docker info` → `docker compose up -d db` → `docker compose exec db pg_isready` 반복(제한 시간 초과 시 실패 로그 후 종료)
 - [ ] `docker compose run --rm backup` 후 `$LASTEXITCODE`, 파일 존재·크기 확인
 - [ ] NAS 업로드: Task 010에서 정한 방식(임시 이름 → 최종 이름 / 타임스탬프 이름 + `.sha256` 표시 파일)
@@ -875,14 +889,14 @@
 - 완료 기준(노트북 서버): 수동 실행으로 NAS에 백업과 체크섬 일치 확인, 단계별 실패(Docker 꺼짐, DB 미준비)를 일부러 만들어 실패 로그가 남는지 확인
 
 #### Task 087: 작업 스케줄러 등록으로 매일 백업 자동 실행 ⬜
-- 태그: [O] · 담당: 개발자 (등록 스크립트 초안 Claude) · 요구사항: 7.1(1), IC-04 · 선행: Task 086
+- 태그: [O] · 담당: 개발자 (등록 스크립트 초안 `infra-dev`) · 요구사항: 7.1(1), IC-04 · 선행: Task 086
 - [ ] 매일 1회, 전용 실행 계정 자격 증명
 - [ ] "예약된 시간을 놓치면 가능한 한 빨리 시작" 옵션 켜기
 - [ ] 백업 로그 파일 위치 확인
 - 완료 기준(노트북 서버): 예약 실행 1회가 성공 로그를 남기고 NAS에 새 백업이 생긴다. 놓친 예약 실행 동작도 확인해 DEVLOG에 기록
 
 #### Task 088: NAS 백업 복구 검증으로 핵심 검증 목표 3 증명 ⬜
-- 태그: [O] · 담당: 개발자 (절차 초안 Claude) · 요구사항: 7.2, 1.4(3), 7.1(복구 시 표시 파일 검증) · 선행: Task 084, 087
+- 태그: [O] · 담당: 개발자 (복구 절차·스크립트 초안 `infra-dev`) · 요구사항: 7.2, 1.4(3), 7.1(복구 시 표시 파일 검증) · 선행: Task 084, 087
 - [ ] NAS 백업 선택: 체크섬(또는 `.sha256` 표시 파일 형식과 실제 체크섬)이 일치하는 것만
 - [ ] 개인키로 복호화 → 빈 DB에 복원 (역할·확장 `pg_trgm` 등 생성 순서 준수)
 - [ ] 테이블별 건수 비교 + 샘플 2~3개 확인
@@ -890,25 +904,26 @@
 - 완료 기준(개발 PC 또는 별도 빈 DB): 건수 일치, 샘플 일치, 소요 시간을 DEVLOG에 기록
 
 #### Task 089: 복구 런북 작성 ⬜
-- 태그: [O] · 담당: Claude (검수 개발자) · 요구사항: 7.2 · 선행: Task 088
+- 태그: [O] · 담당: `doc-writer` (초안), 개발자 (검수) · 요구사항: 7.2, 7.1(보관·정리) · 선행: Task 088
 - [ ] `docs/RECOVERY_RUNBOOK.md`(신규, 위치 가정): 개인키 보관 위치(키 자체 아님)
 - [ ] 역할·확장(`pg_trgm` 등) 생성 순서
 - [ ] 백업 선택(체크섬 확인) → 복호화 → 복원 → 검증 절차
+- [ ] 백업 보관 개수·기간(Task 084 결정)과 NAS 관리자 계정으로 오래된 백업을 정리하는 절차 (7.1)
 - 완료 기준: 개발자가 런북만 보고 Task 088 절차를 재현할 수 있는지 확인해 DEVLOG에 기록
 
 #### Task 090: README 작성으로 포트폴리오 증거 정리 ⬜
-- 태그: [H] · 담당: 개발자 (초안 Claude) · 요구사항: 10장 7단계, 7.2, 4.5, 6.4, FR-09, DP-10, DP-15 · 선행: Task 071, 072, 088, 089
+- 태그: [H] · 담당: 개발자 (초안 `doc-writer`) · 요구사항: 10장 7단계, 7.2, 7.1(보관), 4.5, 6.3, 6.4, FR-09, DP-10, DP-15 · 선행: Task 071, 072, 081, 084, 088, 089
 - [ ] 구조도(공개 경로, 관리 경로, 백업 경로)
-- [ ] 측정값(5단계), 테스트 증거(동시 저장, lease 복구, fencing, SSRF 시나리오·연결 IP, IDOR)
+- [ ] 측정값(5단계 Task 072, 노트북 서버의 요약 중 API 응답 시간은 Task 081), 테스트 증거(동시 저장, lease 복구, fencing, SSRF 시나리오·연결 IP, IDOR)
 - [ ] 타임아웃 후 `docker stats` CPU 확인 결과 (4.5)
 - [ ] 복구 결과(건수, 샘플, 소요 시간)
-- [ ] 데이터 정책: 삭제한 글이 DB·백업에 남고 보관 기간이 지나야 사라짐 (6.4)
+- [ ] 데이터 정책: 삭제한 글이 DB·백업에 남고 보관 기간이 지나야 사라짐 (6.4). 보관 개수·기간 값(Task 084)과 오래된 백업은 NAS 관리자 계정이 정리한다는 점(7.1)을 함께 적는다
 - [ ] 한계(무중단 배포 없음, 재부팅 중 중단 등), 어떤 에이전트가 무엇을 했는지 (DP-10)
 - 완료 기준: README의 각 수치가 DEVLOG 기록과 일치하는지 대조하고, 민감 정보가 없는지 확인
 
 #### Task 091: 7단계 리뷰·DEVLOG 기록과 최종 판정 ⬜
-- 태그: [H] · 담당: 개발자 (리뷰 Antigravity) · 요구사항: 10장 7단계, 1.4, DP-05, DP-15 · 선행: Task 084~090
-- [ ] Antigravity CLI가 백업 스크립트·런북·README를 리뷰 → `docs/REVIEW.md`
+- 태그: [H] · 담당: 개발자 (리뷰 Antigravity, 기록 Claude) · 요구사항: 10장 7단계, 1.4, DP-05, DP-15 · 선행: Task 084~090
+- [ ] Antigravity CLI가 백업 스크립트·런북·README를 리뷰해 Orca `worker_done`으로 보고 → Claude가 `docs/REVIEW.md`에 기록
 - [ ] 1.4 핵심 검증 목표 3가지의 증거가 README에 있는지 확인
 - [ ] 7단계 결과를 DEVLOG에 기록
 - [ ] check-versions.ps1 결과 기록 (노트북 서버, `backup` 이미지 태그 포함. 개발 PC 결과와 비교)
@@ -938,11 +953,12 @@
 - 완료 기준: 검증 방법 확인 필요 (명세서에 수용 기준 외 검증 방법 없음)
 
 #### Task 094: 읽음 표시·보관 처리 구현 (FR-12) ⬜
-- 태그: [B][F] · 담당: Claude / `frontend-dev` · 요구사항: FR-12 · 선행: Task 060, 078
+- 태그: [B][F] · 담당: Claude / `frontend-dev` · 요구사항: FR-12, SEC-05, SEC-07 · 선행: Task 029, 060, 078
 - [ ] 읽음/안 읽음 상태 저장 (변경 API이므로 데모 403 적용)
+- [ ] IDOR: 다른 사용자 글의 읽음 표시 변경 → 404 (Task 029 IDOR 통합 테스트에 추가, SEC-07)
 - [ ] 목록 읽음/안 읽음 필터
 - [ ] 화면 필터
-- 완료 기준(개발 PC Docker): 테스트 통과, 브라우저에서 필터 동작 확인
+- 완료 기준(개발 PC Docker): 데모 403·타인 글 404 테스트 포함 `.\gradlew.bat test` 통과, 브라우저에서 필터 동작 확인
 
 ### 5.2 컷라인 (명세서 10장, 7일을 넘길 것 같을 때만 적용)
 
@@ -964,9 +980,9 @@
 | R-02 | 요약 모델 | 라이선스가 허용적인 7~8B 후보 2개를 속도·품질로 비교 | 0단계(후보·속도), 5단계 품질로 확정 | 011, 012, 072 |
 | R-03 | NAS 스냅샷·권한 | 스냅샷 지원 여부, 백업 계정 삭제·덮어쓰기 차단 가능 여부 확인 | 0단계 | 010 |
 | R-03a | Ollama 취소 동작 | `docker stats`로 확인 | 5단계 | 071 |
-| R-03b | 한도·타임아웃 수치 | 측정값을 보고 조정 | 5단계 | 072 |
+| R-03b | 한도·타임아웃 수치 | 측정값을 보고 조정 | 5단계 (1차, 노트북 서버 API 응답 시간은 6단계 배포 후, R-31) | 072, 081 |
 | R-03c | Aside 사용 | 구독 제약 확인 후 결정 | 0단계 | 014 |
-| R-03d | Antigravity CLI 설정 | AGENTS.md 읽는 방식, Google AI Pro 사용량, Orca 안 실행 확인 (Orca 안 실행은 완료) | 0단계 | 002, 013 |
+| R-03d | Antigravity CLI 설정 | AGENTS.md 읽는 방식, Google AI Pro 사용량, Orca 안 실행 확인 (Orca 안 실행은 완료). AGENTS.md 읽는 방식은 확인됨(2026-12-11): 세션 시작 시 자동 주입, `GEMINI.md`는 두지 않는다. Google AI Pro 사용량은 미확인 | 0단계 | 002, 013 |
 | R-23 | 백엔드 버전·라이브러리 | 결정됨(2026-12-11): Spring Boot 4.x 계열로 시작(3.x 대안은 R-01 규칙 유지). 세부 버전·라이브러리 후보는 Claude가 context7·공식 문서로 대조해 표로 모으고 개발자가 선정 | 1단계(프로젝트 생성 전) | 095, 020 |
 | R-17 | DB 마이그레이션 도구 (스키마 관리 방식) | 결정됨(2026-12-11, Flyway). 스키마는 번호 붙은 마이그레이션 SQL 파일(`classpath:db/migration`, `V<N>__<이름>.sql`)로만 바꾼다(명세서 12장). 의존성 `spring-boot-starter-flyway` + `flyway-database-postgresql`, 버전은 Task 095에서 `docs/TECH.md`에 기록. 영향: 복구 런북의 복원 순서(Task 089) | — | 095, 020, 022, 029, 033, 089 |
 | R-18 | 프론트엔드 기술 스택 | 클론할 참고 사이트를 먼저 조사(Claude, 서브에이전트 가능)한 뒤 개발자가 결정. 명세서에는 프레임워크·빌드 도구 없이 "클론 스킬과 AI로 만든다"만 있음 | 6단계 전 | 074 |
@@ -979,7 +995,7 @@
 | --- | --- | --- |
 | R-04 | FR-02는 저장 시 "차단 대역 IP 직접 표기" 동기 검사 실패를 400으로 요구하지만, 주소 분류기는 3단계 범위다 | 결정됨(2026-12-11, 추천안): 2단계(Task 035)는 스킴·포트·userinfo만 동기 검사하고, IP 직접 표기 검사는 3단계 주소 분류기(Task 045)를 써서 Task 046에서 저장 API에 연결한다 |
 | R-05 | 1.2는 "화면 3개(목록, 읽기, 저장)"인데 FR-01 로그인·데모 원클릭 로그인에는 진입 화면이 필요하다 | 결정됨(2026-12-11, 추천안): 원클릭 데모 버튼이 있는 로그인 화면을 추가해 화면 4개. 명세서 1.2 반영 완료. Task 076(골격 4개), 077(로그인 화면) |
-| R-06 | 1단계 기준이 IDOR(SEC-07) 통합 테스트 통과인데, 글 저장·조회 기능은 2·4단계 범위다 | 결정됨(2026-12-11, 추천안): Task 029에서 최소 글 테이블과 조회 골격을 먼저 만들어 IDOR 통합 테스트에 쓰고, 수정·삭제 IDOR은 4단계에서 같은 테스트에 추가한다 |
+| R-06 | 1단계 기준이 IDOR(SEC-07) 통합 테스트 통과인데, 글 저장·조회 기능은 2·4단계 범위다 | 결정됨(2026-12-11, 추천안): Task 029에서 최소 글 테이블과 조회 골격을 먼저 만들어 IDOR 통합 테스트에 쓰고, 삭제(Task 059)·읽기(Task 061) IDOR은 4단계에서, 읽음 표시 변경(Task 094, 선택)은 선택 기능에서 같은 테스트에 추가한다. 필수 범위에 글 수정 API는 없다(2026-12-11 문구 정정) |
 | R-07 | 0단계 기준의 "관리 포트 테스트 응답"은 애플리케이션이 없는 시점이다 | Task 009에서 임시 테스트 서버를 `127.0.0.1`에 띄워 확인한다 |
 | R-08 | SEC-02의 "cloudflared에서 온 요청" 판별 방법(Docker 네트워크 출발지 등)이 명세서에 없다 | Task 025에서 방식을 정하고 Task 081에서 실제 경로로 확인. 검증 방법 확인 필요 |
 | R-09 | SEC-06 "별도 관리 포트"의 애플리케이션 구현 방식이 명세서에 없다 | Task 027에서 결정 (context7로 Spring Boot 문서 확인) |
@@ -990,7 +1006,7 @@
 
 | ID | 내용 | 영향 | 처리 |
 | --- | --- | --- | --- |
-| R-12 | Antigravity CLI 실행 파일에서 `AGENTS.md`, `GEMINI.md`, `.agents/`(rules·skills·workflows) 경로 문자열은 보이지만, 실제로 지침 파일을 읽는지는 미확인 (DP-01, 12장) | DP-01(지침 원본 `AGENTS.md` 하나) 운영 방식 | Task 013 실험, Task 018 반영 |
+| R-12 | Antigravity CLI 실행 파일에서 `AGENTS.md`, `GEMINI.md`, `.agents/`(rules·skills·workflows) 경로 문자열은 보이지만, 실제로 지침 파일을 읽는지는 미확인 (DP-01, 12장). 확인됨(2026-12-11): 검수 때 Antigravity가 세션 시작 시 `AGENTS.md` 전문이 자동 주입된다고 보고(`docs/REVIEW.md`, `AGENTS.md` 7절) | DP-01(지침 원본 `AGENTS.md` 하나) 운영 방식 | 결정됨(2026-12-11): `AGENTS.md` 하나로 운영하고 `GEMINI.md`는 두지 않는다. Task 018 해당 항목 완료 |
 | R-13 | Orca로 Antigravity에 일을 맡기면 Antigravity가 orca 명령을 실행할 때마다 Antigravity 창에 허락 프롬프트가 뜬다. Antigravity는 자기 설정 폴더 `~/.gemini/antigravity-cli/`를 읽지 못한다 | 무인 리뷰·병렬 운용(DP-04) 효율, Antigravity 자기 설정 확인(DP-13) | Task 013 기록, Task 015에서 운용 범위 결정. 리뷰 시 사람이 허락 프롬프트를 지켜봐야 할 수 있다 |
 | R-14 | 6.1 참조 (명세서 12장 항목) | — | — |
 | R-14a | 읽기 검수(리뷰)는 가능한 한 Antigravity가 맡는다 (DP-05와 일치). 다만 Antigravity 사용량(Google AI Pro) 한도는 미확인 | 각 단계 마지막 리뷰 Task | Task 013에서 사용량 확인. 한도가 부족하면 리뷰 범위 조정 판단 필요 |
@@ -1000,13 +1016,16 @@
 | R-18 | 6.1 참조 (명세서 12장 항목) | — | — |
 | R-19 | 배포 시 프론트엔드 제공 방식(별도 컨테이너 / 백엔드 정적 리소스)과 Tunnel 경로 구성이 명세서에 없다 | Task 081 | Task 074에서 결정 |
 | R-20 | ~~명세서 파일명을 영어로 바꿀 수 있다~~ 해결(2026-12-11): `docs/PRD.md`로 바꾸고 1절 근거 문서 칸과 에이전트 정의 경로를 고쳤다 | — | — |
-| R-21 | `.claude/rules/git.md`와 `.claude/agents/*.md`는 작성 중일 수 있다 | 브랜치 이름의 Task 번호, 문서 위치(`docs/DEVLOG.md` 등) | 확정되면 이 로드맵 3.4·3.5와 대조 |
+| R-21 | ~~`.claude/rules/git.md`와 `.claude/agents/*.md`는 작성 중일 수 있다~~ 해결(2026-12-11): `.claude/rules/*.md`, `.claude/agents/*.md`, `AGENTS.md`, `CLAUDE.md` 모두 작성됨. 3.4(리뷰 기록 주체)·3.5(역할 표)를 `AGENTS.md` 3·5절에 맞췄다. 같은 날 Antigravity 검수 반영으로 규칙 파일이 다시 고쳐지고 있으므로, 다음 갱신 때 3.4·3.5를 한 번 더 대조한다 | 브랜치 이름의 Task 번호, 문서 위치(`docs/DEVLOG.md` 등) | — |
 | R-24 | 2026-12-11 갱신으로 1단계에 새 Task가 생겼는데, 기존 번호(020~094)를 밀면 브랜치 이름·문서 참조가 흔들린다 | Task 번호 순서와 문서 내 배치가 어긋남 (Task 095가 1단계 안, Task 020 앞에 있음) | 기존 번호를 유지하고 새 Task는 다음 빈 번호(095, 이어서 096: Task 021 뒤)를 받았다. 결정됨(2026-12-11, 번호를 다시 매기지 않고 095·096처럼 다음 빈 번호를 쓰는 현재 방식을 유지한다) |
 | R-25 | Task 019가 공통 응답 코드(`CommonResponse`, 예외 처리기)를 만들게 되어 프로젝트 생성(Task 020) 뒤로 밀렸다 | 문서상 019가 020 뒤에 온다. Task 021·023·027·035는 계속 019를 선행으로 둔다 | 문서 배치를 020 → 019 순으로 바꿨다 |
 | R-22 | Claude Code 할당량 소진 시 Antigravity가 백엔드를 이어받으면(DP-12) 그 부분의 리뷰는 Claude Code가 해야 한다 | 리뷰 담당이 Task마다 바뀔 수 있음 | 리뷰 Task에서 구현 주체를 확인하고 리뷰어를 정한다 |
 | R-26 | Task 096 담당 `infra-dev`는 사용자 지정(2026-12-11)이지만 명세서 9.1 역할에는 없다 (`.claude/agents/infra-dev.md`만 있음) | 운영 스크립트 담당 표기, 리뷰어 지정 | 결정됨(2026-12-11, `docs/PRD.md` 9.1에 "운영 스크립트: Claude Code 서브에이전트 `infra-dev`" 행 추가. 3.5 역할 표 근거를 명세서 9.1로 맞춤). 리뷰는 기본대로 Antigravity |
 | R-27 | `.claude/rules/versions.md` 3절은 "단계를 마칠 때마다" check-versions.ps1 결과를 DEVLOG에 남기라고 하지만, 스크립트는 1단계 Task 096에서 생긴다 | 0단계 완료 판정(Task 016) | 0단계는 같은 항목을 각 도구 버전 명령으로 직접 확인해 기록하도록 Task 016에 넣었다. 결정됨(2026-12-11, 이 방식으로 충분하다) |
 | R-28 | `.claude/rules/versions.md` 2절의 `gradle/libs.versions.toml`은 Gradle 프로젝트 루트 기준 경로다. 이 로드맵은 백엔드가 `backend/`에 있다는 가정(A-01)에 따라 `backend/gradle/libs.versions.toml`로 적었다 | Task 020 | Task 017 구조 확정 때 함께 확인 |
+| R-29 | 명세서 4.2 글 상태 표에는 작업이 재시도 대기(`PENDING` + `next_retry_at`)로 돌아갔을 때의 글 상태 행이 따로 없다. 삭제로 `CANCELLED`된 작업의 글 상태도 표에 없다 | Task 037·039·040·067의 `articles` 상태 갱신 | 재시도 대기는 해당 작업의 대기 행(추출 `PENDING`·요약 `WAITING` / 추출 `COMPLETED`·요약 `PENDING`)으로 되돌린다고 해석해 Task 039에 적었다. 삭제된 글은 목록·검색에서 제외되므로 상태를 바꾸지 않는 것으로 가정. 확인 필요 (Task 032 시나리오 확정 때 개발자가 정한다) |
+| R-30 | 명세서 7.1 "최근 일별 백업 N개 유지"의 N과 6.4 "보관 기간" 값이 없다 | Task 084, 089, 090 | 결정됨(2026-12-11, 사용자): 값은 지어내지 않고 Task 084에 "보관 개수·기간 결정 [H]" 항목을 두며, Task 089 런북·Task 090 README에 정한 값과 NAS 관리자 정리 절차를 기록한다 |
+| R-31 | 명세서 6.3의 측정 항목 중 "요약 중 API 응답 시간"은 노트북 서버에서 애플리케이션 전체가 떠 있어야 의미가 있는데, 5단계는 배포(6단계) 전이다 | Task 072, 081 | 결정됨(2026-12-11, 사용자): Task 072는 개발 PC(또는 노트북 Ollama 단독)로 모델·요약 시간 1차 수치를 정하고, 요약 중 API 응답 시간은 Task 081 배포 뒤 측정한다. 5단계 끝났다는 기준의 "측정값"을 Task 072 값만으로 판정하는 것은 이 로드맵의 해석이다(확인 필요) |
 
 ### 6.4 가정
 
@@ -1016,7 +1035,7 @@
 | A-02 | 백엔드 빌드 도구는 Gradle (`.\gradlew.bat`) | `.claude/agents/roadmap-writer.md`·`backend-dev.md`의 표기. 명세서에는 없음 | 020 |
 | A-03 | 기록 문서 위치: `docs/DEVLOG.md`, `docs/HANDOFF.md`, `docs/REVIEW.md`, `docs/ANTIGRAVITY-NOTES.md`, `docs/RECOVERY_RUNBOOK.md` | `.claude/agents/doc-writer.md`의 기본값. 명세서는 파일명만 정함. 결정됨(2026-12-11): 그대로 둔다 | 018 |
 | A-04 | Docker Compose 파일 위치 `infra/docker-compose.yml` | A-01 구조에서 유추 | 021 |
-| A-05 | 원격 Git 저장소를 둔다 | IC-11(Git으로 노트북에 배포)에 필요. 호스팅 서비스는 미정 | 017 |
+| A-05 | 원격 Git 저장소를 둔다 | IC-11(Git으로 노트북에 배포)에 필요. 결정됨(2026-12-11): GitHub 비공개 저장소 `msw-Hub/laterbox`(`origin`) | 017 |
 
 ---
 
@@ -1026,15 +1045,15 @@
 
 | ID | Task |
 | --- | --- |
-| FR-01 | 022, 023, 026, 077 |
+| FR-01 | 019, 022, 023, 026, 077 |
 | FR-02 | 019, 031, 035, 036, 046, 080 |
-| FR-03 | 055 |
-| FR-04 | 057 |
-| FR-05 | 065, 066, 067, 068, 070 |
-| FR-06 | 060, 078 |
-| FR-07 | 061, 079 |
-| FR-08 | 054, 062, 078 |
-| FR-09 | 059, 080, 090 |
+| FR-03 | 019, 055 |
+| FR-04 | 019, 057 |
+| FR-05 | 019, 065, 066, 067, 068, 070 |
+| FR-06 | 019, 060, 078 |
+| FR-07 | 019, 061, 079 |
+| FR-08 | 019, 054, 062, 078 |
+| FR-09 | 019, 059, 080, 090 |
 | FR-10 (선택) | 092 |
 | FR-11 (선택) | 093 |
 | FR-12 (선택) | 094 |
@@ -1047,9 +1066,9 @@
 | SEC-02 | 025, 081 |
 | SEC-03 | 023, 082 |
 | SEC-04 | 024, 077, 080 |
-| SEC-05 | 026, 082 |
+| SEC-05 | 026, 027, 082, 094 |
 | SEC-06 | 009, 019, 021, 027, 070, 081 |
-| SEC-07 | 029, 059, 061 |
+| SEC-07 | 029, 059, 061, 094 |
 | SEC-08 | 028 |
 | SSRF-01 | 035, 050 |
 | SSRF-02 | 045 |
@@ -1077,7 +1096,7 @@
 | IC-08 | 005, 008, 081 |
 | IC-09 | 009, 027, 081 |
 | IC-10 | 010 |
-| IC-11 | 017, 081, 096 |
+| IC-11 | 017, 072, 081, 096 |
 | IC-12 | 085, 086 |
 
 ### 7.4 개발 프로세스
@@ -1098,7 +1117,7 @@
 | DP-12 | 015, 018 |
 | DP-13 | 004, 013 |
 | DP-14 | **미연결** (작업이 아닌 원칙. 3.5에 반영) |
-| DP-15 | 016, 030, 043, 053, 064, 073, 083, 091, 096 |
+| DP-15 | 016, 018, 030, 043, 053, 064, 073, 083, 091, 096 |
 
 ### 7.5 그 밖의 명세서 절
 
@@ -1107,18 +1126,20 @@
 | 1.2 범위(화면 4개: 로그인, 목록, 읽기, 저장) | 076, 077, 078, 079, 080 |
 | 1.4 핵심 검증 목표 | 042, 052, 088, 091 |
 | 2장 데모 데이터 | 075 |
-| 4.1~4.4 작업 흐름·큐·삭제 | 033, 036~042, 057, 059 |
+| 4.1~4.4 작업 흐름·큐·삭제(4.2 글 상태 갱신: 037, 039, 040, 057, 067) | 033, 036~042, 057, 059, 067 |
 | 4.5 회로 차단 | 069, 071 |
 | 4.6 오류 유형 | 058, 067 |
 | 5.3 XSS | 056, 061, 079 |
 | 5.4 프롬프트 인젝션 | 065, 066 |
 | 6.1~6.2 정규화·한도 | 033, 034, 036, 056 |
-| 6.3 AI 요약 | 065, 066, 072 |
-| 6.4 삭제 데이터 보관 | 090 |
-| 7.1 백업 | 010, 084~087 |
+| 6.3 AI 요약 | 065, 066, 072, 081(요약 중 API 응답 시간) |
+| 6.4 삭제 데이터 보관 | 084(보관 기간 결정), 089, 090 |
+| 7.1 백업 | 010, 084~087, 089(보관·정리 절차), 090 |
 | 7.2 복구 | 088, 089, 090 |
 | 7.3 관측 | 028, 041, 070 |
 | 9.1 역할(프론트엔드 = `frontend-dev`) | 015, 074, 076~080, 094 |
+| 9.1 역할(운영 스크립트 = `infra-dev`, 초기 세팅은 개발자) | 008, 009, 081, 085~088, 096 |
+| 9.1 역할(리뷰: Antigravity 검수 → Claude가 `docs/REVIEW.md` 기록) | 016, 030, 043, 053, 064, 073, 083, 091 |
 | 12장 미결정 사항(백엔드 버전·라이브러리, DB 마이그레이션 도구(결정됨 2026-12-11 Flyway), 프론트엔드 기술 스택) | 095, 020, 022, 029, 033, 074 |
 | `.claude/rules/versions.md`(명세서 밖 규칙: 버전 표, 고정, 확인) | 095, 020, 021, 085, 096, 016·030·043·053·064·073·083·091(단계별 기록), 081(노트북 비교) |
 
@@ -1132,3 +1153,5 @@
 | 2026-12-11 | 사용자 결정 반영(갱신): R-04·R-05·R-06·R-10(API 경로·`CommonResponse`/`ProblemDetail`+`errorCode`)·R-14(`frontend-dev`)·R-16(개발 PC Docker) 결정됨 처리, R-17 Flyway 추천안(확정 대기), Task 095(백엔드 버전·라이브러리 대조표) 신설해 Task 020 선행으로 연결, Task 019를 "추천안을 코드·문서로 확정"으로 바꾸고 020 뒤로 배치, Task 074를 클론 대상 조사 → 스택 결정으로 바꿔 076~080 선행에 연결, 화면 4개(로그인 포함) 반영, `[B]` 완료 기준을 "개발 PC Docker"로 표기. 필수 92 Task + 선택 3 Task |
 | 2026-12-11 | 사용자 결정 반영(갱신): R-17 Flyway 결정됨 처리(Task 020·022·029·033·095의 "확정 대기"·"추천안" 표시 제거, Task 095 판단 항목을 "Flyway 확정됨"으로 변경). `.claude/rules/versions.md` 반영: Task 095에 `docs/TECH.md` 버전 표 작성·완료 기준 추가, Task 020에 BOM·`libs.versions.toml`·Gradle wrapper·JDK toolchain 고정, Task 021·085에 이미지 태그 고정, Task 096(`infra/scripts/check-versions.ps1`, `infra-dev`) 신설, 단계별 DEVLOG Task(016·030·043·053·064·073·083·091)에 버전 확인 결과 기록, Task 081에 개발 PC 결과와 비교 추가. 6.1·6.3 중복(R-14·R-16·R-17·R-18) 정리(본문은 6.1, 6.3은 참조). R-26~R-28 추가. 근거 문서에 `docs/TECH.md`·`.claude/rules/versions.md`·`docs.md` 추가. 필수 93 Task + 선택 3 Task |
 | 2026-12-11 | 사용자 결정 반영(갱신): R-24(현재 번호 방식 유지)·R-26(명세서 9.1에 `infra-dev` 행 추가, 3.5 근거를 9.1로 변경)·R-27(Task 016 직접 기록 방식 유지) 결정됨 처리 |
+| 2026-12-11 | Antigravity 읽기 검수 지적 반영: 3.4와 단계별 리뷰 Task(016·030·043·053·064·073·083·091)의 기록 주체를 "Antigravity `worker_done` 보고 → Claude가 `docs/REVIEW.md` 기록"으로 통일. 3.5 역할 표에 `backend-dev`·`doc-writer` 추가, 운영 스크립트·설정 초안을 `infra-dev`로(Task 008·009·081·085~088), 런북·README 초안을 `doc-writer`로(Task 089·090). 1절 현재 상태 갱신(git 저장소·`main`/`develop`, `AGENTS.md`·`CLAUDE.md`·규칙·에이전트 작성됨, `REVIEW.md` 생성), Task 017·018 항목 단위 정리(🔄). Task 072를 개발 PC 1차 측정으로 바꾸고 요약 중 API 응답 시간을 Task 081로 분리. Task 084에 백업 보관 개수·기간 결정 [H] 추가, Task 089·090에 보관·NAS 관리자 정리 기록 추가. Task 026의 데모 관리 API 차단 항목을 Task 027로 이동(선행 026 추가). Task 021 개발용 오버라이드 기준 명시. Task 006 IC-07 거치대 항목, Task 037·039·040·067 `articles` 상태 갱신, Task 029·094 IDOR 문구·테스트, Task 024 CSRF 참조(077·080), Task 076 DP-11 헤더 정리. R-21 해결, R-29~R-31 추가. 추적표 FR-01~09↔019, DP-15↔018 등 연결. Task 수 변화 없음 |
+| 2026-12-11 | Antigravity 재검수 사실 불일치 2건 반영: 원격 저장소 연결됨(GitHub 비공개 `msw-Hub/laterbox`, 1절·Task 017 항목 [x]·A-05, 이후 병합은 PR·Squash), Antigravity `AGENTS.md` 자동 로드 확인됨·`GEMINI.md` 두지 않음(1절·Task 018 항목 [x]·R-03d·R-12). Task 017·018은 남은 항목이 있어 🔄 유지, 진행 현황 숫자 변화 없음 |
