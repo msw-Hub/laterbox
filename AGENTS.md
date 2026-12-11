@@ -63,10 +63,10 @@ git 저장소를 만든 뒤 적용한다. 브랜치 규칙은 `.claude/rules/git
 
 리뷰 규칙의 원본은 이 절이다. `.claude/rules/git.md` PR 절은 이 절을 따른다(Antigravity는 `.claude/rules/`를 자동으로 읽지 않는다).
 
-1. **병합 전 리뷰가 기본이다(2026-12-11 사용자 결정).** `develop` 대상 PR을 만들면 병합 전에 다른 에이전트의 읽기 검수를 받는다. 사용자가 "병합 전 리뷰를 받는다"고 정했으므로, PR을 만든 뒤 검수를 맡기는 일은 따로 승인을 받지 않는다. 사용자가 특정 PR을 "리뷰 없이"라고 하면 그 PR은 검수를 맡기지 않는다.
+1. **병합 전 리뷰가 기본이다(2026-12-11 사용자 결정).** `develop` 대상 PR을 만들면 병합 전에 다른 에이전트의 읽기 검수를 받는다. `main` 대상 PR(배포 `develop` → `main`, `hotfix/*` → `main`)도 같다. 사용자가 "병합 전 리뷰를 받는다"고 정했으므로, PR을 만든 뒤 검수를 맡기는 일은 따로 승인을 받지 않는다. 사용자가 특정 PR을 "리뷰 없이"라고 하면 그 PR은 검수를 맡기지 않는다.
    - Claude가 구현한 PR은 Orca로 Antigravity에 맡긴다.
    - Antigravity가 구현한 PR(`feature/ag-*`, 인수인계 중 작업)은 Claude가 리뷰한다(PRD 9.1).
-2. 검수 지시에는 대상 diff(`git diff develop...<브랜치>`), 근거 문서(PRD 절), "파일을 고치지 말 것"을 적는다. Antigravity는 결과를 Orca 보고(`worker_done`)로 돌려준다. 보고 형식: 심각도(높음/중간/낮음) | 위치(파일:줄) | 문제 | 근거 | 제안.
+2. 검수 지시에는 대상 diff(`develop` 대상은 `git diff develop...<브랜치>`, `main` 대상은 `git diff main...<브랜치>`), 근거 문서(PRD 절), "파일을 고치지 말 것"을 적는다. Antigravity는 결과를 Orca 보고(`worker_done`)로 돌려준다. 보고 형식: 심각도(높음/중간/낮음) | 위치(파일:줄) | 문제 | 근거 | 제안.
 3. Claude 메인 세션이 그 결과와 처리 내용을 `docs/REVIEW.md`에 기록한다. 두 에이전트가 같은 폴더에 동시에 쓰는 일을 막기 위해서다. 고친 담당(서브에이전트, Antigravity)은 `REVIEW.md`를 직접 고치지 않는다.
 4. 사용자가 Antigravity에 직접 검수를 시킨 경우에는, Claude가 그 worktree에서 작업 중이 아닐 때만 Antigravity가 `docs/REVIEW.md`에 직접 쓴다.
 5. **지적 처리 기준(2026-12-11 사용자 결정).** 지적은 둘로 나눈다. 애매하면 판단이 필요한 건으로 본다.
