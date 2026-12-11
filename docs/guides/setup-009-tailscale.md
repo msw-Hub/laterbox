@@ -96,7 +96,7 @@ docker compose --profile admin down
 | 증상 | 확인할 것 |
 |---|---|
 | Machines에 `laterbox-server`가 안 생긴다 | `.env`의 `TS_AUTHKEY` 값, 키가 만료·폐기되지 않았는지, `docker compose logs tailscale` |
-| `tailscale` 컨테이너가 계속 재시작된다 | 로그 문구를 Claude에게 알린다. 권한(`cap_add`)이 필요한 경우가 있다(미확인, 9절) |
+| `tailscale` 컨테이너가 계속 재시작된다 | 로그 문구를 Claude에게 알린다. 권한(`cap_add`)이 필요한 경우가 있다(미확인, 출처 절) |
 | 주소가 열리지 않거나 인증서 오류 | 2절 HTTPS·MagicDNS가 켜졌는지, 관리용 기기의 Tailscale이 켜져 있는지 |
 | 열리는데 `admin ok`가 아니고 오류 | `docker compose --profile admin ps`에서 `admin-test`가 Up인지 |
 

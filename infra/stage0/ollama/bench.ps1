@@ -2,7 +2,7 @@
   Task 012: Ollama 모델 후보별 처리 시간 측정 (Windows PowerShell 5.1, 한글 포함이므로 UTF-8 BOM 저장)
   실행 위치: 노트북 서버, compose.yaml로 ollama 컨테이너를 띄우고 모델을 pull한 뒤에 실행한다.
   호스트 포트가 없으므로 같은 Docker 네트워크의 일회용 curl 컨테이너로 API를 호출한다.
-  예: .\bench.ps1 -ArticlePath .\article.txt
+  예: powershell -ExecutionPolicy Bypass -File .\bench.ps1 -ArticlePath .\article.txt  (실행 정책 설정은 바꾸지 않고 이번 실행에만 허용)
 #>
 param(
     [string]$ArticlePath = (Join-Path $PSScriptRoot 'article.txt'),   # 개발자가 준비한 한국어 기술 글
@@ -120,8 +120,9 @@ foreach ($model in $Models) {
         # 5-4. 응답 JSON을 읽어 필수 필드를 확인
         $resp = [System.IO.File]::ReadAllText($respPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
         $names = $resp.PSObject.Properties.Name
-        $missing = @('total_duration', 'load_duration', 'prompt_eval_count', 'prompt_eval_duration', 'eval_count', 'eval_duration') |
+        $missing = @('response', 'total_duration', 'load_duration', 'prompt_eval_count', 'prompt_eval_duration', 'eval_count', 'eval_duration') |
             Where-Object { $names -notcontains $_ }
+        # response가 없으면 -or 앞쪽에서 걸러져 StrictMode에서 $resp.response를 읽지 않는다(오류 응답에서 중단 방지)
         if ($missing -or [string]::IsNullOrWhiteSpace($resp.response)) {
             Write-Log 'ERROR' "$model $label 응답에 필드가 없거나 요약이 비었습니다: $($missing -join ', ')"
             $failed = $true

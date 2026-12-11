@@ -4,7 +4,7 @@
 
 - 근거: PRD IC-03(Ollama 컨테이너: 호스트 포트 미공개, 모델은 named volume), 6.3(모델), 10장 0단계, ROADMAP Task 011(후보 `qwen3:8b`, `gemma4:e4b`)
 - 어디서: **노트북**
-- 준비물: Task 007(노트북 Docker), 디스크 여유 약 12GB 이상(확인됨: 약 790GB)
+- 준비물: Task 007(노트북 Docker), 디스크 여유 약 12GB 이상(2026-12-11 개발자 확인: 노트북 C 드라이브 여유 약 790GB, `Get-PSDrive C`)
 - 걸리는 시간: 모델 내려받기 20~60분(인터넷 속도에 따라) + 측정 10~30분
 - 설정 파일: `infra/stage0/ollama/` (`compose.yaml`, `bench.ps1`, `README.md`)
 

@@ -20,7 +20,7 @@ docker exec ollama-stage0 ollama pull qwen3:8b
 docker exec ollama-stage0 ollama pull gemma4:e4b
 
 # 3. 측정 (모델별 첫 실행과 두 번째 실행)
-.\bench.ps1 -ArticlePath .\article.txt
+powershell -ExecutionPolicy Bypass -File .\bench.ps1 -ArticlePath .\article.txt   # 실행 정책은 바꾸지 않고 이번 실행에만 허용
 
 # 4. 종료. 모델 볼륨은 남긴다
 docker compose down

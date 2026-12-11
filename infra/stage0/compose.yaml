@@ -10,9 +10,10 @@ services:
   # 호스트 포트가 없는 이유: 외부 접속은 cloudflared가 Docker 내부 네트워크로만 연결하기 때문이다.
   test-web:
     image: nginx:1.30.9-alpine
+    networks: [public]
     volumes:
       - ./test-web/index.html:/usr/share/nginx/html/index.html:ro
-    restart: unless-stopped
+    restart: "no"  # 서버를 켤 때만 띄운다. Docker를 다시 켜도 저절로 올라오지 않게 한다(IC-07)
 
   # Cloudflare Tunnel 커넥터. 대시보드에서 만든 원격 관리 터널의 토큰으로 접속한다.
   # 대시보드 공개 호스트 이름의 서비스 URL은 http://test-web:80 으로 지정한다.
@@ -21,11 +22,12 @@ services:
   cloudflared:
     image: cloudflare/cloudflared:2026.12.0
     command: tunnel --no-autoupdate run
+    networks: [public]  # 관리용 네트워크(admin)에는 붙이지 않아 관리 창구에 닿을 수 없다(SEC-06)
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?.env에 CLOUDFLARE_TUNNEL_TOKEN을 설정한다}
     depends_on:
       - test-web
-    restart: unless-stopped
+    restart: "no"  # 서버를 켤 때만 띄운다. Docker를 다시 켜도 저절로 올라오지 않게 한다(IC-07)
 
   # 관리 포트 테스트 응답 서버(응답 본문 "admin ok", 8080).
   # network_mode: service:tailscale 로 tailscale 컨테이너의 네트워크를 공유한다.
@@ -38,10 +40,10 @@ services:
     command:
       - sh
       - -c
-      - mkdir -p /www && echo "admin ok" > /www/index.html && exec httpd -f -p 8080 -h /www
+      - mkdir -p /www && echo "admin ok" > /www/index.html && exec httpd -f -p 127.0.0.1:8080 -h /www
     depends_on:
       - tailscale
-    restart: unless-stopped
+    restart: "no"  # 서버를 켤 때만 띄운다. Docker를 다시 켜도 저절로 올라오지 않게 한다(IC-07)
 
   # 노트북 쪽 Tailscale. tailscale serve 설정(serve.json)으로 8080을 tailnet 안에만 공개한다.
   # TS_SERVE_CONFIG는 파일이 아니라 폴더로 마운트해야 변경을 감지한다(공식 문서).
@@ -51,6 +53,7 @@ services:
   tailscale:
     image: tailscale/tailscale:v1.104.7
     profiles: ["admin"]
+    networks: [admin]  # 공개용 네트워크(public)와 분리한다(SEC-06)
     hostname: ${TS_HOSTNAME:-laterbox-server}
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY:-}
@@ -60,7 +63,11 @@ services:
     volumes:
       - tailscale-state:/var/lib/tailscale
       - ./tailscale:/config:ro
-    restart: unless-stopped
+    restart: "no"  # 서버를 켤 때만 띄운다. Docker를 다시 켜도 저절로 올라오지 않게 한다(IC-07)
+
+networks:
+  public:  # 공개 테스트 페이지와 cloudflared
+  admin:   # Tailscale(과 네트워크를 함께 쓰는 관리 테스트 서버)
 
 volumes:
   tailscale-state:
