@@ -1,12 +1,43 @@
 # REVIEW.md
 
-laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 Claude Code가 Antigravity 구현분을 리뷰한 결과를 남긴다. 기록은 Claude 메인 세션이 한다(`AGENTS.md` 5절).
+laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 Claude Code가 Antigravity 구현분을 리뷰한 결과를 남긴다. 기록은 Claude 메인 세션 또는 `review-handler`가 한다(`AGENTS.md` 5절).
 
 - 리뷰어는 파일을 고치지 않는다. 지적 반영 여부는 개발자가 정하고, 반영은 구현 담당이 한다.
 - 새 리뷰는 위에 추가한다(최신순).
 - 처리 칸: `반영`(어디에 반영했는지) / `보류`(이유) / `기각`(이유) / `대기`
 
 ---
+
+## 2026-12-12 · PR #14 검수 결과 처리 에이전트(review-handler)와 역할 분담 정리
+
+- 리뷰어: Antigravity CLI (Orca 읽기 검수, worker_done). 처리: `review-handler`
+- 대상: `git diff develop...feature/agents-review-delegation` (커밋 `aaa00c2`, `2bbe564`, 파일 7개)
+- 결과: 7건 (높음 0 · 중간 3 · 낮음 4). `roadmap-writer.md` 단계 표는 PRD 10장·IC-02와 일치, `git.md` 리뷰 절과 충돌 없음 확인
+- 처리: 소규모 5건 반영, 판단 필요 1건(범위 밖 문서 포함 2건 묶음) 대기, 타당하지 않음 0건. 사용자 결정 4가지(review-handler 신설, Antigravity 메인 worktree 문서 초안, 메인 세션 지휘 중심, roadmap-writer 단계 표를 PRD 10장 문구에 맞춤)와 충돌하는 지적은 없음
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `review-handler.md` 20·35줄 | 소규모 건이 다른 담당 파일(`ROADMAP.md` 등)에 있을 때 직접 고치는지 메인에 넘기는지 불명확 | 대기(일부 타당): 담당 표와 에이전트 호출 금지 사이의 정책 선택이라 판단 필요(아래 1) |
+| 2 | 중간 | `review-handler.md` 36줄 | `REVIEW.md` 추가 위치 누락, 표 열·상태값이 실제 형식과 다름 | 반영(타당): 상단 최신순, 열 `# \| 심각도 \| 위치 \| 문제 \| 처리`, 처리 칸 `반영/보류/기각/대기`에 판정 병기로 수정 |
+| 3 | 중간 | `doc-writer.md` 3줄 | description이 DEVLOG·HANDOFF를 기본 담당으로 적어 본문과 불일치 | 반영(타당): Antigravity를 쓸 수 없거나 호출 프롬프트가 맡길 때만 쓴다고 수정 |
+| 4 | 낮음 | `AGENTS.md` 61·98줄 | 4절 문서 초안 예외와 6절 3항 사이 상호 참조 없음 | 반영(일부 타당): 61줄·98줄에 "인수인계 중에는 6절 3항 우선" 상호 참조 추가. 표에 예외 행을 넣자는 부분은 표 바로 아래 항목에 이미 있어 불필요 |
+| 5 | 낮음 | `roadmap-writer.md` 48줄 | 서브에이전트 목록에 `review-handler` 누락 | 반영(타당) |
+| 6 | 낮음 | `REVIEW.md` 3줄, `backend-dev.md` 26줄, `HANDOFF.md` 65줄 | 범위 밖 파일에 오래된 담당 표기 | 반영 2건: `REVIEW.md` 3줄("메인 세션 또는 `review-handler`"), `backend-dev.md` 26줄(담당 표를 따르고 DEVLOG·HANDOFF 초안은 Antigravity). `HANDOFF.md` 65줄은 대기(아래 1) |
+| 7 | 낮음 | `ROADMAP.md` 36·117·122·125·348줄 | 로드맵에 `review-handler` 누락, 구 담당 표기 | 대기(타당): 담당이 `roadmap-writer`이고 범위 밖이라 후속 갱신(아래 남은 일) |
+
+### 판단이 필요한 건 (사용자 결정 대기)
+
+1. `review-handler`가 소규모 건을 고칠 때 담당이 다른 파일(`ROADMAP.md`, `HANDOFF.md`·`DEVLOG.md` 등)을 어떻게 다룰지. 현재 정의는 "다른 에이전트 호출 금지"와 "소규모 건 직접 수정"이 함께 있어 불명확하다.
+   - 선택지 A: 소규모 건이면 담당과 상관없이 직접 고친다(단순, 담당 표와 어긋남).
+   - 선택지 B: 자기 담당이 아닌 파일의 소규모 건은 고치지 않고 "누가 고칠지"를 보고에 적어 메인이 담당(`roadmap-writer` 등)을 부른다.
+   - 선택지 C: 문구·표기 한 줄짜리는 직접, `ROADMAP.md`처럼 구조가 있는 문서는 B.
+   - 추천: C. `AGENTS.md` 5절 5항("담당 에이전트를 불러도 된다")과 `docs.md` 담당 표를 지키면서 메인 컨텍스트 부담도 작다. 결정되면 `review-handler.md` 0절에 한 줄 추가. 같은 이유로 `HANDOFF.md` 65줄("검수 처리 전담 에이전트 보류 중")은 아직 고치지 않았다(2026-12-12 결정으로 "두기로 함"으로 바꿔야 함).
+
+### 남은 일
+
+- `docs/ROADMAP.md` 1절(36줄)·3.5절(117·125줄)·Task 074 근처(122·348줄): `review-handler` 추가, Claude 메인 세션 역할(지휘 중심)과 DEVLOG·HANDOFF 기본 담당(Antigravity) 반영을 `roadmap-writer`로 갱신할지 결정.
+- `docs/HANDOFF.md` 65줄 갱신(위 1 결정 후, Antigravity 또는 `doc-writer`).
+- 위 변경은 모두 작업 트리에 있고 커밋 전이다.
 
 ## 2026-12-12 · PR #13 0단계 결과 기록과 개발 순서(D-경량)
 

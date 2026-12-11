@@ -29,14 +29,14 @@ Task별 별도 파일은 만들지 않는다. 소스 코드, 설정 파일, 다�
 
 | 단계 | 내용 (명세서 10장) |
 | --- | --- |
-| 0단계 | 사전 세팅: 도메인, Cloudflare Tunnel, Tailscale·Serve, 노트북 설정, `.wslconfig`, NAS 계정·권한·스냅샷, 모델 후보, 도구 설치 |
-| 1단계 | 초기 세팅, Spring Boot 버전 결정, Docker Compose, 로그인·세션·CSRF, 데모 차단 |
+| 0단계 | 사전 세팅: 도메인, Cloudflare Tunnel, Tailscale·Serve, 노트북 설정, WSL2 메모리 상한 확인(`.wslconfig`는 만들지 않음, IC-02), NAS 계정·권한·스냅샷, 모델 후보, 도구 설치 |
+| 1단계 | 초기 세팅, Spring Boot 버전 결정, Docker Compose, 로그인·세션·CSRF, 데모 차단, 화면 필드표·API 계약 문서 확정 |
 | 2단계 | URL 저장(정규화, 중복, 일일 한도), 작업 큐(claim, fencing, lease 복구, 최종 실패) |
 | 3단계 | 주소 분류기, SafeHttpClient, 리다이렉트·크기·타임아웃 제한 |
 | 4단계 | 본문 추출·정제, 대체 요약, 오류 유형과 재시도, 삭제, 제목·출처 검색 |
 | 5단계 | AI 요약, 회로 차단, 수동 실행, 일괄 처리 시간대 |
-| 6단계 | 프론트엔드, 데모 데이터, 노트북 배포 |
-| 7단계 | 백업·복구 검증, 복구 런북, README |
+| 6단계 | 프론트엔드 마무리(남은 가짜 API를 실제 API로 교체·연결 확인. 프론트 구현은 4단계 끝 묶음), 데모 데이터, 노트북 배포 |
+| 7단계 | 백업 컨테이너·스크립트·작업 스케줄러, 복구 검증, 복구 런북, README |
 
 명세서에서 반드시 반영할 진행 규칙:
 - **완료 기준을 통과하지 못하면 다음 단계로 넘어가지 않는다.** 2단계(작업 큐)와 3단계(SSRF)는 이후 단계의 기반이다.
@@ -45,7 +45,7 @@ Task별 별도 파일은 만들지 않는다. 소스 코드, 설정 파일, 다�
 - **DP-11**: 초기 세팅(프로젝트 생성, 의존성, Docker Compose 뼈대)은 개발자가 직접 한다. 이런 Task는 `[H]`로 두고 "AI는 PowerShell 명령만 제안"을 적는다.
 - **직접 설명할 코드**(1.3): 작업 큐 상태 전이와 소유권 검증, SSRF 필터, 일일 한도 처리, 검색 쿼리를 다루는 Task에는 `설명 필요` 표시를 단다.
 - **DP-05, DP-15**: 단계마다 리뷰(`REVIEW.md`, 리뷰어는 코드를 고치지 않음)와 DEVLOG 기록 Task를 둔다.
-- **9.1 역할**: Task마다 담당을 적는다(개발자 / Claude / Antigravity / 서브에이전트 `backend-dev`·`frontend-dev`·`infra-dev`·`doc-writer`). 담당 기준은 명세서 9.1과 `AGENTS.md` 3절이다. 그래도 정해지지 않은 담당은 "미정"으로 두고 리스크 절에 올린다.
+- **9.1 역할**: Task마다 담당을 적는다(개발자 / Claude / Antigravity / 서브에이전트 `backend-dev`·`frontend-dev`·`infra-dev`·`doc-writer`·`review-handler`). 담당 기준은 명세서 9.1과 `AGENTS.md` 3절이다. 그래도 정해지지 않은 담당은 "미정"으로 두고 리스크 절에 올린다.
 - **리뷰 기록(DP-05)**: 단계 리뷰 Task는 "Antigravity가 Orca `worker_done`으로 보고 → Claude가 `docs/REVIEW.md`에 기록"으로 쓴다(`AGENTS.md` 5절).
 
 참고 원칙:

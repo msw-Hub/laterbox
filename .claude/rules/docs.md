@@ -16,9 +16,10 @@
 | `docs/PRD.md` | 요구사항 기준 | 개발자. AI는 승인받은 수정만 한다 |
 | `docs/TECH.md` | 버전 표, 설계 결정 | Claude (승인 후) |
 | `docs/ROADMAP.md` | 진행표 | `roadmap-writer` 에이전트 |
-| `docs/REVIEW.md` | 리뷰 기록 (DP-05). Antigravity의 검수 결과와 Claude가 Antigravity 구현분을 리뷰한 결과를 모두 남긴다 | Claude 메인 세션. 예외는 `AGENTS.md` 5절 4항(사용자가 Antigravity에 직접 검수를 시킨 경우) |
-| `docs/DEVLOG.md`, `docs/HANDOFF.md`, `docs/ANTIGRAVITY-NOTES.md`, `docs/RECOVERY_RUNBOOK.md`, `README.md` | 기록·인수인계 | `doc-writer` 에이전트 |
-| `docs/guides/` | 사용자가 요청한 설명·학습 문서. 근거 문서가 아니다 | 요청받은 에이전트 |
+| `docs/REVIEW.md` | 리뷰 기록 (DP-05). Antigravity의 검수 결과와 Claude가 Antigravity 구현분을 리뷰한 결과를 모두 남긴다 | Claude 메인 세션 또는 `review-handler` 에이전트(검수 결과 처리를 맡겼을 때). 예외는 `AGENTS.md` 5절 4항(사용자가 Antigravity에 직접 검수를 시킨 경우) |
+| `docs/DEVLOG.md`, `docs/HANDOFF.md` | 기록·인수인계 | 초안은 Antigravity(Claude가 보낸 사실 목록으로, `AGENTS.md` 4절 "메인 worktree 문서 초안"), Claude가 diff로 확인. Antigravity를 쓸 수 없으면 `doc-writer` 에이전트 |
+| `docs/ANTIGRAVITY-NOTES.md`, `docs/RECOVERY_RUNBOOK.md`, `README.md` | 기록·인수인계 | `doc-writer` 에이전트 |
+| `docs/guides/` | 사용자가 요청한 설명·학습 문서. 근거 문서가 아니다 | 요청받은 에이전트(Antigravity가 초안을 쓰면 Claude가 검수) |
 
 ## 갱신 규칙
 
