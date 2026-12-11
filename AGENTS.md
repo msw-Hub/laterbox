@@ -38,9 +38,9 @@ Claude와 Antigravity가 같은 기준으로 쓰도록 여기에 둔다. `.claud
 | 주체 | 맡는 일 | 하지 않는 일 |
 |---|---|---|
 | 개발자 | 설계·검증·핵심 판단, 테스트 시나리오 확정(DP-06), 초기 세팅(DP-11), 승인 | — |
-| Claude Code (메인 세션) | 구현 주도, 서브에이전트 지휘, Orca로 Antigravity에 작업 위임, 리뷰 결과를 `docs/REVIEW.md`에 기록 | 사용자 승인 없는 실행 |
-| Claude 서브에이전트 | `backend-dev`(백엔드), `frontend-dev`(프론트), `infra-dev`(운영), `doc-writer`(기록), `roadmap-writer`(로드맵) — 정의는 `.claude/agents/` | 맡은 작업 공간 밖 수정, 리뷰 |
-| Antigravity CLI | 읽기 검수(Claude 결과물 리뷰), 자잘한 작업(문서 정리, 조사, 단순 수정), Claude 할당량 소진 시 작업 이어받기(6절) | 리뷰하면서 코드 고치기(DP-05), 위임 범위 밖 작업 |
+| Claude Code (메인 세션) | 지휘: 계획, 서브에이전트·Antigravity에 작업 위임, 결과 확인, 사용자 보고. 구현·기록·검수 결과 처리는 직접 하지 않고 맡긴다(2026-12-12 사용자 결정, 메인 컨텍스트 절약). 맡길 곳이 없거나 몇 줄짜리 수정이면 직접 한다 | 사용자 승인 없는 실행 |
+| Claude 서브에이전트 | `backend-dev`(백엔드), `frontend-dev`(프론트), `infra-dev`(운영), `doc-writer`(기록), `roadmap-writer`(로드맵), `review-handler`(검수 결과 처리·`docs/REVIEW.md` 기록, 5절) — 정의는 `.claude/agents/` | 맡은 작업 공간 밖 수정, 리뷰 |
+| Antigravity CLI | 읽기 검수(Claude 결과물 리뷰), 문서 초안(`docs/DEVLOG.md`·`docs/HANDOFF.md`, 사용자가 맡긴 `docs/guides/` 문서. 4절 "메인 worktree 문서 초안"), 자잘한 작업(조사, 단순 수정), Claude 할당량 소진 시 작업 이어받기(6절) | 리뷰하면서 코드 고치기(DP-05), 위임 범위 밖 작업 |
 
 - Antigravity가 구현한 부분은 Claude가 리뷰한다(9.1).
 - 리뷰어는 코드를 고치지 않는다. 지적만 하고, 반영은 구현 담당이 한다(DP-05).
@@ -58,6 +58,7 @@ git 저장소를 만든 뒤 적용한다. 브랜치 규칙은 `.claude/rules/git
 - **한 worktree에는 한 번에 한 주체만 쓴다.** 같은 브랜치를 두 worktree에서 동시에 체크아웃하지 않는다.
 - worktree는 Orca가 만들게 한다(`worker-start --worktree new-child --name <이름>`). 직접 `git worktree add`로 만들지 않는다.
 - **읽기 검수는 worktree를 따로 두지 않는다.** Antigravity는 검수 대상 파일을 읽기만 한다.
+- **메인 worktree 문서 초안(2026-12-12 사용자 결정).** Antigravity가 `docs/DEVLOG.md`·`docs/HANDOFF.md`·사용자가 맡긴 `docs/guides/` 문서 초안을 쓸 때는 `laterbox-ag`를 만들지 않고 메인 worktree의 현재 작업 브랜치에서 그 파일만 고친다. 조건: Claude가 지시를 보낸 뒤 결과 보고(`worker_done`)를 받을 때까지 메인 worktree를 고치지 않는다(한 worktree 한 주체). Antigravity는 브랜치를 바꾸지 않고, 커밋하지 않으며, 지시에 적힌 파일 밖은 고치지 않는다. Claude는 `git diff`로 확인한 뒤 커밋 묶음안을 올린다.
 
 ## 5. 리뷰 흐름 (DP-05)
 
@@ -67,7 +68,7 @@ git 저장소를 만든 뒤 적용한다. 브랜치 규칙은 `.claude/rules/git
    - Claude가 구현한 PR은 Orca로 Antigravity에 맡긴다.
    - Antigravity가 구현한 PR(`feature/ag-*`, 인수인계 중 작업)은 Claude가 리뷰한다(PRD 9.1).
 2. 검수 지시에는 대상 diff(`develop` 대상은 `git diff develop...<브랜치>`, `main` 대상은 `git diff main...<브랜치>`), 근거 문서(PRD 절), "파일을 고치지 말 것"을 적는다. Antigravity는 결과를 Orca 보고(`worker_done`)로 돌려준다. 보고 형식: 심각도(높음/중간/낮음) | 위치(파일:줄) | 문제 | 근거 | 제안.
-3. Claude 메인 세션이 그 결과와 처리 내용을 `docs/REVIEW.md`에 기록한다. 두 에이전트가 같은 폴더에 동시에 쓰는 일을 막기 위해서다. 고친 담당(서브에이전트, Antigravity)은 `REVIEW.md`를 직접 고치지 않는다.
+3. Claude 쪽이 그 결과와 처리 내용을 `docs/REVIEW.md`에 기록한다. 두 에이전트가 같은 폴더에 동시에 쓰는 일을 막기 위해서다. 보통은 메인 세션이 `review-handler` 서브에이전트에 보고 대조·소규모 건 반영·기록을 맡기고, 짧은 요약만 받아 사용자에게 보고한다(2026-12-12 사용자 결정). 그 밖의 담당(다른 서브에이전트, Antigravity)은 `REVIEW.md`를 직접 고치지 않는다.
 4. 사용자가 Antigravity에 직접 검수를 시킨 경우에는, Claude가 그 worktree에서 작업 중이 아닐 때만 Antigravity가 `docs/REVIEW.md`에 직접 쓴다.
 5. **지적 처리 기준(2026-12-11 사용자 결정).** 지적은 둘로 나눈다. 애매하면 판단이 필요한 건으로 본다.
    - **소규모 건 → 바로 고치고 보고한다.** 사용자 승인 없이 고쳐도 된다(`.claude/rules/workflow.md`의 예외). 그 PR 브랜치에서 고치고, 고칠 파일의 담당 에이전트(`.claude/rules/docs.md` 담당 표)를 불러도 된다.
