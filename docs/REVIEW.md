@@ -8,6 +8,27 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-12 · PR #13 0단계 결과 기록과 개발 순서(D-경량)
+
+- 리뷰어: Antigravity CLI (Orca 읽기 검수, worker_done)
+- 대상: `git diff origin/develop...origin/feature/docs-api-contract-first` (커밋 `3cd979a`, `319ee7b`, 파일 6개)
+- 결과: 9건 (중간 5 · 낮음 4). 진행 수 합계(15/96)·Task 097~099·R-40~44 번호, D-경량 선행 관계(074→099→097, 076 선행 053), 1~3단계에 프론트 구현 없음, 민감 정보 없음 확인
+- 처리: 9건 모두 소규모(문서 간 숫자·상태·사실 표기 불일치)로 바로 반영. ROADMAP은 roadmap-writer, DEVLOG·HANDOFF는 doc-writer. 함께 개발자 결정(Task 016 재확인을 당일 결과로 갈음, 개발 PC 버전 기록)도 반영
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | HANDOFF·DEVLOG | 1단계 진행 수 1/16이 ROADMAP 1/19와 불일치 | 반영: 1/19 |
+| 2 | 중간 | HANDOFF | 열린 결정 R-43·R-44 누락 | 반영 |
+| 3 | 중간 | ROADMAP Task 008 ↔ DEVLOG | 포트 포워딩·CNAME 프록시·실패 사례 기록이 서로 반대 | 반영: 포트 포워딩은 개발자 확인 대기(Task 016), CNAME은 "Proxied로 판단, 설정 화면 미확인", 실패 사례는 Networks → Routes 혼동 1건(가이드 보완으로 해결)으로 두 문서 통일 |
+| 4 | 중간 | ROADMAP Task 008·009·012·015 | "doc-writer 갱신 중" 오래된 표기 | 반영: "DEVLOG에 기록됨" |
+| 5 | 중간 | DEVLOG Task 009·012 | `docker ps` PORTS 이관, `docker volume ls`·측정 당시 전원 상태 미기록 | 반영: PORTS는 `docker compose config` 확인(PR #11)으로 갈음(개발자 결정), 나머지 둘은 미확인으로 적고 Task 016 확인 항목 |
+| 6 | 낮음 | ROADMAP 2절 | 1단계 메모에 Task 097 누락 | 반영 |
+| 7 | 낮음 | ROADMAP Task 015 | 병렬 운용 문구가 인수인계 때 Claude 다중 실행을 허용하는 것처럼 읽힘 | 반영: 두 문장으로 분리 |
+| 8 | 낮음 | ROADMAP R-42 | "화면 필드표" 누락 | 반영 |
+| 9 | 낮음 | HANDOFF 3·4절 | "커밋 전" 표기가 병합 후 사실과 어긋남 | 반영: PR #13 상태로 |
+
+- 열린 결정 의견(Antigravity): R-42 통과 기준에 넣음, R-43 Task 053 직후, R-44 별도 `docs/SCREENS.md`. 개발자 결정 대기
+
 ## 2026-12-11 · PR #11 0단계 터널·관리 통로·모델 측정 구성과 가이드
 
 - 리뷰어: Antigravity CLI (Orca 읽기 검수, worker_done)

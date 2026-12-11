@@ -157,8 +157,8 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
   - Cloudflare 대시보드의 터널 상태 HEALTHY.
   - 휴대폰 데이터(LTE)로 `https://laterbox.store` 접속 성공(테스트 페이지).
   - `http://`로 접속하면 `https://`로 자동 전환된다.
-  - DNS CNAME은 터널 라우트가 자동으로 만들었다(Proxied). A 레코드는 만들지 않았다.
-  - 공유기 포트 포워딩은 쓰지 않았다.
+  - DNS CNAME은 터널 라우트가 자동으로 만든 것으로, Proxied로 판단한다(http에서 https로 자동 전환되고 터널 라우트가 자동 생성되는 동작이 근거). DNS·Always Use HTTPS 설정 화면은 직접 보지 않았다. A 레코드는 만들지 않았다.
+  - 가이드 범위에서 공유기를 건드리지 않았다. 포트 포워딩 없음은 개발자 확인 대기(Task 016).
 
 **측정값**: 없음.
 
@@ -168,7 +168,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - 해결: 터널 이름 → Routes 탭 → Add route → Published application으로 만들었다. 가이드 008 1절 5번 문구를 이렇게 고쳤다.
 
 **남은 문제**
-- Task 005에서 미룬 확인 중 "터널 CNAME 프록시 켜짐"은 위에서 확인했다(Proxied). SSL/TLS "Always Use HTTPS" 설정 화면 자체는 확인하지 않았다. `http://` → `https://` 자동 전환은 동작했다.
+- Task 005에서 미룬 확인 중 "터널 CNAME 프록시 켜짐"은 Proxied로 판단했으나 DNS 화면은 직접 보지 않았다. SSL/TLS "Always Use HTTPS" 설정 화면 자체는 확인하지 않았다. `http://` → `https://` 자동 전환은 동작했다.
 
 ### Task 009 Tailscale 관리 통로 — PASS
 
@@ -193,6 +193,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 
 **남은 문제**
 - R-39 중 "cloudflared·Tailscale 컨테이너를 본 서비스 Compose에 합치는 시점(Task 021 또는 081)"은 개발자 판단으로 남아 있다.
+- 노트북 `docker ps` PORTS 확인은 다시 띄우지 않고, `compose.yaml`에 포트 매핑이 없음을 `docker compose config`로 확인한 것(PR #11)으로 갈음한다(개발자 결정 2026-12-12).
 
 ### Task 012 Ollama 모델 속도 측정 — PASS
 
@@ -217,6 +218,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 
 **남은 문제**
 - 한국어 요약 품질 비교(Task 072). 이 측정은 속도만 본다.
+- 미확인: `docker volume ls`로 named volume을 확인했는지, 측정 당시 충전기 연결·전용 전원 옵션 여부는 보고되지 않았다. Task 016에서 개발자가 확인한다.
 
 ### Task 015 역할 분담과 작업 공간 운용 확정 — PASS (결정)
 
@@ -240,11 +242,20 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - 노트북 핑 응답(Task 006, 덮개 닫은 상태): 3/3 응답, 2~4ms, 손실 0.
 - 노트북 WSL·Docker 버전(Task 007): WSL 3.0.5.0(커널 6.18.58.1-1), Docker Desktop 4.99.0, Docker Engine 29.9.3, Docker Compose v5.7.0, containerd v2.4.2, runc 1.5.2. 자세한 값은 Task 007 절.
 - 모델 속도(Task 012, 노트북, 같은 한국어 글 3,954자, 1회차 기준): `qwen3:8b` 총 131.64초(로딩 7.6초 제외 약 124초, 3.99 tok/s), `gemma4:e4b` 총 64.06초(로딩 12.01초 제외 약 52초, 5.13 tok/s). 표와 해석은 Task 012 절. 모델 품질은 아직 없음(Task 072).
-- 개발 PC 쪽 도구 버전은 아직 없음(Task 016).
+- 개발 PC 쪽 도구 버전(2026-12-12)은 위 "개발 PC 버전" 소절.
+
+### 개발 PC 버전 (2026-12-12)
+
+- Docker Desktop 4.102.0 (247973), Docker Engine·Client 29.10.1(API 1.57), containerd v2.4.2, runc 1.5.3, context `desktop-linux`, Docker Compose v5.8.1.
+- Docker 메모리 약 15.6GiB(`docker info` MemTotal 16725577728).
+- 수집 직전 개발 PC Docker는 Client 28.3.2 / Compose 2.38.2-desktop.1이었고 노트북(Task 007: Desktop 4.99.0, Engine 29.9.3, Compose v5.7.0)보다 오래돼, 개발자가 같은 날 업데이트했다(IC-11 환경 차이 줄이기). 업데이트 후에도 노트북과 Desktop·Engine·Compose 패치/마이너 차이가 있다 → 6단계 배포 때 비교한다.
+- Claude Code 2.1.345, Antigravity CLI(agy) 1.5.28, Orca 1.4.304.
+- git 2.55.0.windows.4, gh 2.102.0, PowerShell 5.1.26100.10248, Windows 10.0.26300.
+- WSL 3.0.5.0 / 커널 6.18.58.1-1 / WSLg 1.0.79.
 
 ### 0단계 남은 문제
 
-- 도구 버전 기록(R-27)은 노트북의 WSL·Docker·Compose 버전은 기록했다(Task 007). Claude Code, Antigravity CLI, Orca 버전과 개발 PC 쪽 버전은 아직 기록하지 않았다 → Task 016에서. 값은 미확인.
+- 도구 버전 기록(R-27)은 노트북의 WSL·Docker·Compose 버전은 기록했다(Task 007). 개발 PC 쪽 버전과 Claude Code, Antigravity CLI, Orca 버전은 "개발 PC 버전(2026-12-12)" 소절에 기록했다. 노트북 쪽 Claude Code·Antigravity CLI·Orca 버전은 미확인.
 - Task 016 완료 판정.
 - 미완료 0단계 Task 2건(010, 016). 완료 14/16(2026-12-12). 0단계 완료 판정은 아직 아니다.
 - Task 010(NAS 백업 계정·권한·스냅샷)은 NAS 가동 시간(08:00 이후)에 개발자가 확인한다.
@@ -281,7 +292,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 
 ### 1단계 남은 문제
 
-- 1단계 나머지 Task 진행 전(ROADMAP 1단계 1/16).
+- 1단계 나머지 Task 진행 전(ROADMAP 1단계 1/19, 합계 15/96).
 
 ---
 
@@ -305,6 +316,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 2026-12-12 | R-39 컨테이너 프록시 방식 확정: admin-test가 `network_mode: service:tailscale`로 Tailscale 네트워크를 쓰고 serve 프록시 대상은 `http://127.0.0.1:8080`. 실측으로 동작 확인 | 이 문서 Task 009 |
 | 2026-12-12 | Task 015: 리뷰는 현행 규칙(`AGENTS.md` 5절), Orca 병렬은 "Claude 구현 + Antigravity 읽기 작업"까지, worktree는 `AGENTS.md` 4절대로, DP-04는 Orca 병렬 사용으로 결론. 규칙 파일 수정 없음(개발자 확정) | `AGENTS.md` 4·5절, 이 문서 Task 015 |
 | 2026-12-12 | 최종 요약 모델은 지금 정하지 않고 Task 072에서 품질까지 보고 정한다(개발자 결정) | 이 문서 Task 012 |
+| 2026-12-12 | Task 016: Task 008·009 재확인은 2026-12-12 당일 결과로 갈음한다(그 뒤 설정 변경 없음, 개발자 결정) | 이 문서 Task 008·009 |
 | 2026-12-12 | 개발 순서: D-경량 확정. 1단계에 Aside 참고 사이트 조사와 개발자 스택 확정(Task 074 이동), Antigravity가 화면 필드표 1장과 `docs/API.md` 초안을 쓰고 Claude가 백엔드 관점으로 검수한 뒤 개발자가 확정한다. 1~3단계는 백엔드 집중, 프론트 구현은 4단계 이후(할당량이 남으면 앞당김), 없는 API만 가짜 API로 두고 6단계에서 실제로 교체한다 | PRD 10장·12장 |
 
 **개발 순서 결정 상세(2026-12-12, 개발자 확정)**
