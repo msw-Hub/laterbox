@@ -119,6 +119,6 @@ git 저장소를 만든 뒤 적용한다. 브랜치 규칙은 `.claude/rules/git
 ## 7. Antigravity CLI 참고
 
 - 자기 설정 폴더(`~/.gemini/antigravity-cli/`)를 읽지 못한다. 필요한 파일은 프로젝트 폴더 안에 둔다.
-- Orca 명령을 실행할 때마다 허락 프롬프트가 뜬다. 허락은 사용자가 그 창에서 한다.
+- Orca 명령을 실행할 때마다 허락 프롬프트가 뜬다. 허락은 Claude 메인 세션이 맡긴 일의 범위 안에서 하거나(2026-12-13 사용자 결정, `CLAUDE.md`), 사용자가 그 창에서 한다.
 - 이 파일은 Antigravity 세션이 시작될 때 자동으로 읽힌다(2026-12-11 검수에서 확인, PRD 12장). 그래서 `GEMINI.md`는 두지 않는다.
 - 익힌 기능과 사용법은 `docs/ANTIGRAVITY-NOTES.md`에 남긴다(DP-13).
