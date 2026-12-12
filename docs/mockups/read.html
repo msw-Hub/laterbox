@@ -13,7 +13,8 @@
     <div class="site-header-inner">
       <a class="site-brand" href="list.html" data-preserve-role>laterbox</a>
       <nav class="site-nav" aria-label="주요 메뉴">
-        <a class="btn btn-primary" href="list.html?save=default" data-owner-only><span class="btn-plus" aria-hidden="true">+</span>글 저장</a>
+        <a class="btn btn-link" href="admin.html" data-admin-only>회원 관리</a>
+        <a class="btn btn-primary" href="list.html?save=default" data-owner-only data-preserve-role><span class="btn-plus" aria-hidden="true">+</span>글 저장</a>
         <a class="btn btn-link" href="login.html">로그아웃</a>
       </nav>
     </div>
@@ -62,7 +63,7 @@
     <div id="delete-done-notice" class="notice notice--info" role="status" hidden>
       <p>글이 삭제되었습니다. (시안 동작이며 실제 데이터는 바뀌지 않습니다.)</p>
       <div class="notice-actions">
-        <a class="btn" href="list.html">목록으로 돌아가기</a>
+        <a class="btn" href="list.html" data-preserve-role>목록으로 돌아가기</a>
       </div>
     </div>
 
@@ -95,7 +96,8 @@
       <div class="mockup-toolbar-row">
         <span class="mockup-badge">시안 도구</span>
         <span>보기:</span>
-        <button type="button" class="mockup-btn" data-set-role="owner">소유자</button>
+        <button type="button" class="mockup-btn" data-set-role="owner">관리자</button>
+        <button type="button" class="mockup-btn" data-set-role="member">회원</button>
         <button type="button" class="mockup-btn" data-set-role="demo">데모(읽기 전용)</button>
         <span class="mockup-sep" aria-hidden="true">|</span>
         <a href="index.html">시안 모음</a>
@@ -433,10 +435,10 @@
               var tagText = sample.tags[t];
               var tagLink = document.createElement("a");
               tagLink.className = "tag-chip";
-              var tagHref = "list.html?tag=" + encodeURIComponent(tagText);
-              if (isDemo) {
-                tagHref += "&role=demo";
-              }
+              var tagHref = window.LaterboxMockup.appendRole(
+                "list.html?tag=" + encodeURIComponent(tagText),
+                role
+              );
               tagLink.href = tagHref;
               tagLink.textContent = "#" + tagText;
               kwDiv.appendChild(tagLink);

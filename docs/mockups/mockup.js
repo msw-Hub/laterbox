@@ -1,17 +1,20 @@
 /* ==========================================================================
    laterbox 화면 시안 공통 스크립트
    쿼리스트링(state, role) 파싱과 하단 시안 도구의 상태 전환을 처리합니다.
+   역할: owner(관리자) / member(승인된 회원) / demo(데모 · 읽기 전용)
    ========================================================================== */
 
 (function () {
   "use strict";
+
+  var VALID_ROLES = ["owner", "member", "demo"];
 
   // 주소의 쿼리스트링에서 state와 role 값을 읽는다.
   function readQueryParams(defaultState, defaultRole) {
     var params = new URLSearchParams(window.location.search);
     var state = params.get("state") || defaultState;
     var role = params.get("role") || defaultRole;
-    if (role !== "owner" && role !== "demo") {
+    if (VALID_ROLES.indexOf(role) === -1) {
       role = defaultRole;
     }
     return { state: state, role: role };
@@ -37,23 +40,37 @@
     }
   }
 
-  // 역할(소유자/데모)에 따라 화면 요소와 내부 링크를 갱신한다.
+  // 링크 주소에 현재 역할(member, demo)을 붙인다.
+  function appendRoleToHref(href, role) {
+    if (!href || role === "owner") return href;
+    var sep = href.indexOf("?") === -1 ? "?" : "&";
+    return href + sep + "role=" + encodeURIComponent(role);
+  }
+
+  // 역할(관리자/회원/데모)에 따라 화면 요소와 내부 링크를 갱신한다.
   function applyRoleVisibility(role) {
+    var isAdmin = role === "owner";
     var isDemo = role === "demo";
 
-    // 1. 소유자 전용 요소를 숨기거나 표시한다.
+    // 1. 쓰기 가능한 사용자(관리자·회원) 전용 요소를 표시하거나 숨긴다.
     var ownerOnlyEls = document.querySelectorAll("[data-owner-only]");
     for (var i = 0; i < ownerOnlyEls.length; i++) {
       ownerOnlyEls[i].hidden = isDemo;
     }
 
-    // 2. 데모 전용 안내 요소를 표시하거나 숨긴다.
+    // 2. 관리자 전용 요소(회원 관리 링크 등)를 표시하거나 숨긴다.
+    var adminOnlyEls = document.querySelectorAll("[data-admin-only]");
+    for (var a = 0; a < adminOnlyEls.length; a++) {
+      adminOnlyEls[a].hidden = !isAdmin;
+    }
+
+    // 3. 데모 전용 안내 요소를 표시하거나 숨긴다.
     var demoOnlyEls = document.querySelectorAll("[data-demo-only]");
     for (var j = 0; j < demoOnlyEls.length; j++) {
       demoOnlyEls[j].hidden = !isDemo;
     }
 
-    // 3. 다른 시안 화면으로 이동하는 링크에 role 파라미터를 유지한다.
+    // 4. 다른 시안 화면으로 이동하는 링크에 role 파라미터를 유지한다.
     var roleLinks = document.querySelectorAll("a[data-preserve-role]");
     for (var k = 0; k < roleLinks.length; k++) {
       var link = roleLinks[k];
@@ -64,12 +81,7 @@
       }
       if (!baseHref) continue;
 
-      if (isDemo) {
-        var sep = baseHref.indexOf("?") === -1 ? "?" : "&";
-        link.setAttribute("href", baseHref + sep + "role=demo");
-      } else {
-        link.setAttribute("href", baseHref);
-      }
+      link.setAttribute("href", appendRoleToHref(baseHref, role));
     }
   }
 
@@ -109,7 +121,7 @@
       if (nextState && validStates.indexOf(nextState) !== -1) {
         current.state = nextState;
       }
-      if (nextRole === "owner" || nextRole === "demo") {
+      if (nextRole && VALID_ROLES.indexOf(nextRole) !== -1) {
         current.role = nextRole;
       }
 
@@ -151,6 +163,7 @@
   }
 
   window.LaterboxMockup = {
-    init: initMockup
+    init: initMockup,
+    appendRole: appendRoleToHref
   };
 })();

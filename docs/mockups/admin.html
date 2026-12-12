@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>회원 관리 — laterbox</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="list.html" data-preserve-role>laterbox</a>
+      <nav class="site-nav" aria-label="주요 메뉴">
+        <a class="btn btn-link" href="list.html" data-preserve-role>목록</a>
+        <a class="btn btn-link nav-current" href="admin.html" aria-current="page" data-admin-only>회원 관리</a>
+        <a class="btn btn-link" href="login.html">로그아웃</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="demo-banner" data-demo-only hidden>
+    <div class="demo-banner-inner">
+      데모 계정으로 보는 중입니다. 읽기 전용이므로 저장·읽음 변경·삭제는 할 수 없습니다.
+    </div>
+  </div>
+
+  <main id="main-content" class="page-main">
+    <!-- 권한 없음 (회원·데모가 주소로 직접 들어온 경우) -->
+    <section id="view-forbidden" class="state-panel" role="alert" hidden>
+      <h1 class="state-panel-title">접근 권한이 없습니다</h1>
+      <p class="state-panel-desc">
+        회원 관리는 관리자만 이용할 수 있습니다. 목록 화면으로 돌아가 주세요.
+      </p>
+      <a id="forbidden-back-link" class="btn btn-primary" href="list.html" data-preserve-role>
+        목록으로 돌아가기
+      </a>
+    </section>
+
+    <!-- 관리자 정상 영역 -->
+    <div id="admin-content">
+      <header class="admin-header">
+        <h1 class="admin-title">회원 관리</h1>
+        <p class="admin-desc">가입 신청을 승인하거나 기존 회원의 이용 상태를 관리합니다.</p>
+      </header>
+
+      <!-- 처리 결과 및 오류 안내 -->
+      <div id="admin-live-notice" class="notice" role="status" aria-live="polite" tabindex="-1" hidden></div>
+
+      <!-- 로딩 상태 -->
+      <section id="view-loading" aria-label="회원 목록 불러오는 중" aria-busy="true" hidden>
+        <p class="sr-only">회원 목록을 불러오는 중입니다.</p>
+        <div class="loading-row">
+          <div class="loading-bar loading-bar--title"></div>
+          <div class="loading-bar loading-bar--meta"></div>
+        </div>
+        <div class="loading-row">
+          <div class="loading-bar loading-bar--title"></div>
+          <div class="loading-bar loading-bar--meta"></div>
+        </div>
+        <div class="loading-row">
+          <div class="loading-bar loading-bar--title"></div>
+          <div class="loading-bar loading-bar--meta"></div>
+        </div>
+      </section>
+
+      <!-- 불러오기 실패 상태 -->
+      <section id="view-error" class="state-panel" role="alert" hidden>
+        <h2 class="state-panel-title">회원 목록을 불러오지 못했습니다</h2>
+        <p class="state-panel-desc">일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.</p>
+        <button id="retry-admin-btn" type="button" class="btn">다시 시도</button>
+      </section>
+
+      <!-- 기본 목록(승인 대기 + 회원 목록) -->
+      <div id="view-lists">
+        <section class="admin-section admin-section--pending" aria-labelledby="pending-heading">
+          <div class="admin-section-header">
+            <h2 id="pending-heading" class="admin-section-title">승인 대기</h2>
+            <span id="pending-count" class="admin-section-count">0명</span>
+          </div>
+          <p id="pending-empty" class="admin-empty-inline" hidden>
+            승인 대기 중인 가입 신청이 없습니다.
+          </p>
+          <ul id="pending-list" class="member-list"></ul>
+        </section>
+
+        <section class="admin-section" aria-labelledby="members-heading">
+          <div class="admin-section-header">
+            <h2 id="members-heading" class="admin-section-title">회원 목록</h2>
+            <span id="members-count" class="admin-section-count">0명</span>
+          </div>
+          <ul id="members-list" class="member-list"></ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <aside class="mockup-toolbar" aria-label="시안 도구">
+    <div class="mockup-toolbar-inner">
+      <div class="mockup-toolbar-row">
+        <span class="mockup-badge">시안 도구</span>
+        <span>보기:</span>
+        <button type="button" class="mockup-btn" data-set-role="owner">관리자</button>
+        <button type="button" class="mockup-btn" data-set-role="member">회원</button>
+        <button type="button" class="mockup-btn" data-set-role="demo">데모(읽기 전용)</button>
+        <span class="mockup-sep" aria-hidden="true">|</span>
+        <a href="index.html">시안 모음</a>
+      </div>
+      <div class="mockup-toolbar-row">
+        <span>상태:</span>
+        <button type="button" class="mockup-btn" data-set-state="default">기본</button>
+        <button type="button" class="mockup-btn" data-set-state="loading">로딩</button>
+        <button type="button" class="mockup-btn" data-set-state="no-pending">승인 대기 없음</button>
+        <button type="button" class="mockup-btn" data-set-state="error">불러오기 실패</button>
+        <button type="button" class="mockup-btn" data-set-state="action-error">처리 실패</button>
+        <button type="button" class="mockup-btn" data-set-state="forbidden">권한 없음</button>
+      </div>
+    </div>
+  </aside>
+
+  <script src="mockup.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      // 지어낸 샘플 회원 데이터(긴 이름·긴 아이디 예시 포함)
+      var initialMembers = [
+        {
+          id: "u-pending-1",
+          name: "홍길동",
+          username: "hong_gildong",
+          appliedAt: "2026-12-13",
+          status: "pending",
+          isAdmin: false
+        },
+        {
+          id: "u-pending-2",
+          name: "정긴이름사용자예시테스트",
+          username: "very_long_sample_account_identifier_example_2026",
+          appliedAt: "2026-12-12",
+          status: "pending",
+          isAdmin: false
+        },
+        {
+          id: "u-admin",
+          name: "관리자",
+          username: "owner",
+          appliedAt: "2026-12-01",
+          status: "approved",
+          isAdmin: true
+        },
+        {
+          id: "u-member-1",
+          name: "김예시",
+          username: "kim_example",
+          appliedAt: "2026-12-10",
+          status: "approved",
+          isAdmin: false
+        },
+        {
+          id: "u-member-2",
+          name: "이샘플",
+          username: "lee_sample",
+          appliedAt: "2026-12-08",
+          status: "suspended",
+          isAdmin: false
+        }
+      ];
+
+      // 초기 목록을 복사해 시안에서 상태 변경을 체험할 수 있게 한다.
+      function cloneMembers() {
+        return initialMembers.map(function (m) {
+          return {
+            id: m.id,
+            name: m.name,
+            username: m.username,
+            appliedAt: m.appliedAt,
+            status: m.status,
+            isAdmin: m.isAdmin
+          };
+        });
+      }
+
+      var members = cloneMembers();
+      // 현재 인라인 확인이 펼쳐진 항목 { id, action: "reject" | "suspend" }
+      var openConfirm = null;
+      var lastNotice = null; // { type: "info" | "error", text: string }
+
+      var viewForbidden = document.getElementById("view-forbidden");
+      var adminContent = document.getElementById("admin-content");
+      var liveNotice = document.getElementById("admin-live-notice");
+      var viewLoading = document.getElementById("view-loading");
+      var viewError = document.getElementById("view-error");
+      var viewLists = document.getElementById("view-lists");
+      var pendingCountEl = document.getElementById("pending-count");
+      var pendingEmptyEl = document.getElementById("pending-empty");
+      var pendingListEl = document.getElementById("pending-list");
+      var membersCountEl = document.getElementById("members-count");
+      var membersListEl = document.getElementById("members-list");
+      var retryBtn = document.getElementById("retry-admin-btn");
+
+      // 상태 안내 배너를 갱신한다.
+      function renderNotice(noticeObj) {
+        liveNotice.textContent = "";
+        if (!noticeObj) {
+          liveNotice.hidden = true;
+          liveNotice.className = "notice";
+          liveNotice.setAttribute("role", "status");
+          return;
+        }
+
+        liveNotice.hidden = false;
+        if (noticeObj.type === "error") {
+          liveNotice.className = "notice notice--error";
+          liveNotice.setAttribute("role", "alert");
+        } else {
+          liveNotice.className = "notice notice--info";
+          liveNotice.setAttribute("role", "status");
+        }
+        var p = document.createElement("p");
+        p.textContent = noticeObj.text;
+        liveNotice.appendChild(p);
+      }
+
+      // 회원 상태에 맞는 표시 요소(색 + 글자)를 만든다.
+      function makeMemberStatusNode(member) {
+        var span = document.createElement("span");
+        if (member.isAdmin) {
+          span.className = "status-quiet";
+          span.textContent = "관리자";
+        } else if (member.status === "pending") {
+          span.className = "status-pill status-pill--warn";
+          span.textContent = "승인 대기";
+        } else if (member.status === "suspended") {
+          span.className = "status-pill status-pill--error";
+          span.textContent = "이용 중지";
+        } else {
+          span.className = "status-quiet";
+          span.textContent = "승인됨";
+        }
+        return span;
+      }
+
+      // 회원 한 줄(li)을 안전하게(textContent만 사용) 생성한다.
+      function buildMemberRow(member) {
+        var li = document.createElement("li");
+        li.className = "member-row";
+        li.setAttribute("data-member-id", member.id);
+
+        var main = document.createElement("div");
+        main.className = "member-row-main";
+
+        // 1. 이름, 아이디, 신청일, 상태
+        var info = document.createElement("div");
+        info.className = "member-info";
+
+        var identity = document.createElement("div");
+        identity.className = "member-identity";
+
+        var nameSpan = document.createElement("span");
+        nameSpan.className = "member-name";
+        nameSpan.textContent = member.name;
+        identity.appendChild(nameSpan);
+
+        var idSpan = document.createElement("span");
+        idSpan.className = "member-id";
+        idSpan.textContent = member.username;
+        identity.appendChild(idSpan);
+
+        var meta = document.createElement("div");
+        meta.className = "member-meta";
+
+        var dateSpan = document.createElement("span");
+        dateSpan.className = "meta-date";
+        dateSpan.textContent = "신청일 " + member.appliedAt;
+        meta.appendChild(dateSpan);
+
+        meta.appendChild(makeMemberStatusNode(member));
+
+        info.appendChild(identity);
+        info.appendChild(meta);
+        main.appendChild(info);
+
+        // 2. 동작 버튼(관리자 자신의 줄에는 버튼을 두지 않는다)
+        if (!member.isAdmin) {
+          var actions = document.createElement("div");
+          actions.className = "member-actions";
+
+          if (member.status === "pending") {
+            var approveBtn = document.createElement("button");
+            approveBtn.type = "button";
+            approveBtn.className = "btn btn-primary btn-sm";
+            approveBtn.textContent = "승인";
+            approveBtn.setAttribute("aria-label", member.name + " 승인");
+            approveBtn.setAttribute("data-action", "approve");
+            approveBtn.setAttribute("data-member-id", member.id);
+            actions.appendChild(approveBtn);
+
+            var rejectBtn = document.createElement("button");
+            rejectBtn.type = "button";
+            rejectBtn.className = "btn btn-danger btn-sm";
+            rejectBtn.textContent = "거절";
+            rejectBtn.setAttribute("aria-label", member.name + " 거절");
+            rejectBtn.setAttribute("data-action", "open-reject");
+            rejectBtn.setAttribute("data-member-id", member.id);
+            actions.appendChild(rejectBtn);
+          } else if (member.status === "approved") {
+            var suspendBtn = document.createElement("button");
+            suspendBtn.type = "button";
+            suspendBtn.className = "btn btn-danger btn-sm";
+            suspendBtn.textContent = "이용 중지";
+            suspendBtn.setAttribute("aria-label", member.name + " 이용 중지");
+            suspendBtn.setAttribute("data-action", "open-suspend");
+            suspendBtn.setAttribute("data-member-id", member.id);
+            actions.appendChild(suspendBtn);
+          } else if (member.status === "suspended") {
+            var restoreBtn = document.createElement("button");
+            restoreBtn.type = "button";
+            restoreBtn.className = "btn btn-sm";
+            restoreBtn.textContent = "다시 허용";
+            restoreBtn.setAttribute("aria-label", member.name + " 다시 허용");
+            restoreBtn.setAttribute("data-action", "restore");
+            restoreBtn.setAttribute("data-member-id", member.id);
+            actions.appendChild(restoreBtn);
+          }
+
+          main.appendChild(actions);
+        }
+
+        li.appendChild(main);
+
+        // 3. 거절·이용 중지 인라인 확인 상자(해당 줄 아래에 펼침)
+        if (openConfirm && openConfirm.id === member.id) {
+          var isReject = openConfirm.action === "reject";
+          var confirmBox = document.createElement("div");
+          confirmBox.className = "member-inline-confirm";
+          confirmBox.setAttribute("role", "alertdialog");
+
+          var titleId = "confirm-title-" + member.id;
+          var descId = "confirm-desc-" + member.id;
+          confirmBox.setAttribute("aria-labelledby", titleId);
+          confirmBox.setAttribute("aria-describedby", descId);
+
+          var cTitle = document.createElement("p");
+          cTitle.id = titleId;
+          cTitle.className = "delete-confirm-title";
+          cTitle.textContent = isReject
+            ? member.name + "(" + member.username + ")님의 가입 신청을 거절할까요?"
+            : member.name + "(" + member.username + ")님의 이용을 중지할까요?";
+          confirmBox.appendChild(cTitle);
+
+          var cDesc = document.createElement("p");
+          cDesc.id = descId;
+          cDesc.className = "delete-confirm-desc";
+          cDesc.textContent = isReject
+            ? "거절하면 신청 정보가 모두 지워지며 되돌릴 수 없습니다."
+            : "이용이 중지되면 해당 회원은 바로 로그아웃되며, 다시 허용하기 전까지 로그인할 수 없습니다.";
+          confirmBox.appendChild(cDesc);
+
+          var cActions = document.createElement("div");
+          cActions.className = "delete-confirm-actions";
+
+          var okBtn = document.createElement("button");
+          okBtn.type = "button";
+          okBtn.className = "btn btn-danger-solid btn-sm";
+          okBtn.textContent = isReject ? "거절하기" : "이용 중지하기";
+          okBtn.setAttribute("aria-label", member.name + (isReject ? " 거절하기" : " 이용 중지하기"));
+          okBtn.setAttribute("data-action", isReject ? "confirm-reject" : "confirm-suspend");
+          okBtn.setAttribute("data-member-id", member.id);
+          cActions.appendChild(okBtn);
+
+          var cancelBtn = document.createElement("button");
+          cancelBtn.type = "button";
+          cancelBtn.className = "btn btn-sm";
+          cancelBtn.textContent = "취소";
+          cancelBtn.setAttribute("aria-label", member.name + " 취소");
+          cancelBtn.setAttribute("data-action", "cancel-confirm");
+          cancelBtn.setAttribute("data-member-id", member.id);
+          cActions.appendChild(cancelBtn);
+
+          confirmBox.appendChild(cActions);
+          li.appendChild(confirmBox);
+        }
+
+        return li;
+      }
+
+      // 승인 대기와 회원 목록을 DOM에 그린다.
+      function renderMemberLists(hidePendingItems) {
+        pendingListEl.textContent = "";
+        membersListEl.textContent = "";
+
+        var pendingItems = hidePendingItems
+          ? []
+          : members.filter(function (m) { return m.status === "pending"; });
+        var otherItems = members.filter(function (m) { return m.status !== "pending"; });
+
+        pendingCountEl.textContent = pendingItems.length + "명";
+        pendingEmptyEl.hidden = pendingItems.length > 0;
+        for (var i = 0; i < pendingItems.length; i++) {
+          pendingListEl.appendChild(buildMemberRow(pendingItems[i]));
+        }
+
+        membersCountEl.textContent = otherItems.length + "명";
+        for (var j = 0; j < otherItems.length; j++) {
+          membersListEl.appendChild(buildMemberRow(otherItems[j]));
+        }
+      }
+
+      // 현재 상태와 역할에 맞게 회원 관리 화면을 표시한다.
+      function renderAdmin(state, role) {
+        var isForbidden = role !== "owner" || state === "forbidden";
+
+        viewForbidden.hidden = !isForbidden;
+        adminContent.hidden = isForbidden;
+
+        if (isForbidden) {
+          openConfirm = null;
+          return;
+        }
+
+        viewLoading.hidden = state !== "loading";
+        viewError.hidden = state !== "error";
+        viewLists.hidden = state === "loading" || state === "error";
+
+        if (state === "action-error") {
+          renderNotice({
+            type: "error",
+            text: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요."
+          });
+          renderMemberLists(false);
+          return;
+        }
+
+        if (state === "default") {
+          renderNotice(lastNotice);
+          renderMemberLists(false);
+          return;
+        }
+
+        if (state === "no-pending") {
+          openConfirm = null;
+          renderNotice(null);
+          renderMemberLists(true);
+          return;
+        }
+
+        renderNotice(null);
+      }
+
+      var controller = window.LaterboxMockup.init({
+        defaultState: "default",
+        defaultRole: "owner",
+        validStates: ["default", "loading", "no-pending", "error", "action-error", "forbidden"],
+        includeRole: true,
+        onRender: renderAdmin
+      });
+
+      // 상태 버튼으로 다른 상태에 다녀올 때 임시 안내를 비운다.
+      var stateBtns = document.querySelectorAll("[data-set-state]");
+      for (var s = 0; s < stateBtns.length; s++) {
+        stateBtns[s].addEventListener("click", function () {
+          lastNotice = null;
+          openConfirm = null;
+          if (this.getAttribute("data-set-state") === "default") {
+            members = cloneMembers();
+          }
+        });
+      }
+
+      // 회원 ID로 객체를 찾는다.
+      function findMember(id) {
+        for (var i = 0; i < members.length; i++) {
+          if (members[i].id === id) return members[i];
+        }
+        return null;
+      }
+
+      // 승인 대기 목록에서 제거된 뒤 다음 초점 대상을 찾아 포커스를 옮긴다.
+      function focusAfterPendingChange(prevPendingIndex) {
+        var remainingApproveBtns = pendingListEl.querySelectorAll('[data-action="approve"]');
+        if (remainingApproveBtns.length > 0) {
+          var nextIdx = Math.min(prevPendingIndex, remainingApproveBtns.length - 1);
+          remainingApproveBtns[Math.max(0, nextIdx)].focus();
+        } else {
+          liveNotice.focus();
+        }
+      }
+
+      // 목록 내 동작 버튼(승인, 거절, 이용 중지, 다시 허용, 인라인 확인)을 처리한다.
+      viewLists.addEventListener("click", function (event) {
+        var btn = event.target.closest("button[data-action]");
+        if (!btn) return;
+
+        var action = btn.getAttribute("data-action");
+        var memberId = btn.getAttribute("data-member-id");
+        var member = findMember(memberId);
+        if (!member) return;
+
+        if (action === "open-reject" || action === "open-suspend") {
+          openConfirm = {
+            id: memberId,
+            action: action === "open-reject" ? "reject" : "suspend"
+          };
+          renderMemberLists(controller.getState() === "no-pending");
+          var cancelEl = viewLists.querySelector(
+            'button[data-action="cancel-confirm"][data-member-id="' + memberId + '"]'
+          );
+          if (cancelEl) cancelEl.focus();
+          return;
+        }
+
+        if (action === "cancel-confirm") {
+          var prevAction = openConfirm ? openConfirm.action : "";
+          openConfirm = null;
+          renderMemberLists(controller.getState() === "no-pending");
+          var backAction = prevAction === "reject" ? "open-reject" : "open-suspend";
+          var backBtn = viewLists.querySelector(
+            'button[data-action="' + backAction + '"][data-member-id="' + memberId + '"]'
+          );
+          if (backBtn) backBtn.focus();
+          return;
+        }
+
+        if (action === "approve") {
+          var pendingBefore = members.filter(function (m) { return m.status === "pending"; });
+          var pIdx = pendingBefore.indexOf(member);
+          member.status = "approved";
+          openConfirm = null;
+          lastNotice = {
+            type: "info",
+            text: member.name + "(" + member.username + ")님의 가입 신청을 승인했습니다."
+          };
+          renderAdmin("default", controller.getRole());
+          focusAfterPendingChange(pIdx);
+          return;
+        }
+
+        if (action === "confirm-reject") {
+          var pendingBeforeReject = members.filter(function (m) { return m.status === "pending"; });
+          var rIdx = pendingBeforeReject.indexOf(member);
+          members = members.filter(function (m) { return m.id !== memberId; });
+          openConfirm = null;
+          lastNotice = {
+            type: "info",
+            text: member.name + "(" + member.username + ")님의 가입 신청을 거절하고 신청 정보를 지웠습니다."
+          };
+          renderAdmin("default", controller.getRole());
+          focusAfterPendingChange(rIdx);
+          return;
+        }
+
+        if (action === "confirm-suspend") {
+          member.status = "suspended";
+          openConfirm = null;
+          lastNotice = {
+            type: "info",
+            text: member.name + "(" + member.username + ")님의 이용을 중지했습니다. 해당 계정은 바로 로그아웃됩니다."
+          };
+          renderAdmin("default", controller.getRole());
+          var restoreBtn = membersListEl.querySelector(
+            'button[data-action="restore"][data-member-id="' + memberId + '"]'
+          );
+          if (restoreBtn) restoreBtn.focus();
+          return;
+        }
+
+        if (action === "restore") {
+          member.status = "approved";
+          openConfirm = null;
+          lastNotice = {
+            type: "info",
+            text: member.name + "(" + member.username + ")님의 이용을 다시 허용했습니다."
+          };
+          renderAdmin("default", controller.getRole());
+          var suspendBtn = membersListEl.querySelector(
+            'button[data-action="open-suspend"][data-member-id="' + memberId + '"]'
+          );
+          if (suspendBtn) suspendBtn.focus();
+        }
+      });
+
+      // Escape 키로 펼쳐진 인라인 확인을 닫고 원래 버튼으로 포커스를 되돌린다.
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && openConfirm) {
+          var targetId = openConfirm.id;
+          var backAction = openConfirm.action === "reject" ? "open-reject" : "open-suspend";
+          openConfirm = null;
+          renderMemberLists(controller.getState() === "no-pending");
+          var backBtn = viewLists.querySelector(
+            'button[data-action="' + backAction + '"][data-member-id="' + targetId + '"]'
+          );
+          if (backBtn) backBtn.focus();
+        }
+      });
+
+      retryBtn.addEventListener("click", function () {
+        lastNotice = null;
+        controller.setState("default");
+      });
+    })();
+  </script>
+</body>
+</html>
