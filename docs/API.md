@@ -1,10 +1,10 @@
 # API 계약 문서 (API.md)
 
 - **역할**: 백엔드(Spring Boot)와 프론트엔드(React + TypeScript + Vite, 개발용 MSW 가짜 API 포함)가 공통으로 따르는 HTTP API 계약이다.
-- **상태**: 초안, 개발자 확정 전 (Claude 메인 세션이 2026-12-13에 백엔드 관점으로 한 번 검수하고 보완함. API 담당 에이전트 `api-contract`의 전체 대조 → 개발자 확정이 남음)
+- **상태**: 개발자가 값을 확정함(2026-12-13, 구 8장 10건 모두 추천안). `api-contract` 에이전트의 전체 대조(API.md ↔ PRD ↔ SCREENS) 완료(2026-12-13). 남은 것: 9장의 확인 필요 항목에 대한 개발자 판단과 최종 확정 선언
 - **근거 문서 (우선순위 순)**
   1. `docs/PRD.md`: 2장, 3장(FR-01~FR-09, FR-12, FR-14, FR-15), 4장(4.1~4.6), 5장(5.1~5.4), 6장(6.1~6.4), 7.3, 10장, 12장
-  2. `docs/SCREENS.md` (화면 필드표 초안)
+  2. `docs/SCREENS.md` (화면 필드표, 2026-12-13 확정)
   3. `docs/ROADMAP.md` 3.7절(API 경로·응답 형식), Task 097
   4. `docs/mockups/` (확정 시안. 회원 기능 시안도 2026-12-13 확정)
 - **계약 변경 규칙 (PRD 10장)**: 명세서 범위 안인데 구현 중 빠진 값이나 바뀌어야 할 계약이 나오면 이 문서를 먼저 고치고 개발자 확정을 받은 뒤 백엔드와 프론트엔드에 반영한다.
@@ -20,7 +20,11 @@
 | 공개 포트 | `/api/auth/**` | CSRF 토큰, 로그인, 데모 로그인, 로그아웃, 내 정보, 회원가입 | 공개 (Cloudflare Tunnel 경유) |
 | 공개 포트 | `/api/articles/**` | 글 저장, 목록·검색·필터, 읽기, 읽음 변경, 삭제 | 로그인한 사용자(역할별 제한) |
 | 공개 포트 | `/api/admin/members/**` | 회원 관리 (목록, 승인, 거절, 이용 중지, 다시 허용) | 관리자만 (`ADMIN`, SEC-09) |
-| 관리 포트 | `/internal/**` | 작업 큐 관측, 수동 AI 요약 실행 | Tailscale 전용, 화면 없음, Cloudflare Tunnel 제외 (SEC-06) |
+| 관리 포트 | `/internal/auth/**` | 관리 포트 전용 CSRF 토큰, 로그인, 로그아웃 | Tailscale 전용, 관리자 계정만 로그인 가능 (SEC-06) |
+| 관리 포트 | `/internal/**` (위 `auth` 제외) | 작업 큐 관측, 수동 AI 요약 실행 | Tailscale 전용, 관리자 로그인 필요, 화면 없음, Cloudflare Tunnel 제외 (SEC-06) |
+
+- **공개 포트에서 `/internal/**`은 응답하지 않는다**(SEC-06, ROADMAP Task 027). 공개 포트로 이 경로를 호출하면 어떤 엔드포인트도 처리하지 않고 `404`를 돌려준다. 관리 포트의 `/internal/**`은 이 계약의 4장만 제공한다.
+- **두 포트의 로그인은 이어지지 않는다**(SEC-06). 공개 주소(`/api/auth/login`)의 세션 쿠키는 관리 포트(tailnet 주소)로 보내지지 않으므로, 관리 포트에서는 4장의 로그인으로 따로 로그인한다.
 
 ### 1.2 성공 응답 형식 (`CommonResponse`)
 
@@ -32,11 +36,11 @@
 }
 ```
 
-본문이 필요 없는 성공 응답(로그아웃, 삭제, 거절 등)도 일관성을 위해 `200 OK` + `{ "data": null }`을 기본으로 둔다(204 사용 여부는 8장 확인 필요).
+본문이 필요 없는 성공 응답(로그아웃, 삭제, 거절, CSRF 토큰 발급 등)은 `200 OK` + `{ "data": null }`이다(개발자 확정 2026-12-13, `204`는 쓰지 않는다).
 
 ### 1.3 오류 응답 형식 (`ProblemDetail` + `errorCode`)
 
-Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)에 `errorCode`(`SCREAMING_SNAKE_CASE`)를 항상 포함한다.
+Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)에 `errorCode`(`SCREAMING_SNAKE_CASE`)를 항상 포함한다. **보안 필터에서 나는 `401`·`403`(미로그인, CSRF·`Origin` 검증 실패, 권한 없음)도 같은 형식과 `errorCode`로 응답한다.**
 
 ```json
 {
@@ -58,29 +62,34 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 - `fieldErrors`: 입력칸별 검증 오류가 있을 때만 포함하는 배열(`field`, `message`). 없으면 생략한다.
 - 추가 확장 필드: 하루 저장 한도 초과(`429 DAILY_SAVE_LIMIT_EXCEEDED`)처럼 화면이 서버 설정값을 표시해야 할 때 `dailyLimit`을 함께 내려 준다.
 - 프론트엔드는 `status` 숫자를 화면 문구에 그대로 노출하지 않고 `errorCode`(및 `fieldErrors`, `dailyLimit`)를 기준으로 한국어 안내를 표시한다.
+- **모든 엔드포인트에 공통으로 날 수 있는 오류**: `500 INTERNAL_SERVER_ERROR`. 로그인이 필요한 엔드포인트는 `401 UNAUTHORIZED`, 변경 요청(`POST`/`PATCH`/`DELETE`)은 `403 CSRF_INVALID`, 입력(본문·쿼리·경로 값)을 받는 엔드포인트는 `400 VALIDATION_ERROR`가 날 수 있다. 엔드포인트별 "상태 코드" 목록에는 이 코드도 빠짐없이 적는다.
 
 ### 1.4 날짜·시간대와 페이지 나눔
 
-- **날짜·시각**: ISO-8601 오프셋 포함 문자열(`YYYY-MM-DDTHH:mm:ss+09:00`, Asia/Seoul 기준. UTC 사용 여부는 8장 확인 필요). 화면은 날짜 부분(`YYYY-MM-DD`)을 표시한다.
-- **페이지 나눔**: 요청 쿼리는 `page`(0부터 시작, 기본 `0`)와 `size`(기본값은 8장 확인 필요, 최소 `1`, 최대 `50` — PRD 6.2). `size > 50` 또는 `page < 0`이면 `400 VALIDATION_ERROR`.
-- **페이지 응답 구조**(`data` 내부): `items`, `page`, `size`, `totalElements`, `totalPages`, `hasNext`, `hasPrevious`.
+- **날짜·시각**: ISO-8601 오프셋 포함 문자열(`YYYY-MM-DDTHH:mm:ss+09:00`, Asia/Seoul 기준. UTC(`Z`)로 내리지 않는다, 개발자 확정 2026-12-13). 화면은 날짜 부분(`YYYY-MM-DD`)을 표시한다.
+- **페이지 나눔**: 요청 쿼리는 `page`(0부터 시작, 기본 `0`)와 `size`(기본 `20`, 최소 `1`, 최대 `50` — PRD 6.2, 기본값 개발자 확정 2026-12-13). `size < 1`, `size > 50`, `page < 0`, 숫자가 아닌 값이면 `400 VALIDATION_ERROR`.
+- **페이지 응답 구조**(`data` 내부): `items`, `page`, `size`, `totalElements`, `totalPages`, `hasNext`, `hasPrevious`. 글 목록은 여기에 `unfilteredTotalElements`를 더한다(3.2의 8번).
 
-### 1.5 인증과 `401` / `403` / `404` 구분
+### 1.5 인증, 오류 우선순위, `401` / `403` / `404` 구분
 
 - **인증 방식**: 서버 세션 + `HttpOnly`, `Secure`, `SameSite=Lax` 쿠키(SEC-03). 로그인 시 세션 ID를 재발급하고 로그아웃·이용 중지 시 즉시 무효화한다(SEC-03, SEC-09). 프론트엔드는 `credentials: "same-origin"`으로 요청한다.
-- **`401 Unauthorized`**: 로그인하지 않았거나 세션이 만료·무효화된 상태. 화면은 로그인 화면으로 이동한다.
+- **`401 Unauthorized`**: 로그인하지 않았거나 세션이 만료·무효화된 상태. 관리자가 회원을 이용 중지하면 그 회원의 모든 세션이 즉시 무효화되므로 그 회원의 다음 요청은 `401 UNAUTHORIZED`다(`ACCOUNT_SUSPENDED`가 아니다. 이 코드는 로그인 시도에서만 쓴다). 화면은 로그인 화면으로 이동한다.
 - **`403 Forbidden`**: 로그인했으나 권한이 없거나(데모의 변경 API 호출, 회원·데모의 회원 관리 API 호출) CSRF·`Origin` 검증에 실패한 상태, 또는 로그인 시도 시 비밀번호는 맞았으나 계정이 `PENDING`/`SUSPENDED`인 상태.
 - **`404 Not Found`**: 존재하지 않는 글 ID 또는 **다른 사용자의 글 ID**로 조회·수정·삭제한 경우(SEC-07, 존재 여부를 드러내지 않기 위해 같은 `404`와 `ARTICLE_NOT_FOUND` 반환). 회원 관리에서도 없는 회원 ID는 `404`.
+- **검사 순서**: 한 요청이 여러 오류에 걸리면 다음 순서로 가장 먼저 걸리는 오류만 돌려준다. ① `Origin`·CSRF(`403 CSRF_INVALID`; Spring Security는 CSRF를 인증보다 먼저 검사하므로 **로그인 전의 토큰 없는 변경 요청도 `401`이 아니라 `403 CSRF_INVALID`다**) → ② 인증(`401`) → ③ 역할(`403 DEMO_READ_ONLY`, `403 ADMIN_REQUIRED`) → ④ 입력 검증(`400`) → ⑤ 대상 조회(`404`) → ⑥ 상태·한도(`409`, `429`). 데모가 남의 글을 삭제하려 해도 `404`가 아니라 `403 DEMO_READ_ONLY`다(SEC-05, SEC-07).
+- **데모 계정**: 데모 로그인·로그아웃은 변경 API 차단 대상이 아니다. 글 저장·읽음 변경·삭제는 `403 DEMO_READ_ONLY`, 회원 관리 API와 관리 포트 API는 `403 ADMIN_REQUIRED`다.
 
 ---
 
 ## 2. CSRF 토큰 처리 (Spring Security 7 SPA)
 
-- **근거 공식 문서**: Spring Security 7.0 Reference — *Single-Page Applications* (`https://docs.spring.io/spring-security/reference/7.0/servlet/exploits/csrf.html`, 이 프로젝트의 버전은 7.2.0이므로 구현할 때 그 버전 문서로 다시 확인한다, `CsrfConfigurer.spa()`, `CsrfLogoutHandler`)
-- **서버 설정 방식**: Spring Security 7의 `csrf(csrf -> csrf.spa())`를 사용한다. 쿠키 이름은 `XSRF-TOKEN`(`HttpOnly=false`), 요청 헤더 이름은 `X-XSRF-TOKEN`이며 `SpaCsrfTokenRequestHandler`가 BREACH 마스킹과 SPA 원본 토큰 비교를 함께 처리한다. 모든 변경 요청은 `Origin` 검사도 함께 수행한다(SEC-04).
+- **근거 공식 문서**: Spring Security 7.0 Reference — *Single-Page Applications* (`https://docs.spring.io/spring-security/reference/7.0/servlet/exploits/csrf.html`). 2026-12-13에 context7(`/websites/spring_io_spring-security_reference`)으로 7.0 문서를 확인해 아래 내용과 맞음을 확인했다. 이 프로젝트의 버전은 7.2.0이므로 구현할 때 그 버전 문서로 다시 확인한다.
+- **서버 설정 방식**: Spring Security 7의 `csrf(csrf -> csrf.spa())`를 사용한다. 문서상 이 설정은 쿠키 기반 토큰 저장소와 SPA용 토큰 해석 처리기를 함께 구성하며, 쿠키 이름은 `XSRF-TOKEN`, 요청 헤더 이름은 `X-XSRF-TOKEN`이다(JavaScript가 쿠키를 읽어야 하므로 `HttpOnly`가 아니다). 모든 변경 요청은 `Origin` 검사도 함께 수행한다(SEC-04). CSRF 쿠키의 `Secure`·`SameSite` 속성은 구현할 때 7.2 문서로 확인한다.
 - **첫 화면에서 토큰 얻기**: Spring Security는 기본적으로 토큰 로딩을 지연(deferred)하므로, SPA가 처음 열릴 때(로그인·회원가입 화면 포함) `GET /api/auth/csrf`를 먼저 호출해 `Set-Cookie: XSRF-TOKEN=...` 쿠키를 발급받는다. (서버는 해당 요청에서 `CsrfToken`을 조회해 쿠키 발급을 트리거한다.)
 - **로그인·데모 로그인·회원가입·로그아웃 적용**: 모두 `POST` 상태 변경 요청이므로 `X-XSRF-TOKEN` 헤더를 반드시 포함한다.
-- **로그인·로그아웃 뒤 토큰 재발급**: Spring Security의 `CsrfAuthenticationStrategy`(로그인 성공)와 `CsrfLogoutHandler`(로그아웃 성공)는 기존 CSRF 토큰 쿠키를 지운다. 따라서 로그인·데모 로그인·로그아웃이 성공한 직후에는 다음 변경 요청 전에 `GET /api/auth/csrf`를 다시 호출해 새 `XSRF-TOKEN` 쿠키를 받아야 한다(또는 서버가 로그인·로그아웃 응답 직후 새 토큰을 평가해 쿠키를 내려 준다).
+- **로그인·로그아웃 뒤 토큰 재발급**: Spring Security의 `CsrfAuthenticationStrategy`(로그인 성공)와 `CsrfLogoutHandler`(로그아웃 성공)는 기존 CSRF 토큰을 지운다(문서: 새 토큰을 받기 전에는 `POST` 같은 변경 요청을 할 수 없다). 따라서 **프론트엔드는 로그인·데모 로그인·로그아웃이 성공한 직후 다음 변경 요청 전에 `GET /api/auth/csrf`를 다시 호출해 새 `XSRF-TOKEN` 쿠키를 받는다.** 서버가 응답에서 새 토큰 쿠키를 함께 내려 주더라도 프론트엔드의 재호출은 생략하지 않는다.
+- **관리 포트**: 별도 주소이므로 쿠키도 따로다. 관리 포트에서는 `GET /internal/auth/csrf`로 토큰을 받고 같은 규칙(헤더 이름, 로그인·로그아웃 뒤 재발급)을 따른다(4장).
+- **`Origin` 허용 출처**: 설정값이며 포트마다 다르다(공개 주소, 관리 포트 주소). 검증 실패는 `403 CSRF_INVALID`다.
 
 ---
 
@@ -92,7 +101,8 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 - **목적**: 지연 로딩된 CSRF 토큰을 평가해 `XSRF-TOKEN` 쿠키를 발급한다.
 - **허용 역할**: 로그인 전, 관리자, 회원, 데모
 - **근거**: PRD SEC-04, Spring Security 7.0 SPA CSRF 문서
-- **성공 (`200 OK`)**: `Set-Cookie: XSRF-TOKEN=...; Path=/; SameSite=Lax; Secure` 헤더와 함께 반환.
+- **상태 코드**: `200 OK`, `500 INTERNAL_SERVER_ERROR`
+- **성공 (`200 OK`)**: `Set-Cookie: XSRF-TOKEN=...` 헤더와 함께 반환(쿠키 속성은 2장 참고).
 ```json
 {
   "data": null
@@ -100,7 +110,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 ```
 
 #### 2) 현재 로그인한 사용자 조회 — `GET /api/auth/me`
-- **목적**: 앱 초기화 시 로그인 상태, 역할(메뉴·버튼 표시 기준), 역할별 하루 저장 한도를 확인한다.
+- **목적**: 앱 초기화 시 로그인 상태, 역할(메뉴·버튼 표시 기준), 역할별 하루 저장 한도를 확인한다. 화면은 이 응답으로 이미 로그인한 사용자를 로그인·회원가입 주소에서 목록 화면으로 보낸다(`SCREENS.md` 2.3).
 - **허용 역할**: 관리자, 회원, 데모
 - **근거**: PRD 2장, FR-01, 6.2, `SCREENS.md` 1장·5.3
 - **응답 필드 (`data`)**
@@ -113,7 +123,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | `role` | string | 아니오 | `ADMIN` / `MEMBER` / `DEMO` |
 | `dailySaveLimit` | number | 예 | 하루 저장 한도(설정값: 기본 관리자 `50`, 회원 `20`, 데모 `null`) |
 
-- **상태 코드**: `200 OK`, 미로그인·세션 만료 `401 UNAUTHORIZED`
+- **상태 코드**: `200 OK`, 미로그인·세션 만료·이용 중지로 세션 무효화 `401 UNAUTHORIZED`, `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
 ```json
 {
@@ -150,13 +160,19 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | `password` | string | 예 | 빈 값 불가. 앞뒤 공백을 자르지 않고 그대로 비교한다 |
 
 - **응답 필드 (`data`)**: `GET /api/auth/me`와 동일(`id`, `username`, `name`, `role`, `dailySaveLimit`).
+- **로그인 실패 제한 (SEC-02, 개발자 확정 2026-12-13)**: 15분 동안 같은 계정에서 5회, 같은 IP에서 20회 로그인에 실패하면 그 계정(또는 IP)을 15분 동안 막는다. 모든 수치는 설정값이다. 제한에 걸리면 **맞는 비밀번호로도 `429 LOGIN_RATE_LIMITED`** 를 돌려준다.
+  - **없는 아이디에도 똑같이 적용한다**: 존재하지 않는 아이디도 입력한 아이디 기준으로 실패를 세고, 같은 횟수에서 같은 `429`, 같은 `errorCode`·문구로 응답한다. 응답 형식·내용·상태 코드만으로 아이디 존재 여부를 알 수 없어야 한다(SEC-10).
+  - 클라이언트 IP는 cloudflared에서 온 요청일 때만 `CF-Connecting-IP`를 믿는다(SEC-02).
 - **상태 코드와 `errorCode`**
   - `200 OK`: 로그인 성공 (세션 ID 재발급)
   - `400 VALIDATION_ERROR`: 빈 입력 등 요청 형식 오류
   - `401 INVALID_CREDENTIALS`: 아이디 없음 또는 비밀번호 불일치 (**둘을 같은 코드·문구로 응답**, SEC-10)
   - `403 ACCOUNT_PENDING`: 아이디와 비밀번호가 모두 맞으나 승인 대기 상태 (PRD 2장)
   - `403 ACCOUNT_SUSPENDED`: 아이디와 비밀번호가 모두 맞으나 이용 중지 상태 (PRD 2장)
-  - `429 LOGIN_RATE_LIMITED`: IP 또는 계정 기준 로그인 실패 제한 초과 (SEC-02, 수치는 8장 확인 필요)
+  - `403 CSRF_INVALID`: CSRF 토큰 누락·불일치 또는 `Origin` 검증 실패
+  - `429 LOGIN_RATE_LIMITED`: 위 로그인 실패 제한 초과 (IP 또는 계정 기준)
+  - `500 INTERNAL_SERVER_ERROR`
+  - 검사는 CSRF(`403`) → 제한(`429`) → 입력 형식(`400`) → 자격 증명(`401`) → 계정 상태(`403`) 순이다.
 - **성공 예시 (`200 OK`)**
 ```json
 {
@@ -169,7 +185,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   }
 }
 ```
-- **오류 예시 (`401 Unauthorized` / `403 Forbidden`)**
+- **오류 예시 (`401 Unauthorized` / `403 Forbidden` / `429 Too Many Requests`)**
 ```json
 {
   "type": "about:blank",
@@ -190,12 +206,23 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "errorCode": "ACCOUNT_PENDING"
 }
 ```
+```json
+{
+  "type": "about:blank",
+  "title": "Too Many Requests",
+  "status": 429,
+  "detail": "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+  "instance": "/api/auth/login",
+  "errorCode": "LOGIN_RATE_LIMITED"
+}
+```
 
 #### 4) 데모 로그인 — `POST /api/auth/demo`
 - **목적**: 아이디·비밀번호 입력 없이 읽기 전용 데모 계정으로 로그인한다.
 - **허용 역할**: 로그인 전 (CSRF 토큰 필요)
 - **근거**: PRD 1.2, 2장, FR-01
 - **요청 본문**: 없음
+- **상태 코드**: `200 OK`(세션 ID 재발급), `403 CSRF_INVALID`, `500 INTERNAL_SERVER_ERROR`. 비밀번호가 없으므로 로그인 실패 제한(`429`)은 적용하지 않는다.
 - **성공 예시 (`200 OK`)**
 ```json
 {
@@ -210,10 +237,11 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 ```
 
 #### 5) 로그아웃 — `POST /api/auth/logout`
-- **목적**: 현재 세션을 무효화하고 세션 쿠키를 만료시킨다.
+- **목적**: 현재 세션을 무효화하고 세션 쿠키를 만료시킨다. Spring Security 기본 로그아웃의 리다이렉트 대신 아래 JSON으로 응답한다.
 - **허용 역할**: 관리자, 회원, 데모 (CSRF 토큰 필요)
 - **근거**: PRD FR-01, SEC-03
 - **요청 본문**: 없음
+- **상태 코드**: `200 OK`, `401 UNAUTHORIZED`(이미 세션이 없음), `403 CSRF_INVALID`, `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
 ```json
 {
@@ -225,19 +253,22 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 - **목적**: 새 회원 가입을 신청한다. 요청에 역할·상태 필드가 들어와도 무시하고 항상 `MEMBER` / `PENDING`으로 생성하며 바로 로그인시키지 않는다.
 - **허용 역할**: 로그인 전 (CSRF 토큰 필요)
 - **근거**: PRD 2장, FR-14, SEC-01, SEC-10
-- **요청 본문** (이메일·비밀번호 확인·역할·상태 필드는 받지 않음)
+- **요청 본문** (이메일·비밀번호 확인·역할·상태 필드는 받지 않음. 화면의 비밀번호 확인 칸은 서버로 보내지 않는다)
 
-| 필드 | 형식 | 필수 | 제한 |
+| 필드 | 형식 | 필수 | 제한 (개발자 확정 2026-12-13, PRD FR-14) |
 |---|---|---|---|
-| `name` | string | 예 | 세부 길이 규칙은 8장 확인 필요 |
-| `username` | string | 예 | 세부 문자·길이 규칙은 8장 확인 필요 |
-| `password` | string | 예 | 세부 규칙·BCrypt 72바이트 상한은 8장 확인 필요 |
+| `name` | string | 예 | 앞뒤 공백을 제거한 뒤 1~50자 |
+| `username` | string | 예 | 영문 소문자·숫자·`_`·`-`만, 4~32자. 이미 쓰는 아이디(관리자·데모 포함)는 거절 |
+| `password` | string | 예 | 10자 이상, UTF-8 72바이트 이하(BCrypt는 72바이트까지만 쓰므로 잘라 쓰지 않고 거절, SEC-01). 영문·숫자·특수문자 조합을 강제하지 않는다. 앞뒤 공백을 자르지 않는다 |
 
+- **가입 제한 (SEC-10, 개발자 확정 2026-12-13)**: 같은 IP에서 1시간에 5회, 승인 대기 회원이 20명이면 더 받지 않는다. 모든 수치는 설정값이며 IP 판단은 로그인과 같다(SEC-02).
 - **상태 코드와 `errorCode`**
   - `201 Created`: 신청 접수 완료 (승인 대기, 세션 미생성)
   - `400 VALIDATION_ERROR`: 입력 규칙 위반 (`fieldErrors` 포함)
+  - `403 CSRF_INVALID`: CSRF 토큰 누락·불일치 또는 `Origin` 검증 실패
   - `409 USERNAME_ALREADY_EXISTS`: 이미 사용 중인 아이디 (`fieldErrors`에 `username` 포함)
   - `429 SIGNUP_TEMPORARILY_UNAVAILABLE`: IP 가입 횟수 제한 또는 승인 대기 인원 상한 초과 (SEC-10)
+  - `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`201 Created`)**
 ```json
 {
@@ -264,6 +295,17 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   ]
 }
 ```
+- **오류 예시 (`429 Too Many Requests`)**
+```json
+{
+  "type": "about:blank",
+  "title": "Too Many Requests",
+  "status": 429,
+  "detail": "지금은 가입 신청을 받을 수 없습니다. 잠시 후 다시 시도해 주세요.",
+  "instance": "/api/auth/signup",
+  "errorCode": "SIGNUP_TEMPORARILY_UNAVAILABLE"
+}
+```
 
 ---
 
@@ -284,8 +326,12 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   - `202 Accepted`: 새 글 저장 접수 및 추출 작업 생성 완료
   - `200 OK`: 이미 저장된 URL(사용자 + 정규화 URL, 미삭제) — 기존 글 상태 반환, 새 작업 미생성, 하루 한도 미차감
   - `400 INVALID_URL`: URL 형식 오류 또는 동기 SSRF 검사 실패 (**어떤 내부 주소·대역 때문에 막혔는지 상세 사유는 노출하지 않음**)
+  - `400 VALIDATION_ERROR`: `url` 누락 등 요청 본문 형식 오류
+  - `401 UNAUTHORIZED`
   - `403 DEMO_READ_ONLY`: 데모 계정의 변경 시도
+  - `403 CSRF_INVALID`
   - `429 DAILY_SAVE_LIMIT_EXCEEDED`: 하루 저장 한도 초과 (`dailyLimit` 확장 필드 포함)
+  - `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 — 새 글 접수 (`202 Accepted`)**
 ```json
 {
@@ -353,14 +399,14 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 |---|---|---|---|
 | `q` | string | 아니오 | 제목·출처 부분 문자열 검색, 최대 100자 (`%`·`_` 서버 이스케이프) |
 | `readStatus` | string | 아니오 | `ALL`(기본) / `UNREAD` / `READ` |
-| `tag` | string | 아니오 | 단일 AI 태그 정확 일치 |
+| `tag` | string | 아니오 | 단일 AI 태그 정확 일치. 길이 제한은 9장 #1 (확인 필요) |
 | `page` | number | 아니오 | 0 이상 정수, 기본 `0` |
-| `size` | number | 아니오 | 1~50 정수, 기본값은 8장 확인 필요(추천 `20`) |
+| `size` | number | 아니오 | 1~50 정수, 기본 `20` |
 
 - **응답 필드 (`data`)**
   - `items`: 글 요약 배열 (`id`, `title`(nullable — 수집 전·실패 시 `null`), `originalUrl`, `source`, `savedAt`, `isRead`, `extractStatus`, `summaryStatus`, `summaryType`, `tags`(AI 요약 완료 글만 3~5개, 나머지는 `[]`))
-  - `page`, `size`, `totalElements`, `unfilteredTotalElements`(필터 없는 내 전체 글 수, 8장 확인 필요), `totalPages`, `hasNext`, `hasPrevious`
-- **상태 코드**: `200 OK`, `400 VALIDATION_ERROR`(`q` 100자 초과, `size > 50`, 잘못된 `readStatus`), `401 UNAUTHORIZED`
+  - `page`, `size`, `totalElements`(검색·필터를 적용한 글 수), `unfilteredTotalElements`(검색·필터를 적용하지 않은 내 전체 글 수. 화면이 "조건에 맞는 글 X개 / 전체 Y개"를 표시한다), `totalPages`, `hasNext`, `hasPrevious`
+- **상태 코드**: `200 OK`, `400 VALIDATION_ERROR`(`q` 100자 초과, `size` 범위 밖, `page < 0`, 잘못된 `readStatus`), `401 UNAUTHORIZED`, `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
 ```json
 {
@@ -415,7 +461,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | `contentHtml` | string | 예 | Jsoup Safelist로 정제된 본문 HTML (이미지 없음, 수집 전·실패 시 `null`) |
 | `contentTruncated` | boolean | 아니오 | 정제 본문이 200,000자 상한을 넘어 잘렸는지 여부 (PRD 6.2) |
 
-- **상태 코드**: `200 OK`, `401 UNAUTHORIZED`, `404 ARTICLE_NOT_FOUND`(없는 글, 삭제된 글, **다른 사용자의 글** 모두 동일)
+- **상태 코드**: `200 OK`, `400 VALIDATION_ERROR`(숫자가 아닌 `articleId`), `401 UNAUTHORIZED`, `404 ARTICLE_NOT_FOUND`(없는 글, 삭제된 글, **다른 사용자의 글** 모두 동일), `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
 ```json
 {
@@ -460,7 +506,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 - **허용 역할**: 관리자, 회원 (데모 `403 DEMO_READ_ONLY`, CSRF 토큰 필요)
 - **근거**: PRD FR-12, SEC-05, SEC-07
 - **요청 본문**: `{ "isRead": true }` (`boolean`, 필수)
-- **상태 코드**: `200 OK`, `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 DEMO_READ_ONLY`, `404 ARTICLE_NOT_FOUND`
+- **상태 코드**: `200 OK`, `400 VALIDATION_ERROR`(`isRead` 누락·형식 오류, 숫자가 아닌 `articleId`), `401 UNAUTHORIZED`, `403 DEMO_READ_ONLY`, `403 CSRF_INVALID`, `404 ARTICLE_NOT_FOUND`, `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
 ```json
 {
@@ -475,7 +521,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 - **목적**: 글을 소프트 삭제하고 대기 중인 추출·요약 작업을 취소한다(실행 중 작업은 결과 반영 시 fencing에서 버림).
 - **허용 역할**: 관리자, 회원 (데모 `403 DEMO_READ_ONLY`, CSRF 토큰 필요)
 - **근거**: PRD FR-09, 4.4, SEC-05, SEC-07
-- **상태 코드**: `200 OK`, `401 UNAUTHORIZED`, `403 DEMO_READ_ONLY`, `404 ARTICLE_NOT_FOUND`
+- **상태 코드**: `200 OK`, `400 VALIDATION_ERROR`(숫자가 아닌 `articleId`), `401 UNAUTHORIZED`, `403 DEMO_READ_ONLY`, `403 CSRF_INVALID`, `404 ARTICLE_NOT_FOUND`(이미 삭제한 글 포함), `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
 ```json
 {
@@ -487,7 +533,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 
 ### 3.3 회원 관리 (공개 포트, 관리자 전용, `/api/admin/members/**`)
 
-모든 엔드포인트는 공개 포트에 두되 서버에서 `ADMIN` 역할만 허용한다(회원·데모 호출 시 `403 ADMIN_REQUIRED`, SEC-09). 관리자와 데모 계정은 변경 대상이 아니며(`400 MEMBER_NOT_MANAGEABLE`), 응답에 회원의 글 정보나 비밀번호 해시는 절대 포함하지 않는다(FR-15).
+모든 엔드포인트는 공개 포트에 두되 서버에서 `ADMIN` 역할만 허용한다(회원·데모 호출 시 `403 ADMIN_REQUIRED`, SEC-09. 데모에게도 `DEMO_READ_ONLY`가 아니라 `ADMIN_REQUIRED`다). 관리자와 데모 계정은 변경 대상이 아니며(`400 MEMBER_NOT_MANAGEABLE`) 목록에도 나오지 않는다(PRD FR-15, 개발자 확정 2026-12-13). 응답에 회원의 글 정보나 비밀번호 해시는 절대 포함하지 않는다(FR-15). 모든 변경 요청은 CSRF 토큰과 `Origin` 검사를 거친다(`403 CSRF_INVALID`).
 
 #### 12) 회원 목록 조회 — `GET /api/admin/members`
 - **목적**: 승인 대기 신청 목록과 기존 회원 목록을 조회한다.
@@ -495,9 +541,9 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 - **근거**: PRD 2장, FR-15, SEC-09
 - **응답 필드 (`data`)**
   - `pendingMembers`: 승인 대기 회원 배열 (최신 신청순)
-  - `members`: 승인됨·이용 중지 회원 배열 (관리자 본인 포함 여부는 8장 확인 필요)
+  - `members`: 승인됨·이용 중지 회원 배열. **관리자·데모 계정은 포함하지 않는다**(개발자 확정 2026-12-13)
   - 각 항목 필드: `id`(number), `name`(string), `username`(string), `status`(`PENDING`/`APPROVED`/`SUSPENDED`), `appliedAt`(ISO-8601). PRD FR-15가 정한 값만 담는다
-- **상태 코드**: `200 OK`, `401 UNAUTHORIZED`, `403 ADMIN_REQUIRED`
+- **상태 코드**: `200 OK`, `401 UNAUTHORIZED`, `403 ADMIN_REQUIRED`, `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
 ```json
 {
@@ -539,7 +585,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 - **목적**: `PENDING` 상태의 가입 신청을 `APPROVED`로 바꾼다.
 - **허용 역할**: 관리자 (CSRF 토큰 필요)
 - **근거**: PRD 2장, FR-15, SEC-09
-- **상태 코드**: `200 OK`, `400 MEMBER_NOT_MANAGEABLE`, `401 UNAUTHORIZED`, `403 ADMIN_REQUIRED`, `404 MEMBER_NOT_FOUND`, `409 INVALID_MEMBER_STATUS`(이미 승인되었거나 대기가 아닌 경우)
+- **상태 코드**: `200 OK`, `400 VALIDATION_ERROR`(숫자가 아닌 `memberId`), `400 MEMBER_NOT_MANAGEABLE`, `401 UNAUTHORIZED`, `403 ADMIN_REQUIRED`, `403 CSRF_INVALID`, `404 MEMBER_NOT_FOUND`, `409 INVALID_MEMBER_STATUS`(이미 승인되었거나 대기가 아닌 경우), `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
 ```json
 {
@@ -557,7 +603,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 - **목적**: `PENDING` 상태의 가입 신청을 거절하고 신청 정보를 DB에서 삭제한다. (`PENDING` 상태만 가능)
 - **허용 역할**: 관리자 (CSRF 토큰 필요)
 - **근거**: PRD 2장, FR-15, 6.4, SEC-09
-- **상태 코드**: `200 OK`, `400 MEMBER_NOT_MANAGEABLE`, `401 UNAUTHORIZED`, `403 ADMIN_REQUIRED`, `404 MEMBER_NOT_FOUND`, `409 INVALID_MEMBER_STATUS`
+- **상태 코드**: `200 OK`, `400 VALIDATION_ERROR`(숫자가 아닌 `memberId`), `400 MEMBER_NOT_MANAGEABLE`, `401 UNAUTHORIZED`, `403 ADMIN_REQUIRED`, `403 CSRF_INVALID`, `404 MEMBER_NOT_FOUND`(이미 거절해 지워진 신청 포함), `409 INVALID_MEMBER_STATUS`, `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
 ```json
 {
@@ -566,10 +612,10 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 ```
 
 #### 15) 이용 중지 — `POST /api/admin/members/{memberId}/suspend`
-- **목적**: `APPROVED` 상태의 회원을 `SUSPENDED`로 바꾸고, 해당 회원의 활성 세션을 즉시 무효화한다. 저장한 글은 지우지 않는다.
+- **목적**: `APPROVED` 상태의 회원을 `SUSPENDED`로 바꾸고, 해당 회원의 활성 세션을 즉시 무효화한다(그 회원의 다음 요청은 `401 UNAUTHORIZED`). 저장한 글은 지우지 않는다. 그 회원의 대기(`PENDING`) 작업은 취소하지 않고 멈춰 두며, 중지할 때 이미 실행 중이던 작업은 끝까지 처리하고 결과를 반영한다(PRD 4.3).
 - **허용 역할**: 관리자 (CSRF 토큰 필요)
-- **근거**: PRD 2장, FR-15, SEC-09
-- **상태 코드**: `200 OK`, `400 MEMBER_NOT_MANAGEABLE`, `401 UNAUTHORIZED`, `403 ADMIN_REQUIRED`, `404 MEMBER_NOT_FOUND`, `409 INVALID_MEMBER_STATUS`
+- **근거**: PRD 2장, 4.3, FR-15, SEC-09
+- **상태 코드**: `200 OK`, `400 VALIDATION_ERROR`(숫자가 아닌 `memberId`), `400 MEMBER_NOT_MANAGEABLE`, `401 UNAUTHORIZED`, `403 ADMIN_REQUIRED`, `403 CSRF_INVALID`, `404 MEMBER_NOT_FOUND`, `409 INVALID_MEMBER_STATUS`, `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
 ```json
 {
@@ -584,10 +630,10 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 ```
 
 #### 16) 다시 허용 — `POST /api/admin/members/{memberId}/restore`
-- **목적**: `SUSPENDED` 상태의 회원을 `APPROVED`로 되돌려 다시 로그인할 수 있게 한다.
+- **목적**: `SUSPENDED` 상태의 회원을 `APPROVED`로 되돌려 다시 로그인할 수 있게 한다. 멈춰 있던 대기 작업은 이어서 처리된다(PRD 4.3).
 - **허용 역할**: 관리자 (CSRF 토큰 필요)
-- **근거**: PRD 2장, FR-15, SEC-09
-- **상태 코드**: `200 OK`, `400 MEMBER_NOT_MANAGEABLE`, `401 UNAUTHORIZED`, `403 ADMIN_REQUIRED`, `404 MEMBER_NOT_FOUND`, `409 INVALID_MEMBER_STATUS`
+- **근거**: PRD 2장, 4.3, FR-15, SEC-09
+- **상태 코드**: `200 OK`, `400 VALIDATION_ERROR`(숫자가 아닌 `memberId`), `400 MEMBER_NOT_MANAGEABLE`, `401 UNAUTHORIZED`, `403 ADMIN_REQUIRED`, `403 CSRF_INVALID`, `404 MEMBER_NOT_FOUND`, `409 INVALID_MEMBER_STATUS`, `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
 ```json
 {
@@ -605,12 +651,75 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 
 ## 4. 관리 포트 API (Tailscale 전용, 화면 없음)
 
-별도 관리 포트에서만 열리며 호스트 포트에 매핑하지 않고 Docker 내부 네트워크의 Tailscale 컨테이너를 통해 `tailscale serve`로 tailnet 안에서만 접근한다(SEC-06). 공개 포트의 회원 관리 API(`/api/admin/members/**`)와 완전히 분리된다. 백업 로그는 관리 API로 노출하지 않는다(PRD 7.3).
+별도 관리 포트에서만 열리며 호스트 포트에 매핑하지 않고 Docker 내부 네트워크의 Tailscale 컨테이너를 통해 `tailscale serve`로 tailnet 안에서만 접근한다(SEC-06). 공개 포트의 회원 관리 API(`/api/admin/members/**`)와 완전히 분리된다. 백업 로그는 관리 API로 노출하지 않는다(PRD 7.3). 공개 포트로 `/internal/**`을 호출하면 응답하지 않는다(`404`, 1.1).
 
-#### 17) 작업 큐 상태 조회 — `GET /internal/jobs/status`
-- **목적**: 작업 큐의 유형·상태별 개수, 실패 유형별 개수, AI 요약 회로 차단 상태를 관측한다.
-- **허용 역할**: 관리자 (`ADMIN`) 세션. 회원·데모는 `403 ADMIN_REQUIRED`, 미로그인은 `401 UNAUTHORIZED` (관리 포트에서 로그인하는 방법은 8장 #10)
+**관리 포트도 관리자 로그인이 필요하다**(SEC-06, 개발자 확정 2026-12-13). 공개 주소의 로그인은 이어지지 않으므로 아래 4.1의 로그인 경로로 따로 로그인한다. 회원·데모 계정은 이 포트에서 로그인할 수 없다. 응답·오류 형식, CSRF 규칙, 날짜 형식은 공개 포트와 같다.
+
+### 4.1 관리 포트 로그인 (`/internal/auth/**`)
+
+#### 17) 관리 포트 CSRF 토큰 발급 — `GET /internal/auth/csrf`
+- **목적**: 관리 포트용 `XSRF-TOKEN` 쿠키를 발급한다(공개 포트의 1번과 같은 방식, 2장).
+- **허용 역할**: 로그인 전, 관리자
+- **근거**: PRD SEC-04, SEC-06
+- **상태 코드**: `200 OK`, `500 INTERNAL_SERVER_ERROR`
+- **성공 예시 (`200 OK`)**
+```json
+{
+  "data": null
+}
+```
+
+#### 18) 관리 포트 로그인 — `POST /internal/auth/login`
+- **목적**: 관리자 계정으로 관리 포트 세션을 만든다.
+- **허용 역할**: 로그인 전 (CSRF 토큰 필요)
+- **근거**: PRD SEC-02, SEC-06, SEC-10
+- **요청 본문**: 3번(공개 포트 로그인)과 같다(`username`, `password`).
+- **응답 필드 (`data`)**: `id`, `username`, `name`, `role`(항상 `ADMIN`). `dailySaveLimit`는 없다.
+- **규칙**
+  - 관리자 계정만 성공한다. 회원·데모 계정이나 없는 아이디는 구분하지 않고 `401 INVALID_CREDENTIALS`로 응답한다(SEC-10, 판단 근거와 대안은 9장 #5).
+  - 로그인 실패 제한(SEC-02)은 3번과 같은 규칙·설정값을 적용한다. 클라이언트 IP는 연결 주소를 쓰고 `CF-Connecting-IP`는 믿지 않는다(이 포트는 cloudflared 경로가 아니다).
+- **상태 코드와 `errorCode`**: `200 OK`, `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `403 CSRF_INVALID`, `429 LOGIN_RATE_LIMITED`, `500 INTERNAL_SERVER_ERROR`
+- **성공 예시 (`200 OK`)**
+```json
+{
+  "data": {
+    "id": 1,
+    "username": "owner",
+    "name": "관리자",
+    "role": "ADMIN"
+  }
+}
+```
+
+#### 19) 관리 포트 로그아웃 — `POST /internal/auth/logout`
+- **목적**: 관리 포트 세션을 무효화한다.
+- **허용 역할**: 관리자 (CSRF 토큰 필요)
+- **근거**: PRD SEC-03, SEC-06
+- **상태 코드**: `200 OK`, `401 UNAUTHORIZED`, `403 CSRF_INVALID`, `500 INTERNAL_SERVER_ERROR`
+- **성공 예시 (`200 OK`)**
+```json
+{
+  "data": null
+}
+```
+로그아웃 뒤에는 18번 로그인 때와 같이 `GET /internal/auth/csrf`로 토큰을 다시 받는다(2장).
+
+### 4.2 관측과 수동 실행
+
+#### 20) 작업 큐 상태 조회 — `GET /internal/jobs/status`
+- **목적**: 작업 큐의 유형·상태별 개수, 이용 중지 회원 때문에 멈춘 작업 수, 실패 유형별 개수, AI 요약 회로 차단 상태를 관측한다.
+- **허용 역할**: 관리자 (`ADMIN`) 세션. 회원·데모는 로그인할 수 없으므로 세션이 없고, 어떤 이유로든 관리자가 아닌 세션이면 `403 ADMIN_REQUIRED`, 미로그인은 `401 UNAUTHORIZED` (로그인 방법은 4.1)
 - **근거**: PRD 4.3, 4.5, 4.6, 7.3, SEC-06
+- **응답 필드 (`data`)**
+
+| 필드 | 형식 | 설명 |
+|---|---|---|
+| `countsByTypeAndStatus` | object | 작업 유형(`EXTRACT`, `SUMMARIZE`)별 작업 상태(`PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`, `CANCELLED`) 개수. **`PENDING`에는 이용 중지 회원의 작업을 포함하지 않는다**(PRD 7.3: 대기와 따로 센다) |
+| `pausedBySuspensionCounts` | object | 이용 중지된 회원의 `PENDING` 작업 수를 작업 유형(`EXTRACT`, `SUMMARIZE`)별로 센 값. 다시 허용하면 `PENDING`으로 다시 세어진다(PRD 4.3). 값이 없는 유형도 `0`으로 내린다 |
+| `failedCountsByErrorType` | object | 5.2의 오류 유형별 실패 개수 |
+| `circuitBreaker` | object | `open`(boolean), `openUntil`(ISO-8601, 열려 있지 않으면 `null`) |
+
+- **상태 코드**: `200 OK`, `401 UNAUTHORIZED`, `403 ADMIN_REQUIRED`, `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
 ```json
 {
@@ -631,6 +740,10 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
         "CANCELLED": 0
       }
     },
+    "pausedBySuspensionCounts": {
+      "EXTRACT": 0,
+      "SUMMARIZE": 2
+    },
     "failedCountsByErrorType": {
       "SSRF_BLOCKED": 1,
       "EMPTY_CONTENT": 1,
@@ -644,15 +757,18 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 }
 ```
 
-#### 18) 수동 AI 요약 실행 — `POST /internal/articles/{articleId}/summarize`
+#### 21) 수동 AI 요약 실행 — `POST /internal/articles/{articleId}/summarize`
 - **목적**: 일괄 처리 시간대(01:00~07:00)와 무관하게 특정 글의 AI 요약을 수동(`MANUAL`)으로 실행 예약한다.
-- **허용 역할**: 관리자 (`ADMIN`) 세션. 회원·데모는 `403 ADMIN_REQUIRED`, 미로그인은 `401 UNAUTHORIZED` (관리 포트에서 로그인하는 방법은 8장 #10)
-- **근거**: PRD 4.3("수동 실행"), FR-05, SEC-06
+- **허용 역할**: 관리자 (`ADMIN`) 세션 (CSRF 토큰 필요). 관리자가 아닌 세션이면 `403 ADMIN_REQUIRED`, 미로그인은 `401 UNAUTHORIZED` (로그인 방법은 4.1)
+- **근거**: PRD 4.3("수동 실행", "이용 중지된 회원의 작업"), FR-05, SEC-06
 - **처리 규칙 (PRD 4.3)**:
   - 이미 `PENDING`인 `SUMMARIZE` 작업이 있으면 새로 만들지 않고 `run_mode = MANUAL`, `next_retry_at = now`로 갱신 (`202 Accepted`)
   - 이미 `PROCESSING` 중이면 아무것도 하지 않고 현재 상태 반환 (`200 OK`)
   - 활성 작업이 없으면(`FAILED` 재실행 등) 새 `MANUAL` 작업 생성 (`202 Accepted`)
   - 본문 수집이 끝나지 않았거나 수집 실패한 글이면 `409 ARTICLE_NOT_SUMMARIZABLE`, 글 없음·삭제됨이면 `404 ARTICLE_NOT_FOUND`
+  - **글 주인이 이용 중지된 회원이면**: 위 규칙대로 작업을 `MANUAL`로 만들거나 갱신하되 이용 중지 회원의 작업은 `MANUAL`도 가져가지 않으므로, `202 Accepted`와 함께 `paused: true`를 돌려준다. 작업은 취소되지 않고 `PENDING`으로 남아 다시 허용하면 이어서 처리된다(PRD 4.3. 이 응답 방식의 근거와 대안은 9장 #4).
+- **응답 필드 (`data`)**: `articleId`(number), `jobId`(number), `status`(작업 상태), `runMode`(`AUTO`/`MANUAL`), `paused`(boolean, 글 주인의 이용 중지로 작업이 멈춰 있으면 `true`, 그 밖에는 `false`)
+- **상태 코드**: `200 OK`, `202 Accepted`, `400 VALIDATION_ERROR`(숫자가 아닌 `articleId`), `401 UNAUTHORIZED`, `403 ADMIN_REQUIRED`, `403 CSRF_INVALID`, `404 ARTICLE_NOT_FOUND`, `409 ARTICLE_NOT_SUMMARIZABLE`, `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`202 Accepted`)**
 ```json
 {
@@ -660,7 +776,32 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
     "articleId": 15,
     "jobId": 108,
     "status": "PENDING",
-    "runMode": "MANUAL"
+    "runMode": "MANUAL",
+    "paused": false
+  }
+}
+```
+- **성공 예시 — 글 주인이 이용 중지된 회원 (`202 Accepted`)**
+```json
+{
+  "data": {
+    "articleId": 27,
+    "jobId": 112,
+    "status": "PENDING",
+    "runMode": "MANUAL",
+    "paused": true
+  }
+}
+```
+- **성공 예시 — 이미 실행 중 (`200 OK`)**
+```json
+{
+  "data": {
+    "articleId": 15,
+    "jobId": 108,
+    "status": "PROCESSING",
+    "runMode": "AUTO",
+    "paused": false
   }
 }
 ```
@@ -678,6 +819,9 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | `summaryType` | `AI`, `META_DESCRIPTION`, `EXCERPT`, `NONE` | AI 요약 / 메타 설명 / 본문 발췌 / 요약 없음 (PRD FR-04, FR-05) |
 | `role` | `ADMIN`, `MEMBER`, `DEMO` | 관리자(소유자) / 승인된 회원 / 데모(읽기 전용) (PRD 2장) |
 | `accountStatus` | `PENDING`, `APPROVED`, `SUSPENDED` | 승인 대기 / 승인됨 / 이용 중지 (PRD 2장) |
+| 작업 유형 (관리 포트) | `EXTRACT`, `SUMMARIZE` | 본문 수집 / AI 요약 (PRD 4.1) |
+| 작업 상태 (관리 포트) | `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`, `CANCELLED` | PRD 4.3 |
+| `runMode` (관리 포트) | `AUTO`, `MANUAL` | 일괄 처리 시간대 실행 / 수동 실행 (PRD 4.3) |
 
 ### 5.2 실패 유형(`errorType`, PRD 4.6)의 노출 범위
 
@@ -690,22 +834,22 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 
 | `errorCode` | HTTP | 의미 | 주요 발생 위치 |
 |---|---|---|---|
-| `VALIDATION_ERROR` | 400 | 요청 필드 형식·길이·범위 오류 (`fieldErrors` 포함 가능) | 회원가입, 로그인, 목록, 읽음 변경 |
+| `VALIDATION_ERROR` | 400 | 요청 필드·쿼리·경로 값의 형식·길이·범위 오류 (`fieldErrors` 포함 가능) | 입력을 받는 모든 엔드포인트 |
 | `INVALID_URL` | 400 | URL 형식 오류 또는 동기 SSRF 검사 실패 (내부 주소 사유 비노출) | `POST /api/articles` |
 | `MEMBER_NOT_MANAGEABLE` | 400 | 관리자 또는 데모 계정을 회원 관리 대상으로 변경 시도 | `/api/admin/members/**` |
-| `UNAUTHORIZED` | 401 | 미로그인, 세션 만료, 또는 이용 중지로 세션 무효화됨 | 인증 필요한 모든 API |
-| `INVALID_CREDENTIALS` | 401 | 아이디 없음 또는 비밀번호 불일치 (구분하지 않음) | `POST /api/auth/login` |
+| `UNAUTHORIZED` | 401 | 미로그인, 세션 만료, 또는 이용 중지로 세션 무효화됨 | 로그인이 필요한 모든 API (공개·관리 포트) |
+| `INVALID_CREDENTIALS` | 401 | 아이디 없음 또는 비밀번호 불일치 (구분하지 않음). 관리 포트 로그인에서는 관리자가 아닌 계정도 같은 응답 | `POST /api/auth/login`, `POST /internal/auth/login` |
 | `ACCOUNT_PENDING` | 403 | 아이디·비밀번호 일치, 승인 대기 상태 | `POST /api/auth/login` |
 | `ACCOUNT_SUSPENDED` | 403 | 아이디·비밀번호 일치, 이용 중지 상태 | `POST /api/auth/login` |
 | `DEMO_READ_ONLY` | 403 | 데모 계정의 변경 API 호출 | 글 저장, 읽음 변경, 삭제 |
-| `ADMIN_REQUIRED` | 403 | 관리자 외 역할의 회원 관리 API 호출 | `/api/admin/members/**` |
-| `CSRF_INVALID` | 403 | CSRF 토큰 누락·불일치 또는 `Origin` 검증 실패 | 모든 변경 API |
+| `ADMIN_REQUIRED` | 403 | 관리자 외 역할의 회원 관리 API·관리 포트 API 호출 (데모 포함) | `/api/admin/members/**`, `/internal/jobs/**`, `/internal/articles/**` |
+| `CSRF_INVALID` | 403 | CSRF 토큰 누락·불일치 또는 `Origin` 검증 실패 (로그인 전의 변경 요청 포함) | 모든 변경 API (로그인, 가입, 로그아웃, 관리 포트 포함) |
 | `ARTICLE_NOT_FOUND` | 404 | 존재하지 않는 글, 삭제된 글, 또는 다른 사용자의 글 (SEC-07) | 글 읽기, 읽음 변경, 삭제, 수동 요약 |
-| `MEMBER_NOT_FOUND` | 404 | 존재하지 않는 회원 ID | `/api/admin/members/**` |
-| `USERNAME_ALREADY_EXISTS` | 409 | 이미 사용 중인 아이디로 회원가입 신청 | `POST /api/auth/signup` |
+| `MEMBER_NOT_FOUND` | 404 | 존재하지 않는 회원 ID (거절해 지워진 신청 포함) | `/api/admin/members/**` |
+| `USERNAME_ALREADY_EXISTS` | 409 | 이미 사용 중인 아이디(관리자·데모 포함)로 회원가입 신청 | `POST /api/auth/signup` |
 | `INVALID_MEMBER_STATUS` | 409 | 현재 계정 상태에서 허용되지 않는 전이 시도(예: 승인된 계정 거절) | `/api/admin/members/**` |
 | `ARTICLE_NOT_SUMMARIZABLE` | 409 | 본문 수집이 완료되지 않았거나 실패한 글의 수동 요약 시도 | `POST /internal/articles/{id}/summarize` |
-| `LOGIN_RATE_LIMITED` | 429 | IP 또는 계정 기준 로그인 실패 제한 초과 | `POST /api/auth/login` |
+| `LOGIN_RATE_LIMITED` | 429 | IP 또는 계정 기준 로그인 실패 제한 초과 (없는 아이디에도 같은 응답) | `POST /api/auth/login`, `POST /internal/auth/login` |
 | `SIGNUP_TEMPORARILY_UNAVAILABLE` | 429 | IP 가입 횟수 제한 또는 승인 대기 인원 상한 초과 | `POST /api/auth/signup` |
 | `DAILY_SAVE_LIMIT_EXCEEDED` | 429 | 사용자별 하루 저장 한도 초과 (`dailyLimit` 포함) | `POST /api/articles` |
 | `INTERNAL_SERVER_ERROR` | 500 | 예상하지 못한 서버 내부 오류 | 공통 |
@@ -722,6 +866,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | 공통 | 로그아웃 | `POST /api/auth/logout` | `200 OK` |
 | 로그인 | 아이디·비밀번호 로그인 | `POST /api/auth/login` | 요청 `username`, `password` / 오류 `INVALID_CREDENTIALS`, `ACCOUNT_PENDING`, `ACCOUNT_SUSPENDED`, `LOGIN_RATE_LIMITED` |
 | 로그인 | 원클릭 데모 로그인 | `POST /api/auth/demo` | 응답 `data.role == DEMO` |
+| 로그인·회원가입 | 이미 로그인한 상태로 들어오면 목록으로 이동 | `GET /api/auth/me` | `200`이면 이동, `401`이면 화면 표시 |
 | 회원가입 | 가입 신청 (이름·아이디·비밀번호) | `POST /api/auth/signup` | 요청 `name`, `username`, `password` / 성공 `201` / 오류 `VALIDATION_ERROR`(`fieldErrors`), `USERNAME_ALREADY_EXISTS`, `SIGNUP_TEMPORARILY_UNAVAILABLE` |
 | 목록 | 제목·출처 검색, 읽음 필터, 태그 필터, 최신순, 페이지 나눔 | `GET /api/articles` | 쿼리 `q`, `readStatus`, `tag`, `page`, `size` / 응답 `items[]`, `page`, `size`, `totalElements`, `unfilteredTotalElements`, `totalPages`, `hasNext`, `hasPrevious` |
 | 목록 | 항목 표시 값(제목·출처·저장일·상태·요약 종류·태그·읽음) | `GET /api/articles` | `title`, `originalUrl`, `source`, `savedAt`, `extractStatus`, `summaryStatus`, `summaryType`, `tags`, `isRead` |
@@ -730,22 +875,43 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | 읽기 | 메타·원문 링크·요약 상자(앞부분 기반·대체 요약·태그 전체)·본문(자름 여부) | `GET /api/articles/{articleId}` | `title`, `originalUrl`, `source`, `author`, `savedAt`, `isRead`, `extractStatus`, `summaryStatus`, `summaryType`, `summaryPartial`, `summaryLines`, `fallbackSummary`, `tags`, `contentHtml`, `contentTruncated` / 타인·없는 글 `404 ARTICLE_NOT_FOUND` |
 | 읽기 | 읽음 토글 | `PATCH /api/articles/{articleId}/read` | 요청 `isRead` / 응답 `id`, `isRead` |
 | 읽기 | 글 삭제 | `DELETE /api/articles/{articleId}` | `200 OK` / 데모 `403 DEMO_READ_ONLY`, 타인·없는 글 `404 ARTICLE_NOT_FOUND` |
-| 회원 관리 | 승인 대기·회원 목록 조회 | `GET /api/admin/members` | `pendingMembers[]`, `members[]` (`id`, `name`, `username`, `status`, `appliedAt`) / 비관리자 `403 ADMIN_REQUIRED` |
+| 회원 관리 | 승인 대기·회원 목록 조회 (관리자·데모 제외) | `GET /api/admin/members` | `pendingMembers[]`, `members[]` (`id`, `name`, `username`, `status`, `appliedAt`) / 비관리자 `403 ADMIN_REQUIRED` |
 | 회원 관리 | 승인 / 거절 / 이용 중지 / 다시 허용 | `POST /api/admin/members/{memberId}/approve`, `/reject`, `/suspend`, `/restore` | 성공 `200` / 오류 `ADMIN_REQUIRED`, `MEMBER_NOT_MANAGEABLE`, `MEMBER_NOT_FOUND`, `INVALID_MEMBER_STATUS` |
+
+관리 포트 API(4장)는 화면이 없어 필드표와 짝지을 값이 없다.
 
 ---
 
-## 8. 확인 필요 목록
+## 8. 확정한 항목
 
-| # | 무엇을 정해야 하는지 | 선택지 | 추천 | 이유·근거 |
+2026-12-13에 개발자가 아래 10건을 모두 추천안으로 확정했다. 값은 PRD(FR-14, FR-15, SEC-01, SEC-02, SEC-06, SEC-10, 6.2)와 같고, 본문에 이미 반영했다. 검토한 선택지와 근거는 `git log`의 이전 초안(`docs/API.md` 8장)에서 볼 수 있다.
+
+| # | 정한 것 | 확정 | 반영한 곳 |
+|---|---|---|---|
+| 1 | 비밀번호 규칙과 BCrypt 72바이트 제한 | A: 10자 이상, UTF-8 72바이트 이하, 조합 강제 없음, BCrypt. Argon2id 선택지는 채택하지 않음 (PRD SEC-01) | 3.1 6번 |
+| 2 | 아이디·이름 형식 | A: 아이디 영문 소문자·숫자·`_`·`-` 4~32자, 이름 1~50자 | 3.1 6번 |
+| 3 | 가입 요청 제한 수치 | A: 같은 IP 1시간 5회, 승인 대기 20명. 설정값 | 3.1 6번 |
+| 4 | 로그인 실패 제한 수치 | A: 15분 동안 계정 5회·IP 20회 실패 시 15분 차단. 설정값 | 3.1 3번 |
+| 5 | 목록 기본 페이지 크기 | A: 기본 20, 최대 50 | 1.4, 3.2 8번 |
+| 6 | 회원 관리 목록에 관리자 본인 포함 여부 | A: 관리자·데모 모두 제외 | 3.3 |
+| 7 | 본문 없는 성공 응답 코드 | A: `200 OK` + `{ "data": null }` | 1.2 |
+| 8 | 응답 시각 시간대 | A: Asia/Seoul 오프셋(`+09:00`) | 1.4 |
+| 9 | 목록 응답의 `unfilteredTotalElements` | A: 포함 | 3.2 8번 |
+| 10 | 관리 포트에서 관리자를 확인하는 방법 | A: 관리 포트에도 로그인·CSRF·로그아웃 경로를 두고 따로 로그인 (PRD SEC-06) | 1.1, 2장, 4.1 |
+
+같은 날 PRD 4.3, 7.3에서 정한 "이용 중지된 회원의 작업은 멈췄다가 다시 허용하면 이어서 처리하고, 작업 현황에서 대기와 따로 센다"를 4.2의 20·21번(`pausedBySuspensionCounts`, `paused`)과 3.3의 15·16번에 반영했다.
+
+---
+
+## 9. 남은 확인 필요
+
+전체 대조(2026-12-13)에서 PRD와 확정값만으로 답이 정해지지 않아 개발자 판단이 필요한 항목이다. 판단이 나기 전까지 아래 "초안 처리"를 따른다.
+
+| # | 무엇을 정해야 하는지 | 선택지 | 추천 | 초안 처리 (본문) |
 |---|---|---|---|---|
-| 1 | **비밀번호 규칙과 BCrypt 72바이트 제한** (PRD FR-14, SEC-01, 12장) | A) 최소 10자 이상·최대 UTF-8 72바이트(BCrypt 사용 시) 또는 Argon2id 채택 시 최대 64~128자, 공백 허용, 복잡도 강제 없음 / B) 최소 8자 + 영문·숫자·특수문자 조합 강제 | **A** (BCrypt면 10~72바이트, Argon2id면 10~128자) | OWASP Password Storage Cheat Sheet는 BCrypt의 72바이트 자동 잘림 위험 때문에 애플리케이션에서 72바이트 상한을 검증하거나 신규 시스템에 Argon2id를 권장한다. NIST SP 800-63B는 단독 비밀번호 최소 길이 강화(최소 8자 이상, 단독 시 15자 권고)와 최소 64자 허용, 임의 문자 조합 강제 폐지를 권고한다. |
-| 2 | **아이디·이름 형식 규칙** (PRD FR-14, 12장) | A) 아이디: 영문 소문자·숫자·`_`·`-` 4~32자(대소문자 구분 없이 중복 검사), 이름: 공백 제거 후 1~50자 / B) 아이디 3~20자 | **A** | 예약어(`admin`, `demo`, `owner`)·유사 아이디 혼동을 줄이고 긴 이름·아이디도 안전하게 수용 |
-| 3 | **가입 요청 제한 수치** (PRD SEC-10, 12장) | A) IP당 시간당 5회 + 승인 대기 인원 상한 20명 / B) IP당 일 10회 + 대기 상한 50명 | **A** (모두 설정값으로 분리) | 노트북 1대 소수 승인 서비스이므로 대기 상한을 낮게 잡아 DB·관리 부담을 막음 |
-| 4 | **로그인 실패 제한 수치** (PRD SEC-02) | A) IP당 15분 20회 + 계정당 15분 5회 실패 시 15분 제한 / B) IP당 5분 10회만 | **A** (설정값) | 무차별 대입과 단일 계정 잠금을 함께 방어 |
-| 5 | **목록 기본 페이지 크기** (PRD 6.2, `SCREENS.md` 8장 #7) | A) 기본 20개 (최대 50개) / B) 기본 30개 | **A** | 확정 시안(`list.html`)과 일치 |
-| 6 | **회원 관리 목록에 관리자 본인 포함 여부** (`SCREENS.md` 8장 #1) | A) `GET /api/admin/members`에서 관리자·데모 모두 제외 / B) 관리자 본인만 포함하고 변경 API에서 `400 MEMBER_NOT_MANAGEABLE` | **A** | PRD FR-15("관리자와 데모 계정은 대상이 아니다")와 정확히 일치 |
-| 7 | **본문 없는 성공 응답 코드** (로그아웃·삭제·거절) | A) `200 OK` + `{ "data": null }` (`CommonResponse` 통일) / B) `204 No Content` | **A** | 프론트엔드 공통 fetch 래퍼가 모든 성공 응답을 `CommonResponse`로 일관 파싱 가능 |
-| 8 | **응답 시각 시간대 형식** | A) Asia/Seoul 오프셋 포함(`+09:00`) / B) UTC(`Z`) | **A** | 서비스 일일 한도·배치 시간대가 모두 Asia/Seoul 기준(PRD 4.3, 6.2) |
-| 9 | **목록 응답의 `unfilteredTotalElements` 포함 여부** | A) 포함 (필터 적용 시 "조건에 맞는 글 X개 / 전체 Y개" 표시) / B) `totalElements`만 반환하고 화면 문구 단순화 | **A** | 확정 시안(`list.html`)의 건수 표시와 일치하며 쿼리 비용도 작음 |
-| 10 | **관리 포트에서 관리자를 확인하는 방법** (ROADMAP Task 027은 관리 포트도 관리자 세션만 응답하게 정했지만, 공개 주소의 로그인 쿠키는 관리 포트의 tailnet 주소로 보내지지 않음) | A) 관리 포트에도 로그인·CSRF API를 열어 따로 로그인 / B) 세션 없이 Tailscale 접근만으로 허용 / C) 관리 포트 전용 인증 값 사용 | **A** (Tailscale에 연결된 다른 기기가 있어도 관리자만 쓸 수 있고, 새 비밀 값을 관리하지 않아도 됨) | SEC-06, ROADMAP Task 027 |
+| 1 | **`GET /api/articles`의 `tag` 파라미터 길이 제한** (PRD는 `q` 100자만 정함) | A) `q`와 같은 최대 100자, 초과 시 `400 VALIDATION_ERROR` / B) 제한 없음 | **A** (설정값) | 3.2 8번 표에 "확인 필요"로만 표시, 숫자 미기재 |
+| 2 | **이미 로그인한 상태에서 `POST /api/auth/login`·`/demo`·`/signup`을 호출하면** (화면은 `/api/auth/me`로 막지만 서버 동작은 PRD에 없음) | A) 오류로 막지 않고 로그인·데모는 기존 세션을 버리고 새 세션 발급, 가입은 그대로 처리 / B) `409`와 새 `errorCode`로 거절 | **A** (새 `errorCode`가 필요 없고 세션 고정도 막음) | 본문에 적지 않음 |
+| 3 | **가입 IP 횟수(1시간 5회)가 세는 요청 범위** | A) 검증 실패 포함 모든 가입 요청 / B) 접수 성공(`201`)만 | **A** (입력 오류를 반복해 시험하는 시도도 막음) | "같은 IP에서 1시간에 5회"로만 적음 |
+| 4 | **이용 중지 회원의 글에 수동 요약을 실행했을 때의 응답** (PRD 4.3은 "MANUAL 작업도 가져가지 않는다"만 정함) | A) 작업을 `MANUAL`로 만들거나 갱신하고 `202` + `paused: true` / B) 작업을 건드리지 않고 `409`와 새 `errorCode`(예: `ARTICLE_OWNER_SUSPENDED`) | **A** (PRD 4.3의 "취소하지 않고 그대로 둔다"와 맞고 새 코드가 없음) | 21번에 A로 적음 |
+| 5 | **관리 포트 로그인에서 관리자가 아닌 계정의 응답** | A) 없는 아이디·틀린 비밀번호와 같은 `401 INVALID_CREDENTIALS` / B) 비밀번호가 맞으면 `403 ADMIN_REQUIRED` | **A** (SEC-10의 "구분하지 않는다"와 같은 방향) | 18번에 A로 적음 |
+| 6 | **이미 AI 요약이 `COMPLETED`인 글에 수동 요약을 실행하면** (PRD는 "활성 작업이 없을 때 새 MANUAL 작업"만 말함) | A) 허용(새 `MANUAL` 작업 생성) / B) `409 ARTICLE_NOT_SUMMARIZABLE` | **A** (PRD 문구 그대로) | 21번 처리 규칙의 "활성 작업이 없으면"에 포함 |
