@@ -1,7 +1,7 @@
 # API 계약 문서 (API.md)
 
 - **역할**: 백엔드(Spring Boot)와 프론트엔드(React + TypeScript + Vite, 개발용 MSW 가짜 API 포함)가 공통으로 따르는 HTTP API 계약이다.
-- **상태**: 개발자가 값을 확정함(2026-12-13, 구 8장 10건 모두 추천안). `api-contract` 에이전트의 전체 대조(API.md ↔ PRD ↔ SCREENS) 완료(2026-12-13). 남은 것: 9장의 확인 필요 항목에 대한 개발자 판단과 최종 확정 선언
+- **상태**: 개발자가 값을 확정함(2026-12-13, 구 8장 10건 모두 추천안). `api-contract` 에이전트의 전체 대조(API.md ↔ PRD ↔ SCREENS) 완료(2026-12-13). 남은 6개 항목도 같은 날 개발자가 확정함(9장)
 - **근거 문서 (우선순위 순)**
   1. `docs/PRD.md`: 2장, 3장(FR-01~FR-09, FR-12, FR-14, FR-15), 4장(4.1~4.6), 5장(5.1~5.4), 6장(6.1~6.4), 7.3, 10장, 12장
   2. `docs/SCREENS.md` (화면 필드표, 2026-12-13 확정)
@@ -77,6 +77,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 - **`403 Forbidden`**: 로그인했으나 권한이 없거나(데모의 변경 API 호출, 회원·데모의 회원 관리 API 호출) CSRF·`Origin` 검증에 실패한 상태, 또는 로그인 시도 시 비밀번호는 맞았으나 계정이 `PENDING`/`SUSPENDED`인 상태.
 - **`404 Not Found`**: 존재하지 않는 글 ID 또는 **다른 사용자의 글 ID**로 조회·수정·삭제한 경우(SEC-07, 존재 여부를 드러내지 않기 위해 같은 `404`와 `ARTICLE_NOT_FOUND` 반환). 회원 관리에서도 없는 회원 ID는 `404`.
 - **검사 순서**: 한 요청이 여러 오류에 걸리면 다음 순서로 가장 먼저 걸리는 오류만 돌려준다. ① `Origin`·CSRF(`403 CSRF_INVALID`; Spring Security는 CSRF를 인증보다 먼저 검사하므로 **로그인 전의 토큰 없는 변경 요청도 `401`이 아니라 `403 CSRF_INVALID`다**) → ② 인증(`401`) → ③ 역할(`403 DEMO_READ_ONLY`, `403 ADMIN_REQUIRED`) → ④ 입력 검증(`400`) → ⑤ 대상 조회(`404`) → ⑥ 상태·한도(`409`, `429`). 데모가 남의 글을 삭제하려 해도 `404`가 아니라 `403 DEMO_READ_ONLY`다(SEC-05, SEC-07).
+- **이미 로그인한 상태에서 로그인·데모 로그인·가입을 호출하면** 오류로 막지 않는다. 로그인이 성공하면 기존 세션을 버리고 새 세션을 발급하고, 실패하면 기존 세션을 그대로 둔다. 가입은 로그인 여부와 상관없이 처리한다(9장 #2).
 - **데모 계정**: 데모 로그인·로그아웃은 변경 API 차단 대상이 아니다. 글 저장·읽음 변경·삭제는 `403 DEMO_READ_ONLY`, 회원 관리 API와 관리 포트 API는 `403 ADMIN_REQUIRED`다.
 
 ---
@@ -261,7 +262,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | `username` | string | 예 | 영문 소문자·숫자·`_`·`-`만, 4~32자. 이미 쓰는 아이디(관리자·데모 포함)는 거절 |
 | `password` | string | 예 | 10자 이상, UTF-8 72바이트 이하(BCrypt는 72바이트까지만 쓰므로 잘라 쓰지 않고 거절, SEC-01). 영문·숫자·특수문자 조합을 강제하지 않는다. 앞뒤 공백을 자르지 않는다 |
 
-- **가입 제한 (SEC-10, 개발자 확정 2026-12-13)**: 같은 IP에서 1시간에 5회, 승인 대기 회원이 20명이면 더 받지 않는다. 모든 수치는 설정값이며 IP 판단은 로그인과 같다(SEC-02).
+- **가입 제한 (SEC-10, 개발자 확정 2026-12-13)**: 같은 IP에서 1시간에 5회, 승인 대기 회원이 20명이면 더 받지 않는다. 횟수에는 입력 오류(`400`)와 아이디 중복(`409`)으로 실패한 신청도 넣는다. CSRF 검사에서 막힌 요청은 세지 않는다. 모든 수치는 설정값이며 IP 판단은 로그인과 같다(SEC-02).
 - **상태 코드와 `errorCode`**
   - `201 Created`: 신청 접수 완료 (승인 대기, 세션 미생성)
   - `400 VALIDATION_ERROR`: 입력 규칙 위반 (`fieldErrors` 포함)
@@ -399,7 +400,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 |---|---|---|---|
 | `q` | string | 아니오 | 제목·출처 부분 문자열 검색, 최대 100자 (`%`·`_` 서버 이스케이프) |
 | `readStatus` | string | 아니오 | `ALL`(기본) / `UNREAD` / `READ` |
-| `tag` | string | 아니오 | 단일 AI 태그 정확 일치. 길이 제한은 9장 #1 (확인 필요) |
+| `tag` | string | 아니오 | 단일 AI 태그 정확 일치, 최대 30자(PRD 6.3). 넘으면 `400 VALIDATION_ERROR` |
 | `page` | number | 아니오 | 0 이상 정수, 기본 `0` |
 | `size` | number | 아니오 | 1~50 정수, 기본 `20` |
 
@@ -676,7 +677,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 - **요청 본문**: 3번(공개 포트 로그인)과 같다(`username`, `password`).
 - **응답 필드 (`data`)**: `id`, `username`, `name`, `role`(항상 `ADMIN`). `dailySaveLimit`는 없다.
 - **규칙**
-  - 관리자 계정만 성공한다. 회원·데모 계정이나 없는 아이디는 구분하지 않고 `401 INVALID_CREDENTIALS`로 응답한다(SEC-10, 판단 근거와 대안은 9장 #5).
+  - 관리자 계정만 성공한다. 회원·데모 계정이나 없는 아이디는 구분하지 않고 `401 INVALID_CREDENTIALS`로 응답한다(SEC-10, 9장 #5).
   - 로그인 실패 제한(SEC-02)은 3번과 같은 규칙·설정값을 적용한다. 클라이언트 IP는 연결 주소를 쓰고 `CF-Connecting-IP`는 믿지 않는다(이 포트는 cloudflared 경로가 아니다).
 - **상태 코드와 `errorCode`**: `200 OK`, `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `403 CSRF_INVALID`, `429 LOGIN_RATE_LIMITED`, `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
@@ -764,9 +765,9 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 - **처리 규칙 (PRD 4.3)**:
   - 이미 `PENDING`인 `SUMMARIZE` 작업이 있으면 새로 만들지 않고 `run_mode = MANUAL`, `next_retry_at = now`로 갱신 (`202 Accepted`)
   - 이미 `PROCESSING` 중이면 아무것도 하지 않고 현재 상태 반환 (`200 OK`)
-  - 활성 작업이 없으면(`FAILED` 재실행 등) 새 `MANUAL` 작업 생성 (`202 Accepted`)
+  - 활성 작업이 없으면(`FAILED` 재실행, 이미 요약이 끝난 글의 재요약 등) 새 `MANUAL` 작업 생성 (`202 Accepted`)
   - 본문 수집이 끝나지 않았거나 수집 실패한 글이면 `409 ARTICLE_NOT_SUMMARIZABLE`, 글 없음·삭제됨이면 `404 ARTICLE_NOT_FOUND`
-  - **글 주인이 이용 중지된 회원이면**: 위 규칙대로 작업을 `MANUAL`로 만들거나 갱신하되 이용 중지 회원의 작업은 `MANUAL`도 가져가지 않으므로, `202 Accepted`와 함께 `paused: true`를 돌려준다. 작업은 취소되지 않고 `PENDING`으로 남아 다시 허용하면 이어서 처리된다(PRD 4.3. 이 응답 방식의 근거와 대안은 9장 #4).
+  - **글 주인이 이용 중지된 회원이면**: 위 규칙대로 작업을 `MANUAL`로 만들거나 갱신하되 이용 중지 회원의 작업은 `MANUAL`도 가져가지 않으므로, `202 Accepted`와 함께 `paused: true`를 돌려준다. 작업은 취소되지 않고 `PENDING`으로 남아 다시 허용하면 이어서 처리된다(PRD 4.3. 9장 #4).
 - **응답 필드 (`data`)**: `articleId`(number), `jobId`(number), `status`(작업 상태), `runMode`(`AUTO`/`MANUAL`), `paused`(boolean, 글 주인의 이용 중지로 작업이 멈춰 있으면 `true`, 그 밖에는 `false`)
 - **상태 코드**: `200 OK`, `202 Accepted`, `400 VALIDATION_ERROR`(숫자가 아닌 `articleId`), `401 UNAUTHORIZED`, `403 ADMIN_REQUIRED`, `403 CSRF_INVALID`, `404 ARTICLE_NOT_FOUND`, `409 ARTICLE_NOT_SUMMARIZABLE`, `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`202 Accepted`)**
@@ -903,15 +904,15 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 
 ---
 
-## 9. 남은 확인 필요
+## 9. 전체 대조에서 나와 확정한 항목
 
-전체 대조(2026-12-13)에서 PRD와 확정값만으로 답이 정해지지 않아 개발자 판단이 필요한 항목이다. 판단이 나기 전까지 아래 "초안 처리"를 따른다.
+PRD와 8장의 값만으로 답이 정해지지 않던 6건이다. 2026-12-13에 개발자가 확정했고 본문에 반영했다.
 
-| # | 무엇을 정해야 하는지 | 선택지 | 추천 | 초안 처리 (본문) |
-|---|---|---|---|---|
-| 1 | **`GET /api/articles`의 `tag` 파라미터 길이 제한** (PRD는 `q` 100자만 정함) | A) `q`와 같은 최대 100자, 초과 시 `400 VALIDATION_ERROR` / B) 제한 없음 | **A** (설정값) | 3.2 8번 표에 "확인 필요"로만 표시, 숫자 미기재 |
-| 2 | **이미 로그인한 상태에서 `POST /api/auth/login`·`/demo`·`/signup`을 호출하면** (화면은 `/api/auth/me`로 막지만 서버 동작은 PRD에 없음) | A) 오류로 막지 않고 로그인·데모는 기존 세션을 버리고 새 세션 발급, 가입은 그대로 처리 / B) `409`와 새 `errorCode`로 거절 | **A** (새 `errorCode`가 필요 없고 세션 고정도 막음) | 본문에 적지 않음 |
-| 3 | **가입 IP 횟수(1시간 5회)가 세는 요청 범위** | A) 검증 실패 포함 모든 가입 요청 / B) 접수 성공(`201`)만 | **A** (입력 오류를 반복해 시험하는 시도도 막음) | "같은 IP에서 1시간에 5회"로만 적음 |
-| 4 | **이용 중지 회원의 글에 수동 요약을 실행했을 때의 응답** (PRD 4.3은 "MANUAL 작업도 가져가지 않는다"만 정함) | A) 작업을 `MANUAL`로 만들거나 갱신하고 `202` + `paused: true` / B) 작업을 건드리지 않고 `409`와 새 `errorCode`(예: `ARTICLE_OWNER_SUSPENDED`) | **A** (PRD 4.3의 "취소하지 않고 그대로 둔다"와 맞고 새 코드가 없음) | 21번에 A로 적음 |
-| 5 | **관리 포트 로그인에서 관리자가 아닌 계정의 응답** | A) 없는 아이디·틀린 비밀번호와 같은 `401 INVALID_CREDENTIALS` / B) 비밀번호가 맞으면 `403 ADMIN_REQUIRED` | **A** (SEC-10의 "구분하지 않는다"와 같은 방향) | 18번에 A로 적음 |
-| 6 | **이미 AI 요약이 `COMPLETED`인 글에 수동 요약을 실행하면** (PRD는 "활성 작업이 없을 때 새 MANUAL 작업"만 말함) | A) 허용(새 `MANUAL` 작업 생성) / B) `409 ARTICLE_NOT_SUMMARIZABLE` | **A** (PRD 문구 그대로) | 21번 처리 규칙의 "활성 작업이 없으면"에 포함 |
+| # | 정한 것 | 확정 | 반영한 곳 |
+|---|---|---|---|
+| 1 | 태그 길이 | 최대 30자. 화면에서 한 줄에 담기게 한다. AI가 만든 30자 넘는 키워드는 태그로 저장하지 않는다 (PRD 6.3) | 3.2 8번 |
+| 2 | 이미 로그인한 상태에서 로그인·데모 로그인·가입 호출 | 막지 않는다. 로그인이 성공하면 기존 세션을 버리고 새 세션을 발급한다. 가입은 그대로 처리한다 | 1.5 |
+| 3 | 가입 횟수(1시간 5회)에 세는 요청 | 입력 오류로 실패한 신청도 포함 (PRD SEC-10) | 3.1 6번 |
+| 4 | 이용 중지 회원의 글에 수동 요약 실행 | `202`와 `paused: true` (PRD 4.3) | 4.2 21번 |
+| 5 | 관리자가 아닌 계정의 관리 포트 로그인 | `401 INVALID_CREDENTIALS` (PRD SEC-06) | 4.1 18번 |
+| 6 | 이미 요약이 끝난 글의 수동 요약 | 허용. 새 `MANUAL` 작업을 만든다 (PRD 4.3) | 4.2 21번 |
