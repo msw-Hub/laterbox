@@ -95,7 +95,7 @@ Google AI Pro는 Antigravity를 쓰는 구독 요금제다.
 ### 5.1 orca 명령마다 허락 프롬프트가 뜬다
 
 - 원인: 기본 Windows 터미널 샌드박스가 Orca 런타임 파일(`AppData\Roaming\orca\orca-runtime.json`) 읽기를 막는다. 그래서 `orca orchestration` 명령(`brief`, `send`, `check`, `ask`, `reply`)은 샌드박스를 우회해 실행되고, 그때마다 Antigravity 창에 허락 프롬프트가 뜬다.
-- Claude(코디네이터, 작업을 나눠 주는 쪽)는 거절(`orchestration deny`)만 할 수 있다. 허락은 사용자가 그 Antigravity 창에서 한다.
+- 2026-12-13부터 Claude(코디네이터, 작업을 나눠 주는 쪽)가 맡긴 일의 범위 안에서 `orca orchestration approve`로 허락한다. 개발자가 Orca 설정에서 허용했고, 실제로 승인해 본 적은 아직 없다(미확인). 기준은 `CLAUDE.md`에 있다. 그 전에는 거절(`orchestration deny`)만 할 수 있어 사용자가 그 Antigravity 창에서 허락했다.
 - 허락 창 선택지:
   - 2번("이 대화에서는 항상 허용"): 같은 대화에서는 다시 묻지 않는다.
   - 3번(설정 파일에 저장): 저장되는 명령 접두사에 터미널 고유 번호가 들어가, 창을 새로 열면 효과가 없다.

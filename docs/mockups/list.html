@@ -13,6 +13,7 @@
     <div class="site-header-inner">
       <a class="site-brand" href="list.html" data-preserve-role>laterbox</a>
       <nav class="site-nav" aria-label="주요 메뉴">
+        <a class="btn btn-link" href="admin.html" data-admin-only>회원 관리</a>
         <button id="open-save-modal-btn" type="button" class="btn btn-primary" data-owner-only>
           <span class="btn-plus" aria-hidden="true">+</span>글 저장
         </button>
@@ -188,7 +189,8 @@
       <div class="mockup-toolbar-row">
         <span class="mockup-badge">시안 도구</span>
         <span>보기:</span>
-        <button type="button" class="mockup-btn" data-set-role="owner">소유자</button>
+        <button type="button" class="mockup-btn" data-set-role="owner">관리자</button>
+        <button type="button" class="mockup-btn" data-set-role="member">회원</button>
         <button type="button" class="mockup-btn" data-set-role="demo">데모(읽기 전용)</button>
         <span class="mockup-sep" aria-hidden="true">|</span>
         <a href="index.html">시안 모음</a>
@@ -475,10 +477,7 @@
           var head = document.createElement("div");
           head.className = "article-row-head";
 
-          var href = item.readHref;
-          if (isDemo) {
-            href += (href.indexOf("?") === -1 ? "?" : "&") + "role=demo";
-          }
+          var href = window.LaterboxMockup.appendRole(item.readHref, role);
 
           var titleHeading = document.createElement("h2");
           titleHeading.className = "article-title";
@@ -612,6 +611,8 @@
         // 데모로 바뀌면 열려 있던 저장 모달을 즉시 닫는다.
         if (role === "demo" && saveDialog.open) {
           saveDialog.close();
+        } else if (saveDialog.open && (currentSaveState === "limit" || currentSaveState === "duplicate")) {
+          renderSaveModal(currentSaveState, false);
         }
 
         updateReadFilterButtons();
@@ -750,11 +751,12 @@
           saveUrlInput.value = "https://blog.example.com/posts/postgres-skip-locked";
           saveFeedback.hidden = false;
           saveFeedback.className = "notice notice--warn";
+          var dupHref = window.LaterboxMockup.appendRole("read.html?state=no-author", controller.getRole());
           saveFeedback.innerHTML =
             "<p><strong>이미 저장된 글입니다.</strong></p>" +
             "<p>새 작업을 만들지 않았고 오늘의 저장 한도에서도 차감되지 않았습니다.</p>" +
             '<div class="notice-actions">' +
-            '  <a class="btn btn-sm" href="read.html?state=no-author">기존 글 보러 가기</a>' +
+            '  <a class="btn btn-sm" href="' + dupHref + '">기존 글 보러 가기</a>' +
             "</div>";
           if (shouldFocus) focusSaveModalTarget();
           return;
@@ -775,12 +777,13 @@
         }
 
         if (currentSaveState === "limit") {
+          var dailyLimit = controller.getRole() === "member" ? 20 : 50;
           saveUrlInput.value = "https://docs.example.com/guides/jsoup-safelist";
           saveFeedback.hidden = false;
           saveFeedback.className = "notice notice--error";
           saveFeedback.setAttribute("role", "alert");
           saveFeedback.innerHTML =
-            "<p><strong>오늘 저장할 수 있는 개수(50개)를 모두 사용했습니다.</strong></p>" +
+            "<p><strong>오늘 저장할 수 있는 개수(" + dailyLimit + "개)를 모두 사용했습니다.</strong></p>" +
             "<p>자정(한국 시간 기준)이 지나면 다시 저장할 수 있습니다.</p>";
           if (shouldFocus) focusSaveModalTarget();
         }

@@ -33,4 +33,4 @@
 
 - 새로 만든 에이전트·스킬은 세션을 다시 시작해야 로드된다(`workflow.md`).
 - Antigravity CLI는 자기 설정 폴더(`~/.gemini/antigravity-cli/`)를 읽지 못한다. Antigravity에 맡길 파일은 프로젝트 폴더 안에 둔다.
-- Antigravity 워커가 orca 명령을 실행할 때마다 Antigravity 창에 허락 프롬프트가 뜬다. 허락은 사용자가 그 창에서 한다.
+- Antigravity 워커가 orca 명령을 실행할 때마다 Antigravity 창에 허락 프롬프트가 뜬다. 맡긴 일의 범위 안이면 Claude 메인 세션이 `orca orchestration approve`로 허락한다(`CLAUDE.md`).
