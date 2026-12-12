@@ -144,11 +144,15 @@ $ready = @($reqTasks | Where-Object { Test-Ready $_ })
 
 # 5. git 정보(어느 커밋 기준인지)
 $gitInfo = ''
+$prevEncoding = [Console]::OutputEncoding
 try {
+    # git은 UTF-8로 출력하는데 PowerShell 5.1은 시스템 코드 페이지(CP949)로 읽어 한글이 깨진다
+    [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
     $branch = (& git -C $repoRoot rev-parse --abbrev-ref HEAD 2>$null)
     $commit = (& git -C $repoRoot log -1 --format='%h %s' 2>$null)
     if ($branch) { $gitInfo = "$branch · $commit" }
 } catch { }
+finally { [Console]::OutputEncoding = $prevEncoding } # 이 창의 원래 설정으로 되돌린다
 
 # 6. HTML 조각을 만든다
 $statusLabel = @{ done = '완료'; prog = '진행 중'; wait = '대기'; hold = '보류' }
