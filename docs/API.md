@@ -72,13 +72,13 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 
 ### 1.5 인증, 오류 우선순위, `401` / `403` / `404` 구분
 
-- **인증 방식**: 서버 세션 + `HttpOnly`, `Secure`, `SameSite=Lax` 쿠키(SEC-03). 로그인 시 세션 ID를 재발급하고 로그아웃·이용 중지 시 즉시 무효화한다(SEC-03, SEC-09). 프론트엔드는 `credentials: "same-origin"`으로 요청한다.
-- **`401 Unauthorized`**: 로그인하지 않았거나 세션이 만료·무효화된 상태. 관리자가 회원을 이용 중지하면 그 회원의 모든 세션이 즉시 무효화되므로 그 회원의 다음 요청은 `401 UNAUTHORIZED`다(`ACCOUNT_SUSPENDED`가 아니다. 이 코드는 로그인 시도에서만 쓴다). 화면은 로그인 화면으로 이동한다.
+- **인증 방식**: 서버 세션 + `HttpOnly`, `Secure`, `SameSite=Lax` 쿠키(SEC-03). 로그인 시 세션 ID를 재발급하고 로그아웃·이용 중지 시 즉시 무효화한다(SEC-03, SEC-09). 프론트엔드는 `credentials: "same-origin"`으로 요청한다. 세션은 마지막 사용 뒤 공개 주소 7일, 관리 포트 30분이 지나면 끝난다(설정값, PRD SEC-03, 개발자 확정 2026-12-13). 두 포트는 세션 저장소를 함께 쓰지만, 관리 포트는 관리 포트에서 만든 세션만 받는다. 공개 포트에서 만든 세션으로 관리 포트를 호출하면 `401 UNAUTHORIZED`다(SEC-06).
+- **`401 Unauthorized`**: 로그인하지 않았거나 세션이 만료·무효화된 상태, 또는 관리 포트에 공개 포트에서 만든 세션으로 요청한 상태. 관리자가 회원을 이용 중지하면 그 회원의 모든 세션이 즉시 무효화되므로 그 회원의 다음 요청은 `401 UNAUTHORIZED`다(`ACCOUNT_SUSPENDED`가 아니다. 이 코드는 로그인 시도에서만 쓴다). 화면은 로그인 화면으로 이동한다.
 - **`403 Forbidden`**: 로그인했으나 권한이 없거나(데모의 변경 API 호출, 회원·데모의 회원 관리 API 호출) CSRF·`Origin` 검증에 실패한 상태, 또는 로그인 시도 시 비밀번호는 맞았으나 계정이 `PENDING`/`SUSPENDED`인 상태.
 - **`404 Not Found`**: 존재하지 않는 글 ID 또는 **다른 사용자의 글 ID**로 조회·수정·삭제한 경우(SEC-07, 존재 여부를 드러내지 않기 위해 같은 `404`와 `ARTICLE_NOT_FOUND` 반환). 회원 관리에서도 없는 회원 ID는 `404`.
-- **검사 순서**: 한 요청이 여러 오류에 걸리면 다음 순서로 가장 먼저 걸리는 오류만 돌려준다. ① `Origin`·CSRF(`403 CSRF_INVALID`; Spring Security는 CSRF를 인증보다 먼저 검사하므로 **로그인 전의 토큰 없는 변경 요청도 `401`이 아니라 `403 CSRF_INVALID`다**) → ② 인증(`401`) → ③ 역할(`403 DEMO_READ_ONLY`, `403 ADMIN_REQUIRED`) → ④ 입력 검증(`400`) → ⑤ 대상 조회(`404`) → ⑥ 상태·한도(`409`, `429`). 데모가 남의 글을 삭제하려 해도 `404`가 아니라 `403 DEMO_READ_ONLY`다(SEC-05, SEC-07).
+- **검사 순서**: 한 요청이 여러 오류에 걸리면 다음 순서로 가장 먼저 걸리는 오류만 돌려준다. ① `Origin`·CSRF(`403 CSRF_INVALID`; Spring Security는 CSRF를 인증보다 먼저 검사하므로 **로그인 전의 토큰 없는 변경 요청도 `401`이 아니라 `403 CSRF_INVALID`다**) → ② 인증(`401`) → ③ 역할(`403 DEMO_READ_ONLY`, `403 ADMIN_REQUIRED`) → ④ 입력 검증(`400`) → ⑤ 대상 조회(`404`) → ⑥ 상태·한도(`409`, `429`). 데모가 남의 글을 삭제하려 해도 `404`가 아니라 `403 DEMO_READ_ONLY`다(SEC-05, SEC-07). 예외 두 가지: 로그인·관리 포트 로그인은 속도 제한(`429`)을 입력 검증(`400`)보다 먼저 검사한다(3.1의 3번). 회원 관리 API의 `400 MEMBER_NOT_MANAGEABLE`(관리자·데모 계정)은 대상을 조회한 뒤에야 알 수 있으므로 `404 MEMBER_NOT_FOUND` 다음에 판단한다.
 - **이미 로그인한 상태에서 로그인·데모 로그인·가입을 호출하면** 오류로 막지 않는다. 로그인이 성공하면 기존 세션을 버리고 새 세션을 발급하고, 실패하면 기존 세션을 그대로 둔다. 가입은 로그인 여부와 상관없이 처리한다(9장 #2).
-- **데모 계정**: 데모 로그인·로그아웃은 변경 API 차단 대상이 아니다. 글 저장·읽음 변경·삭제는 `403 DEMO_READ_ONLY`, 회원 관리 API와 관리 포트 API는 `403 ADMIN_REQUIRED`다.
+- **데모 계정**: 로그인·데모 로그인·가입·로그아웃은 데모 세션으로 호출해도 변경 API 차단 대상이 아니다. 글 저장·읽음 변경·삭제는 `403 DEMO_READ_ONLY`, 회원 관리 API는 `403 ADMIN_REQUIRED`다. 관리 포트 API는 공개 포트에서 만든 세션을 받지 않으므로 `401 UNAUTHORIZED`다.
 
 ---
 
@@ -151,7 +151,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 
 #### 3) 로그인 — `POST /api/auth/login`
 - **목적**: 아이디와 비밀번호로 관리자 또는 승인된 회원 세션을 생성한다.
-- **허용 역할**: 로그인 전 (CSRF 토큰 필요)
+- **허용 역할**: 로그인 여부와 상관없이 호출할 수 있다(이미 로그인한 상태의 처리는 1.5절) (CSRF 토큰 필요)
 - **근거**: PRD 2장, FR-01, SEC-02, SEC-03, SEC-10
 - **요청 본문**
 
@@ -220,7 +220,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 
 #### 4) 데모 로그인 — `POST /api/auth/demo`
 - **목적**: 아이디·비밀번호 입력 없이 읽기 전용 데모 계정으로 로그인한다.
-- **허용 역할**: 로그인 전 (CSRF 토큰 필요)
+- **허용 역할**: 로그인 여부와 상관없이 호출할 수 있다(이미 로그인한 상태의 처리는 1.5절) (CSRF 토큰 필요)
 - **근거**: PRD 1.2, 2장, FR-01
 - **요청 본문**: 없음
 - **상태 코드**: `200 OK`(세션 ID 재발급), `403 CSRF_INVALID`, `500 INTERNAL_SERVER_ERROR`. 비밀번호가 없으므로 로그인 실패 제한(`429`)은 적용하지 않는다.
@@ -252,7 +252,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 
 #### 6) 회원가입 신청 — `POST /api/auth/signup`
 - **목적**: 새 회원 가입을 신청한다. 요청에 역할·상태 필드가 들어와도 무시하고 항상 `MEMBER` / `PENDING`으로 생성하며 바로 로그인시키지 않는다.
-- **허용 역할**: 로그인 전 (CSRF 토큰 필요)
+- **허용 역할**: 로그인 여부와 상관없이 호출할 수 있다(이미 로그인한 상태의 처리는 1.5절) (CSRF 토큰 필요)
 - **근거**: PRD 2장, FR-14, SEC-01, SEC-10
 - **요청 본문** (이메일·비밀번호 확인·역할·상태 필드는 받지 않음. 화면의 비밀번호 확인 칸은 서버로 보내지 않는다)
 
@@ -405,9 +405,9 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | `size` | number | 아니오 | 1~50 정수, 기본 `20` |
 
 - **응답 필드 (`data`)**
-  - `items`: 글 요약 배열 (`id`, `title`(nullable — 수집 전·실패 시 `null`), `originalUrl`, `source`, `savedAt`, `isRead`, `extractStatus`, `summaryStatus`, `summaryType`, `tags`(AI 요약 완료 글만 3~5개, 나머지는 `[]`))
+  - `items`: 글 요약 배열 (`id`, `title`(nullable — 수집 전·실패 시 `null`), `originalUrl`, `source`, `savedAt`, `isRead`, `extractStatus`, `summaryStatus`, `summaryType`, `tags`(AI 요약 완료 글만 최대 5개, 30자를 넘는 키워드는 저장하지 않으므로 0개일 수 있다. 나머지는 `[]`))
   - `page`, `size`, `totalElements`(검색·필터를 적용한 글 수), `unfilteredTotalElements`(검색·필터를 적용하지 않은 내 전체 글 수. 화면이 "조건에 맞는 글 X개 / 전체 Y개"를 표시한다), `totalPages`, `hasNext`, `hasPrevious`
-- **상태 코드**: `200 OK`, `400 VALIDATION_ERROR`(`q` 100자 초과, `size` 범위 밖, `page < 0`, 잘못된 `readStatus`), `401 UNAUTHORIZED`, `500 INTERNAL_SERVER_ERROR`
+- **상태 코드**: `200 OK`, `400 VALIDATION_ERROR`(`q` 100자 초과, `tag` 30자 초과, `size` 범위 밖, `page < 0`, 잘못된 `readStatus`), `401 UNAUTHORIZED`, `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
 ```json
 {
@@ -458,7 +458,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | `summaryPartial` | boolean | 아니오 | 본문 앞부분 기반 AI 요약 여부 (`true`이면 화면에 "앞부분 기반 요약" 표시) |
 | `summaryLines` | string[] | 예 | AI 요약 핵심 3줄(일반 텍스트, `summaryType == AI`일 때만 값 있음) |
 | `fallbackSummary` | string | 예 | 대체 요약(일반 텍스트, 메타 설명 또는 본문 발췌) |
-| `tags` | string[] | 아니오 | AI 요약 완료 글의 키워드 전체(3~5개), 그 외 빈 배열 `[]` |
+| `tags` | string[] | 아니오 | AI 요약 완료 글의 키워드 전체(최대 5개, 30자를 넘는 키워드는 제외되므로 0개일 수 있음), 그 외 빈 배열 `[]` |
 | `contentHtml` | string | 예 | Jsoup Safelist로 정제된 본문 HTML (이미지 없음, 수집 전·실패 시 `null`) |
 | `contentTruncated` | boolean | 아니오 | 정제 본문이 200,000자 상한을 넘어 잘렸는지 여부 (PRD 6.2) |
 
@@ -672,7 +672,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 
 #### 18) 관리 포트 로그인 — `POST /internal/auth/login`
 - **목적**: 관리자 계정으로 관리 포트 세션을 만든다.
-- **허용 역할**: 로그인 전 (CSRF 토큰 필요)
+- **허용 역할**: 로그인 여부와 상관없이 호출할 수 있다(관리 포트에서 이미 로그인한 상태의 처리도 공개 포트와 같다, 1.5절) (CSRF 토큰 필요)
 - **근거**: PRD SEC-02, SEC-06, SEC-10
 - **요청 본문**: 3번(공개 포트 로그인)과 같다(`username`, `password`).
 - **응답 필드 (`data`)**: `id`, `username`, `name`, `role`(항상 `ADMIN`). `dailySaveLimit`는 없다.
@@ -709,7 +709,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 
 #### 20) 작업 큐 상태 조회 — `GET /internal/jobs/status`
 - **목적**: 작업 큐의 유형·상태별 개수, 이용 중지 회원 때문에 멈춘 작업 수, 실패 유형별 개수, AI 요약 회로 차단 상태를 관측한다.
-- **허용 역할**: 관리자 (`ADMIN`) 세션. 회원·데모는 로그인할 수 없으므로 세션이 없고, 어떤 이유로든 관리자가 아닌 세션이면 `403 ADMIN_REQUIRED`, 미로그인은 `401 UNAUTHORIZED` (로그인 방법은 4.1)
+- **허용 역할**: 관리 포트에서 만든 관리자(`ADMIN`) 세션. 회원·데모는 이 포트에서 로그인할 수 없고, 미로그인이거나 공개 포트에서 만든 세션이면 `401 UNAUTHORIZED` (로그인 방법은 4.1)
 - **근거**: PRD 4.3, 4.5, 4.6, 7.3, SEC-06
 - **응답 필드 (`data`)**
 
@@ -720,7 +720,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | `failedCountsByErrorType` | object | 5.2의 오류 유형별 실패 개수 |
 | `circuitBreaker` | object | `open`(boolean), `openUntil`(ISO-8601, 열려 있지 않으면 `null`) |
 
-- **상태 코드**: `200 OK`, `401 UNAUTHORIZED`, `403 ADMIN_REQUIRED`, `500 INTERNAL_SERVER_ERROR`
+- **상태 코드**: `200 OK`, `401 UNAUTHORIZED`, `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
 ```json
 {
@@ -760,7 +760,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 
 #### 21) 수동 AI 요약 실행 — `POST /internal/articles/{articleId}/summarize`
 - **목적**: 일괄 처리 시간대(01:00~07:00)와 무관하게 특정 글의 AI 요약을 수동(`MANUAL`)으로 실행 예약한다.
-- **허용 역할**: 관리자 (`ADMIN`) 세션 (CSRF 토큰 필요). 관리자가 아닌 세션이면 `403 ADMIN_REQUIRED`, 미로그인은 `401 UNAUTHORIZED` (로그인 방법은 4.1)
+- **허용 역할**: 관리 포트에서 만든 관리자(`ADMIN`) 세션 (CSRF 토큰 필요). 미로그인이거나 공개 포트에서 만든 세션이면 `401 UNAUTHORIZED` (로그인 방법은 4.1)
 - **근거**: PRD 4.3("수동 실행", "이용 중지된 회원의 작업"), FR-05, SEC-06
 - **처리 규칙 (PRD 4.3)**:
   - 이미 `PENDING`인 `SUMMARIZE` 작업이 있으면 새로 만들지 않고 `run_mode = MANUAL`, `next_retry_at = now`로 갱신 (`202 Accepted`)
@@ -769,7 +769,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   - 본문 수집이 끝나지 않았거나 수집 실패한 글이면 `409 ARTICLE_NOT_SUMMARIZABLE`, 글 없음·삭제됨이면 `404 ARTICLE_NOT_FOUND`
   - **글 주인이 이용 중지된 회원이면**: 위 규칙대로 작업을 `MANUAL`로 만들거나 갱신하되 이용 중지 회원의 작업은 `MANUAL`도 가져가지 않으므로, `202 Accepted`와 함께 `paused: true`를 돌려준다. 작업은 취소되지 않고 `PENDING`으로 남아 다시 허용하면 이어서 처리된다(PRD 4.3. 9장 #4).
 - **응답 필드 (`data`)**: `articleId`(number), `jobId`(number), `status`(작업 상태), `runMode`(`AUTO`/`MANUAL`), `paused`(boolean, 글 주인의 이용 중지로 작업이 멈춰 있으면 `true`, 그 밖에는 `false`)
-- **상태 코드**: `200 OK`, `202 Accepted`, `400 VALIDATION_ERROR`(숫자가 아닌 `articleId`), `401 UNAUTHORIZED`, `403 ADMIN_REQUIRED`, `403 CSRF_INVALID`, `404 ARTICLE_NOT_FOUND`, `409 ARTICLE_NOT_SUMMARIZABLE`, `500 INTERNAL_SERVER_ERROR`
+- **상태 코드**: `200 OK`, `202 Accepted`, `400 VALIDATION_ERROR`(숫자가 아닌 `articleId`), `401 UNAUTHORIZED`, `403 CSRF_INVALID`, `404 ARTICLE_NOT_FOUND`, `409 ARTICLE_NOT_SUMMARIZABLE`, `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`202 Accepted`)**
 ```json
 {
@@ -843,7 +843,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | `ACCOUNT_PENDING` | 403 | 아이디·비밀번호 일치, 승인 대기 상태 | `POST /api/auth/login` |
 | `ACCOUNT_SUSPENDED` | 403 | 아이디·비밀번호 일치, 이용 중지 상태 | `POST /api/auth/login` |
 | `DEMO_READ_ONLY` | 403 | 데모 계정의 변경 API 호출 | 글 저장, 읽음 변경, 삭제 |
-| `ADMIN_REQUIRED` | 403 | 관리자 외 역할의 회원 관리 API·관리 포트 API 호출 (데모 포함) | `/api/admin/members/**`, `/internal/jobs/**`, `/internal/articles/**` |
+| `ADMIN_REQUIRED` | 403 | 관리자 외 역할의 회원 관리 API 호출 (데모 포함). 관리 포트는 공개 포트 세션을 `401`로 거절하므로 이 코드를 쓰지 않는다 | `/api/admin/members/**` |
 | `CSRF_INVALID` | 403 | CSRF 토큰 누락·불일치 또는 `Origin` 검증 실패 (로그인 전의 변경 요청 포함) | 모든 변경 API (로그인, 가입, 로그아웃, 관리 포트 포함) |
 | `ARTICLE_NOT_FOUND` | 404 | 존재하지 않는 글, 삭제된 글, 또는 다른 사용자의 글 (SEC-07) | 글 읽기, 읽음 변경, 삭제, 수동 요약 |
 | `MEMBER_NOT_FOUND` | 404 | 존재하지 않는 회원 ID (거절해 지워진 신청 포함) | `/api/admin/members/**` |
