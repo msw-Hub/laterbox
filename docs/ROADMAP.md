@@ -32,7 +32,7 @@
 | `docs/TECH.md` | 작성 중 (Task 095, 2026-12-13). 백엔드 버전·설계 결정은 `feature/095-tech-versions` 브랜치에 있고 아직 `develop`에 없다. Task 074에서 프론트엔드 스택을 채운 뒤 PR을 올리고 Task 020 전에 병합한다 |
 | `docs/API.md` | 미생성 (Task 097, API 계약 문서. 명세서 10장 "개발 순서", 2026-12-12) |
 | `docs/SCREENS.md` | 미생성 (Task 099, 화면 필드표. 저장 위치 결정됨 2026-12-12: 별도 파일 `docs/SCREENS.md`, 명세서 10장 개발 순서 2항, 6절 R-44) |
-| HTML 시안 | 개발자가 최종 확정했다 (Task 074, 2026-12-13). 위치는 `docs/mockups/`(6절 R-47). Antigravity(Gemini) worktree `laterbox-ag`에 있고 아직 커밋·병합 전이다 |
+| HTML 시안 | 개발자가 최종 확정했다 (Task 074, 2026-12-13). 위치는 `docs/mockups/`(6절 R-47). PR #20으로 `develop`에 병합됐다(2026-12-13) |
 | `infra/scripts/check-versions.ps1` | 미생성 (Task 096) |
 | `.claude/agents/` | 작성됨: `roadmap-writer.md`, `backend-dev.md`, `frontend-dev.md`, `infra-dev.md`, `doc-writer.md`, `review-handler.md`(2026-12-12 추가, PR #14). 모델(각 파일 `model:`, 2026-12-12 확인): `roadmap-writer` opus, 나머지 5개 sonnet |
 
@@ -345,7 +345,7 @@
 - [x] Antigravity(Gemini)가 HTML 시안 1차 작성, 개발자가 검토 — 2026-12-13
 - [x] 개발자가 시안을 직접 보고 최종 확정 — 2026-12-13: 화면 3개(로그인, 목록, 읽기)와 목록 위 저장 창. Antigravity(Gemini)가 3차까지 만들었고, Claude가 브라우저에서 1440·390·320px 너비로 확인했다(스크립트 오류 0, 가로 넘침 0). 실제 휴대폰에서는 확인하지 않았다
 - [x] 확정본 위치 결정 — 결정됨(2026-12-13): `docs/mockups/`의 `index.html`, `login.html`, `list.html`, `read.html`, `style.css`, `mockup.js` (6절 R-47)
-- [ ] 시안을 `develop`에 병합 (지금은 Antigravity worktree에 있고 커밋 전. 커밋·PR은 개발자 허락 후)
+- [x] 시안을 `develop`에 병합 — 2026-12-13 PR #20
 - [ ] 개발자가 프론트엔드 프레임워크·빌드 도구 결정 (6절 R-18). 결정 후 해당 라이브러리 설정은 구현 때 context7로 확인
 - [ ] 가짜 API(목)를 두는 방식 결정 (4단계 이후 프론트 구현에서 아직 없는 API에만 쓰고, 6단계에서 실제 API로 바꾸기 쉬운 방식. 구체 라이브러리·설정은 결정 후 context7로 확인)
 - [ ] 배포 시 프론트엔드 제공 방식 결정 (별도 컨테이너 / 백엔드 정적 리소스, 6절 R-19)
@@ -451,7 +451,7 @@
 - 태그: [B] · 담당: Claude · 요구사항: SEC-04 · 선행: Task 023, 097
 - [ ] 변경 요청(POST/PUT/PATCH/DELETE)에 CSRF 토큰 검사
 - [ ] 같은 요청에 `Origin` 헤더 검사 (허용 출처는 설정값)
-- [ ] 프론트엔드가 토큰을 받는 방식은 Task 097 계약(`docs/API.md`)대로 구현 (2026-12-12 변경: 결정은 계약 작성 때 한다. 4단계 이후 프론트 구현 Task 077 로그인 화면·Task 078 읽음 표시·Task 080 저장·삭제 요청이 이 실제 API를 바로 쓰고, 6단계 Task 098에서 연결을 최종 확인)
+- [ ] 프론트엔드가 토큰을 받는 방식은 Task 097 계약(`docs/API.md`)대로 구현 (2026-12-12 변경: 결정은 계약 작성 때 한다. 4단계 이후 프론트 구현 Task 077 로그인 화면·Task 078·079 읽음 표시·Task 080 저장·삭제 요청이 이 실제 API를 바로 쓰고, 6단계 Task 098에서 연결을 최종 확인)
 - [ ] 통합 테스트: 토큰 없음/틀린 토큰/허용되지 않은 Origin 각각 거부
 - 완료 기준(개발 PC Docker): `.\gradlew.bat test` 통과
 
@@ -1229,7 +1229,7 @@
 | R-44 | 화면 필드표(Task 099)의 저장 위치·파일명이 명세서에 없다 | Task 099 산출물, Task 097이 필드표를 참조하는 방식 | 확인 필요: 별도 문서로 둘지, Task 097 산출물(`docs/API.md`) 안에 포함할지 Task 099 착수 전에 개발자가 정한다(파일명을 새로 만들면 영어로, `.claude/rules/docs.md`) 결정됨(2026-12-12, 개발자, 명세서 10장 개발 순서 2항 반영): 별도 파일 `docs/SCREENS.md`. `docs/API.md`는 이 파일을 근거로 참조한다(Task 099 산출물·Task 097 반영, 1절 현재 상태 표 갱신) |
 | R-45 | AI 키워드를 그대로 태그로 쓰므로(FR-05) 같은 뜻의 태그가 다른 표기로 나뉠 수 있다(예: Postgres / PostgreSQL). 그러면 태그 하나로 거를 때 일부 글이 빠진다. 표기를 맞추는 규칙은 명세서에 없다 | Task 067(태그 저장·필터), 072(실제 결과 확인), 073 | 확인 필요: 5단계에서 실제 요약 결과를 보고 표기를 맞출지 개발자가 판단한다(Task 072). 그전에는 규칙을 만들지 않는다 |
 | R-46 | 읽음 / 안 읽음을 바꾸는 버튼을 목록과 읽기 화면 중 어디에 둘지 명세서에 없다(FR-12는 "글마다 직접 바꾼다"만 정함). 읽기 화면에 두면 읽기 API 응답에도 읽음 여부가 필요하다 | Task 099(화면 필드표), 097(계약), 061·100(응답 필드), 078·079(화면) | 확인 필요: HTML 시안 확정(Task 074)과 화면 필드표(Task 099) 때 개발자가 정한다. 읽기 화면에 두기로 하면 Task 061·079에 항목을 추가한다 결정됨(2026-12-13, 개발자, 명세서 FR-12 반영): 목록과 읽기 화면 양쪽에 둔다. 글을 열기만 해서는 바뀌지 않고, 데모에서는 버튼이 아니라 읽기 전용 글자로 보인다. Task 061·078·079·080·097·099·100에 반영 |
-| R-47 | 확정한 HTML 시안을 저장소 어디에 어떤 이름으로 둘지 명세서에 없다. `frontend-dev`는 시안 위치를 받아야 구현을 시작할 수 있다 | Task 074(시안 확정), 099, 076~080 | 확인 필요: 시안을 확정할 때 개발자가 정한다(파일명은 영어로, `.claude/rules/docs.md`) 결정됨(2026-12-13, 개발자): `docs/mockups/`(`index.html`, `login.html`, `list.html`, `read.html`, `style.css`, `mockup.js`). 아직 Antigravity worktree에 있고 커밋·병합 전이라, `frontend-dev`가 쓰기 전에 병합해야 한다(Task 074) |
+| R-47 | 확정한 HTML 시안을 저장소 어디에 어떤 이름으로 둘지 명세서에 없다. `frontend-dev`는 시안 위치를 받아야 구현을 시작할 수 있다 | Task 074(시안 확정), 099, 076~080 | 확인 필요: 시안을 확정할 때 개발자가 정한다(파일명은 영어로, `.claude/rules/docs.md`) 결정됨(2026-12-13, 개발자): `docs/mockups/`(`index.html`, `login.html`, `list.html`, `read.html`, `style.css`, `mockup.js`). PR #20으로 `develop`에 병합됨(2026-12-13) |
 
 ### 6.4 가정
 
