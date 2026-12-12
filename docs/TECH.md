@@ -2,7 +2,7 @@
 
 이 문서는 laterbox가 쓰는 라이브러리·도구의 버전과, PRD에 없는 설계 결정을 적는다. 정하기·고정하기·확인하기 규칙은 `.claude/rules/versions.md`, 문서 우선순위는 `.claude/rules/docs.md`를 따른다.
 
-- 작성: 2026-12-13, ROADMAP Task 095(백엔드)
+- 작성: 2026-12-13, ROADMAP Task 095(백엔드·프론트엔드)
 - 확인일: 아래 표의 값은 모두 2026-12-13에 확인했다
 - 상태: 백엔드는 개발자 선정 완료. 프론트엔드는 기술만 정했고 정확한 버전은 Task 076에서 정한다(4절)
 - **아직 이 조합으로 프로젝트를 빌드하거나 띄워 보지 않았다.** 실제 확인은 Task 020에서 한다
@@ -18,7 +18,7 @@
 | Java | 17 (LTS) | — | Spring Boot 4.2.0의 최소 버전(17~27 지원) | [Spring Boot 시스템 요구사항](https://docs.spring.io/spring-boot/system-requirements.html) |
 | Spring Boot | 4.2.0 | — | Java 17 이상, Gradle 8.14 이상 또는 9.x | 위와 같음, context7 `/websites/spring_io_spring-boot` |
 | Gradle (wrapper) | 9.9.4 | — | 실행에 JVM 17~27 필요 | [Gradle 호환표](https://docs.gradle.org/current/userguide/compatibility.html), context7 `/websites/gradle_current_userguide`. start.spring.io가 Boot 4.2.0 프로젝트에 넣는 버전 |
-| `io.spring.dependency-management` 플러그인 | 1.1.7 | — | — | start.spring.io 생성 결과 |
+| `io.spring.dependency-management` 플러그인 | 1.1.7 | — | 미확인(Task 020에서 빌드하며 확인) | start.spring.io 생성 결과 |
 
 - 개발 PC의 JDK는 Amazon Corretto 17.0.21.1이다(`C:\JDK\jdk-17`). Gradle toolchain은 17로 고정한다.
 - 노트북 서버에서는 컨테이너 이미지 안의 Java를 쓴다. 백엔드 실행 이미지(Java 17)는 이미지를 만드는 Task에서 정해 3절에 추가한다.
@@ -31,7 +31,8 @@
 |---|---|---|
 | 웹 API | `spring-boot-starter-webmvc` | Spring Framework 7.1.0, Tomcat 11.0.27 |
 | 인증·세션·CSRF | `spring-boot-starter-security` | Spring Security 7.2.0 |
-| 입력 검증 | `spring-boot-starter-validation` | — |
+| 로그인 세션 저장 | `spring-boot-starter-session-jdbc` | Spring Session 4.2.0 |
+| 입력 검증 | `spring-boot-starter-validation` | Hibernate Validator 9.1.6.Final |
 | DB 접근 (글·사용자) | `spring-boot-starter-data-jpa` | Hibernate 7.4.15.Final |
 | DB 접근 (작업 큐·일일 한도) | `spring-boot-starter-jdbc` (`JdbcClient`) | Spring Framework 7.1.0 |
 | DB 마이그레이션 | `spring-boot-starter-flyway`, `flyway-database-postgresql` | Flyway 12.11.0 |
@@ -58,6 +59,7 @@
 | JPA와 `JdbcClient` 함께 | 글·사용자는 JPA로, 작업 큐와 일일 한도는 SQL이 그대로 보이는 `JdbcClient`로 쓴다. 작업 큐와 일일 한도는 개발자가 직접 설명할 코드다(PRD 1.3) | JPA만 사용 |
 | 통합 테스트 DB는 Testcontainers | 테스트마다 깨끗한 DB를 띄웠다 지워 개발 데이터와 섞이지 않는다. 개발 PC의 Docker Desktop이 켜져 있어야 한다 | Compose의 `db` 서비스 |
 | Lombok은 쓰지 않음 | 요청·응답 객체는 Java `record`로 충분하다. 필요해지면 그때 다시 정한다 | Lombok |
+| 로그인은 서버 세션, 저장은 PostgreSQL(Spring Session JDBC) | 이용을 중지하면 바로 로그아웃돼야 하는데 세션은 서버에서 지우면 끝난다. DB에 저장해 배포나 재시작 뒤에도 로그인이 유지된다. 회원 이름으로 그 회원의 세션을 모두 찾아 지울 수 있다(`findByPrincipalName`, context7 `/websites/spring_io_spring-session`) | JWT(서버가 한 대라 이점이 작고, 발급한 토큰을 만료 전에 끊기 어렵다), 서버 메모리 저장(재시작하면 모두 로그아웃), Redis(PRD 11.1에서 제외) |
 | Ollama 호출에 라이브러리를 추가하지 않음 | Spring의 `RestClient`로 호출할 수 있다 | 별도 클라이언트 라이브러리 |
 
 ### 구현할 때 주의할 점
@@ -65,6 +67,11 @@
 1. **JPA와 `JdbcClient`를 한 트랜잭션에서 섞을 때**: JPA 변경분은 바로 DB로 나가지 않을 수 있다. 같은 트랜잭션에서 `JdbcClient`로 그 값을 읽거나 참조하기 전에 JPA 변경분을 먼저 내보내야(flush) 한다.
 2. **OkHttp 5.5.0에서 `Dns` API가 바뀌었다**: `newCall`이 새로 생겼다. 5.5.1 소스를 보면 `lookup`만 구현한 커스텀 `Dns`는 기본 `newCall`이 그 `lookup`을 부르므로 SSRF-04 방식은 그대로 쓸 수 있다. `newCall`을 다른 `Dns`로 넘기는 구조(Kotlin 위임 등)로 만들면 주소 검사를 건너뛸 수 있으니 쓰지 않는다. 실제 차단은 3단계 SSRF 테스트로 확인한다.
 3. **OkHttp와 Kotlin 표준 라이브러리**: OkHttp는 Kotlin 표준 라이브러리를 함께 가져온다. Boot BOM도 Kotlin 버전(2.4.21)을 관리하므로 실제로 쓰이는 버전을 Task 020에서 `dependencyInsight`로 확인한다.
+4. **세션 테이블은 Flyway로 만든다**: Spring Session의 자동 생성(`spring.session.jdbc.initialize-schema`)은 끄고, 라이브러리에 든 PostgreSQL용 SQL을 마이그레이션 파일로 옮긴다.
+5. **유지 시간이 포트마다 다르다**: 마지막 사용 뒤 공개 주소 7일, 관리 포트 30분이다(PRD SEC-03). 설정값(`spring.session.timeout`)은 하나이므로 관리 포트는 로그인할 때 세션의 유지 시간을 따로 정한다.
+6. **두 포트가 세션 저장소를 함께 쓴다**: 쿠키가 주소마다 따로라는 것만 믿지 않는다. 세션에 어느 포트에서 로그인했는지 적고, 관리 포트는 관리 포트에서 만든 세션만 받는다(PRD SEC-06).
+7. **쿠키 수명**: 브라우저를 닫아도 로그인이 유지되려면 쿠키에 `Max-Age`가 필요하다. 쿠키 수명이 쓸 때마다 늘어나는지는 미확인이므로, "마지막 사용 뒤 7일"이 맞는지 Task 023에서 확인한다.
+8. **세션과 백업**: 세션 테이블도 DB 백업에 들어간다. 복구했을 때 옛 로그인이 되살아나지 않게 백업에서 뺄지 7단계 백업 Task에서 정한다.
 
 ## 3. Docker 이미지
 
@@ -94,7 +101,7 @@
 ### 구현할 때 주의할 점
 
 1. **화면만 고쳐도 백엔드 이미지를 다시 만들어야 한다.** 정적 리소스 방식의 단점으로 받아들인다.
-2. **새로고침 처리**: `/admin` 같은 화면 주소에서 새로고침하면 백엔드가 `index.html`을 돌려줘야 한다. `/api`로 시작하는 주소는 여기서 빼야 없는 API가 화면으로 응답하지 않는다.
+2. **새로고침 처리**: `/admin` 같은 화면 주소에서 새로고침하면 백엔드가 `index.html`을 돌려줘야 한다. `/api`로 시작하는 주소는 여기서 빼야 없는 API가 화면으로 응답하지 않는다. 확장자가 있는 정적 파일 요청(없는 JS·CSS 등)도 `index.html`로 돌리지 않고 404로 둔다.
 3. **개발할 때 주소**: Vite 개발 서버의 `server.proxy`로 `/api` 요청을 백엔드에 넘긴다(context7 `/websites/vite_dev`). `Origin` 검사(SEC-04)와 부딪히지 않는지 확인이 필요하다.
 4. **CSRF**: Spring Security 7의 `csrf.spa()`는 `XSRF-TOKEN` 쿠키와 `X-XSRF-TOKEN` 헤더를 쓴다. 로그인과 로그아웃 뒤에는 토큰을 새로 받아야 한다(context7 `/websites/spring_io_spring-security_reference`).
 5. **MSW 3은 이전 버전과 사용법이 다르다.** 설치한 버전의 문서를 확인하고 쓴다(context7 `/websites/mswjs_io`).
