@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>회원가입 — laterbox</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
+
+  <main id="main-content" class="page-main page-main--narrow">
+    <section class="auth-panel" aria-labelledby="signup-heading">
+      <header class="auth-header">
+        <h1 id="signup-heading" class="auth-title">회원가입</h1>
+        <p class="auth-subtitle">laterbox 이용을 신청합니다.</p>
+      </header>
+
+      <!-- 폼 영역 (신청 완료 시 숨김) -->
+      <div id="signup-form-area">
+        <div class="signup-guide">
+          <p>
+            집에 있는 노트북 한 대에서 본문 수집과 AI 요약까지 처리하는 개인 서비스라 처리할 수 있는 양이 적습니다.
+            그래서 관리자가 승인한 분만 이용할 수 있습니다.
+          </p>
+          <p>
+            별도의 승인 알림은 보내지 않으며, 관리자가 승인한 뒤 로그인 화면에서 로그인할 수 있습니다.
+          </p>
+        </div>
+
+        <div id="signup-alert" class="notice notice--error" role="alert" aria-live="assertive" tabindex="-1" hidden></div>
+
+        <form id="signup-form" novalidate>
+          <div class="form-field">
+            <label class="form-label" for="signup-name">이름</label>
+            <input
+              id="signup-name"
+              name="name"
+              type="text"
+              class="form-input"
+              autocomplete="name"
+              placeholder="이름 입력"
+            >
+            <p id="signup-name-error" class="form-error" hidden></p>
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="signup-username">아이디</label>
+            <input
+              id="signup-username"
+              name="username"
+              type="text"
+              class="form-input"
+              autocomplete="username"
+              placeholder="아이디 입력"
+            >
+            <p id="signup-username-error" class="form-error" hidden></p>
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="signup-password">비밀번호</label>
+            <input
+              id="signup-password"
+              name="password"
+              type="password"
+              class="form-input"
+              autocomplete="new-password"
+              placeholder="비밀번호 입력"
+            >
+            <p id="signup-password-error" class="form-error" hidden></p>
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="signup-password-confirm">비밀번호 확인</label>
+            <input
+              id="signup-password-confirm"
+              name="passwordConfirm"
+              type="password"
+              class="form-input"
+              autocomplete="new-password"
+              placeholder="비밀번호를 한 번 더 입력"
+            >
+            <p id="signup-password-confirm-error" class="form-error" hidden></p>
+          </div>
+
+          <p class="signup-storage-note">
+            입력한 이름, 아이디와 저장한 글은 서비스를 운영하는 노트북과 백업에 보관됩니다.
+          </p>
+
+          <button id="signup-submit" type="submit" class="btn btn-primary btn-block">
+            가입 신청
+          </button>
+        </form>
+
+        <p class="auth-footer">
+          이미 계정이 있으신가요? <a href="login.html">로그인으로 돌아가기</a>
+        </p>
+      </div>
+
+      <!-- 신청 완료 영역 -->
+      <div id="signup-completed-area" role="status" aria-live="polite" tabindex="-1" hidden>
+        <div class="notice notice--info">
+          <p><strong>가입 신청이 접수되었습니다.</strong></p>
+          <p>
+            관리자가 확인해 승인한 뒤 로그인할 수 있습니다.
+            별도의 승인 알림은 없으므로 잠시 뒤 로그인 화면에서 확인해 주세요.
+          </p>
+        </div>
+        <a href="login.html" class="btn btn-primary btn-block">로그인 화면으로 가기</a>
+      </div>
+    </section>
+  </main>
+
+  <aside class="mockup-toolbar" aria-label="시안 도구">
+    <div class="mockup-toolbar-inner">
+      <div class="mockup-toolbar-row">
+        <span class="mockup-badge">시안 도구</span>
+        <span>상태:</span>
+        <button type="button" class="mockup-btn" data-set-state="default">기본</button>
+        <button type="button" class="mockup-btn" data-set-state="submitting">신청 중</button>
+        <button type="button" class="mockup-btn" data-set-state="validation-error">입력 오류</button>
+        <button type="button" class="mockup-btn" data-set-state="duplicate-id">이미 쓰는 아이디</button>
+        <button type="button" class="mockup-btn" data-set-state="rate-limited">신청 잠시 중단</button>
+        <button type="button" class="mockup-btn" data-set-state="completed">신청 완료</button>
+        <span class="mockup-sep" aria-hidden="true">|</span>
+        <a href="index.html">시안 모음</a>
+      </div>
+    </div>
+  </aside>
+
+  <script src="mockup.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      var formArea = document.getElementById("signup-form-area");
+      var completedArea = document.getElementById("signup-completed-area");
+      var alertBox = document.getElementById("signup-alert");
+      var form = document.getElementById("signup-form");
+      var submitBtn = document.getElementById("signup-submit");
+
+      var fields = {
+        name: {
+          input: document.getElementById("signup-name"),
+          error: document.getElementById("signup-name-error")
+        },
+        username: {
+          input: document.getElementById("signup-username"),
+          error: document.getElementById("signup-username-error")
+        },
+        password: {
+          input: document.getElementById("signup-password"),
+          error: document.getElementById("signup-password-error")
+        },
+        passwordConfirm: {
+          input: document.getElementById("signup-password-confirm"),
+          error: document.getElementById("signup-password-confirm-error")
+        }
+      };
+
+      // 특정 입력칸에 오류 메시지를 표시하거나 초기화한다.
+      function setFieldError(key, message) {
+        var f = fields[key];
+        if (!f) return;
+        if (message) {
+          f.error.textContent = message;
+          f.error.hidden = false;
+          f.input.setAttribute("aria-invalid", "true");
+          f.input.setAttribute("aria-describedby", f.error.id);
+        } else {
+          f.error.textContent = "";
+          f.error.hidden = true;
+          f.input.removeAttribute("aria-invalid");
+          f.input.removeAttribute("aria-describedby");
+        }
+      }
+
+      // 모든 입력칸의 오류와 비활성 상태를 초기화한다.
+      function clearAllFieldErrors() {
+        var keys = Object.keys(fields);
+        for (var i = 0; i < keys.length; i++) {
+          setFieldError(keys[i], "");
+        }
+      }
+
+      // 상태에 맞게 회원가입 화면을 그린다.
+      function renderSignup(state) {
+        var isSubmitting = state === "submitting";
+        var isCompleted = state === "completed";
+
+        formArea.hidden = isCompleted;
+        completedArea.hidden = !isCompleted;
+
+        alertBox.hidden = true;
+        alertBox.textContent = "";
+        clearAllFieldErrors();
+
+        var keys = Object.keys(fields);
+        for (var i = 0; i < keys.length; i++) {
+          fields[keys[i]].input.disabled = isSubmitting;
+        }
+        submitBtn.disabled = isSubmitting;
+        submitBtn.textContent = isSubmitting ? "신청 중..." : "가입 신청";
+
+        if (state === "default") {
+          return;
+        }
+
+        if (state === "submitting") {
+          fields.name.input.value = "홍길동";
+          fields.username.input.value = "hong_sample";
+          fields.password.input.value = "••••••••";
+          fields.passwordConfirm.input.value = "••••••••";
+          return;
+        }
+
+        if (state === "validation-error") {
+          fields.name.input.value = "";
+          fields.username.input.value = "a!";
+          fields.password.input.value = "1234";
+          fields.passwordConfirm.input.value = "5678";
+
+          setFieldError("name", "이름을 입력해 주세요.");
+          setFieldError("username", "아이디가 정해진 규칙에 맞지 않습니다.");
+          setFieldError("password", "비밀번호가 정해진 규칙에 맞지 않습니다.");
+          setFieldError("passwordConfirm", "비밀번호가 서로 일치하지 않습니다.");
+          return;
+        }
+
+        if (state === "duplicate-id") {
+          fields.name.input.value = "김예시";
+          fields.username.input.value = "kim_example";
+          fields.password.input.value = "••••••••";
+          fields.passwordConfirm.input.value = "••••••••";
+
+          setFieldError("username", "이미 사용 중인 아이디입니다. 다른 아이디를 입력해 주세요.");
+          return;
+        }
+
+        if (state === "rate-limited") {
+          fields.name.input.value = "이샘플";
+          fields.username.input.value = "lee_sample";
+          fields.password.input.value = "••••••••";
+          fields.passwordConfirm.input.value = "••••••••";
+
+          alertBox.hidden = false;
+          var p1 = document.createElement("p");
+          var strong = document.createElement("strong");
+          strong.textContent = "지금은 가입 신청이 많아 잠시 받지 않고 있습니다.";
+          p1.appendChild(strong);
+          var p2 = document.createElement("p");
+          p2.textContent = "잠시 후 다시 시도해 주세요.";
+          alertBox.appendChild(p1);
+          alertBox.appendChild(p2);
+          return;
+        }
+
+        if (state === "completed") {
+          completedArea.focus();
+        }
+      }
+
+      var controller = window.LaterboxMockup.init({
+        defaultState: "default",
+        validStates: [
+          "default",
+          "submitting",
+          "validation-error",
+          "duplicate-id",
+          "rate-limited",
+          "completed"
+        ],
+        includeRole: false,
+        onRender: renderSignup
+      });
+
+      // 시안에서 폼을 제출하면 간단한 입력 확인 뒤 신청 완료 화면으로 전환한다.
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        clearAllFieldErrors();
+        alertBox.hidden = true;
+        alertBox.textContent = "";
+
+        var nameVal = fields.name.input.value.trim();
+        var userVal = fields.username.input.value.trim();
+        var pwVal = fields.password.input.value;
+        var pwConfirmVal = fields.passwordConfirm.input.value;
+
+        var firstInvalid = null;
+
+        if (!nameVal) {
+          setFieldError("name", "이름을 입력해 주세요.");
+          firstInvalid = firstInvalid || fields.name.input;
+        }
+        if (!userVal) {
+          setFieldError("username", "아이디를 입력해 주세요.");
+          firstInvalid = firstInvalid || fields.username.input;
+        }
+        if (!pwVal) {
+          setFieldError("password", "비밀번호를 입력해 주세요.");
+          firstInvalid = firstInvalid || fields.password.input;
+        }
+        if (pwVal !== pwConfirmVal) {
+          setFieldError("passwordConfirm", "비밀번호가 서로 일치하지 않습니다.");
+          firstInvalid = firstInvalid || fields.passwordConfirm.input;
+        }
+
+        if (firstInvalid) {
+          firstInvalid.focus();
+          return;
+        }
+
+        controller.setState("completed");
+      });
+    })();
+  </script>
+</body>
+</html>

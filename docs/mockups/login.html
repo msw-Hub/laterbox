@@ -50,6 +50,10 @@
         </button>
       </form>
 
+      <p class="auth-footer">
+        처음이신가요? <a href="signup.html">회원가입</a>
+      </p>
+
       <hr class="auth-divider">
 
       <div class="demo-box">
@@ -71,6 +75,8 @@
         <button type="button" class="mockup-btn" data-set-state="default">기본</button>
         <button type="button" class="mockup-btn" data-set-state="submitting">로그인 중</button>
         <button type="button" class="mockup-btn" data-set-state="error">로그인 실패</button>
+        <button type="button" class="mockup-btn" data-set-state="pending">승인 대기</button>
+        <button type="button" class="mockup-btn" data-set-state="suspended">이용 중지</button>
         <span class="mockup-sep" aria-hidden="true">|</span>
         <a href="index.html">시안 모음</a>
       </div>
@@ -92,19 +98,35 @@
       // 상태에 맞게 로그인 화면 요소를 갱신한다.
       function renderLogin(state) {
         var isSubmitting = state === "submitting";
-        var isError = state === "error";
+        var isNoticeState = state === "error" || state === "pending" || state === "suspended";
 
-        errorBox.hidden = !isError;
+        errorBox.hidden = !isNoticeState;
+        errorBox.textContent = "";
+        errorBox.className = state === "pending" ? "notice notice--warn" : "notice notice--error";
+
         usernameInput.disabled = isSubmitting;
         passwordInput.disabled = isSubmitting;
         submitBtn.disabled = isSubmitting;
         submitBtn.textContent = isSubmitting ? "로그인 중..." : "로그인";
 
-        if (isError) {
-          usernameInput.value = "owner";
+        if (isNoticeState) {
+          var p = document.createElement("p");
+          if (state === "error") {
+            p.textContent = "아이디 또는 비밀번호가 맞지 않습니다. 다시 확인해 주세요.";
+            usernameInput.value = "owner";
+          } else if (state === "pending") {
+            p.textContent = "관리자 승인을 기다리는 계정입니다. 승인된 뒤 로그인할 수 있습니다.";
+            usernameInput.value = "hong_gildong";
+          } else {
+            p.textContent = "이용이 중지된 계정입니다. 관리자에게 문의해 주세요.";
+            usernameInput.value = "lee_sample";
+          }
+          errorBox.appendChild(p);
+
           passwordInput.value = "••••••••";
-          usernameInput.setAttribute("aria-invalid", "true");
-          passwordInput.setAttribute("aria-invalid", "true");
+          // 승인 대기·이용 중지는 입력이 틀린 것이 아니므로 로그인 실패일 때만 입력칸을 오류로 표시한다.
+          usernameInput.setAttribute("aria-invalid", String(state === "error"));
+          passwordInput.setAttribute("aria-invalid", String(state === "error"));
           usernameInput.setAttribute("aria-describedby", "login-error");
           passwordInput.setAttribute("aria-describedby", "login-error");
         } else if (isSubmitting) {
@@ -134,7 +156,7 @@
 
       var controller = window.LaterboxMockup.init({
         defaultState: "default",
-        validStates: ["default", "submitting", "error"],
+        validStates: ["default", "submitting", "error", "pending", "suspended"],
         includeRole: false,
         onRender: renderLogin
       });

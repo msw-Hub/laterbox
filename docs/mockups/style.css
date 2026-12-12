@@ -365,10 +365,25 @@ input {
   color: var(--color-text-muted);
 }
 
+.form-input[aria-invalid="true"] {
+  border-color: var(--color-status-error-text);
+}
+
 .form-help {
   margin: var(--space-1) 0 0;
   font-size: var(--text-xs);
   color: var(--color-text-secondary);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.form-error {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-xs);
+  color: var(--color-status-error-text);
+  font-weight: 600;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 /* ==========================================================================
@@ -482,6 +497,45 @@ input {
   font-size: var(--text-xs);
   color: var(--color-text-secondary);
   line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.auth-footer {
+  margin-top: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.signup-guide {
+  margin: 0 0 var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.signup-guide p {
+  margin: 0;
+}
+
+.signup-guide p + p {
+  margin-top: var(--space-2);
+}
+
+.signup-storage-note {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  line-height: 1.55;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -770,8 +824,13 @@ input {
   flex-wrap: wrap;
 }
 
+/* 태그는 최대 30자(PRD 6.3). 좁은 화면에서도 한 줄을 지키고 넘치면 말줄임한다 */
 .tag-chip {
   display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 2px 8px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -1172,6 +1231,161 @@ dialog.save-dialog::backdrop {
   display: flex;
   gap: var(--space-2);
   flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   회원 관리 화면 (admin.html)
+   ========================================================================== */
+
+.nav-current {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.admin-header {
+  margin-bottom: var(--space-5);
+}
+
+.admin-title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.admin-desc {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 승인 대기와 회원 목록을 서로 다른 상자로 나눠 한눈에 구분되게 한다. */
+.admin-section {
+  margin-bottom: 40px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+/* 처리할 일이 있는 승인 대기 상자는 머리 부분 색을 다르게 한다. */
+.admin-section--pending {
+  border-color: var(--color-status-warn-border);
+}
+
+.admin-section--pending .admin-section-header {
+  background-color: var(--color-status-warn-bg);
+  border-bottom-color: var(--color-status-warn-border);
+}
+
+.admin-section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--color-surface-subtle);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.admin-section-title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.admin-section-count {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.member-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.member-row {
+  padding: 14px var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.member-row:last-child {
+  border-bottom: 0;
+}
+
+.member-row-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.member-info {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.member-identity {
+  display: flex;
+  align-items: baseline;
+  column-gap: 10px;
+  row-gap: 4px;
+  flex-wrap: wrap;
+}
+
+.member-name {
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--color-text);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.member-id {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.member-meta {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 6px;
+  flex-wrap: wrap;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.member-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.member-inline-confirm {
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--color-status-error-bg);
+  border: 1px solid var(--color-status-error-border);
+  border-radius: var(--radius-md);
+}
+
+.admin-empty-inline {
+  margin: 0;
+  padding: var(--space-5) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
 }
 
 /* ==========================================================================
