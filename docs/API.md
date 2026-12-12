@@ -76,7 +76,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 - **`401 Unauthorized`**: 로그인하지 않았거나 세션이 만료·무효화된 상태, 또는 관리 포트에 공개 포트에서 만든 세션으로 요청한 상태. 관리자가 회원을 이용 중지하면 그 회원의 모든 세션이 즉시 무효화되므로 그 회원의 다음 요청은 `401 UNAUTHORIZED`다(`ACCOUNT_SUSPENDED`가 아니다. 이 코드는 로그인 시도에서만 쓴다). 화면은 로그인 화면으로 이동한다.
 - **`403 Forbidden`**: 로그인했으나 권한이 없거나(데모의 변경 API 호출, 회원·데모의 회원 관리 API 호출) CSRF·`Origin` 검증에 실패한 상태, 또는 로그인 시도 시 비밀번호는 맞았으나 계정이 `PENDING`/`SUSPENDED`인 상태.
 - **`404 Not Found`**: 존재하지 않는 글 ID 또는 **다른 사용자의 글 ID**로 조회·수정·삭제한 경우(SEC-07, 존재 여부를 드러내지 않기 위해 같은 `404`와 `ARTICLE_NOT_FOUND` 반환). 회원 관리에서도 없는 회원 ID는 `404`.
-- **검사 순서**: 한 요청이 여러 오류에 걸리면 다음 순서로 가장 먼저 걸리는 오류만 돌려준다. ① `Origin`·CSRF(`403 CSRF_INVALID`; Spring Security는 CSRF를 인증보다 먼저 검사하므로 **로그인 전의 토큰 없는 변경 요청도 `401`이 아니라 `403 CSRF_INVALID`다**) → ② 인증(`401`) → ③ 역할(`403 DEMO_READ_ONLY`, `403 ADMIN_REQUIRED`) → ④ 입력 검증(`400`) → ⑤ 대상 조회(`404`) → ⑥ 상태·한도(`409`, `429`). 데모가 남의 글을 삭제하려 해도 `404`가 아니라 `403 DEMO_READ_ONLY`다(SEC-05, SEC-07). 예외 두 가지: 로그인·관리 포트 로그인은 속도 제한(`429`)을 입력 검증(`400`)보다 먼저 검사한다(3.1의 3번). 회원 관리 API의 `400 MEMBER_NOT_MANAGEABLE`(관리자·데모 계정)은 대상을 조회한 뒤에야 알 수 있으므로 `404 MEMBER_NOT_FOUND` 다음에 판단한다.
+- **검사 순서**: 한 요청이 여러 오류에 걸리면 다음 순서로 가장 먼저 걸리는 오류만 돌려준다. ① `Origin`·CSRF(`403 CSRF_INVALID`; Spring Security는 CSRF를 인증보다 먼저 검사하므로 **로그인 전의 토큰 없는 변경 요청도 `401`이 아니라 `403 CSRF_INVALID`다**) → ② 인증(`401`) → ③ 역할(`403 DEMO_READ_ONLY`, `403 ADMIN_REQUIRED`) → ④ 입력 검증(`400`) → ⑤ 대상 조회(`404`) → ⑥ 상태·한도(`409`, `429`). 데모가 남의 글을 삭제하려 해도 `404`가 아니라 `403 DEMO_READ_ONLY`다(SEC-05, SEC-07). 예외 두 가지: 로그인·관리 포트 로그인·가입은 횟수 제한(`429`)을 입력 검증(`400`)보다 먼저 검사한다(3.1의 3번·6번). 회원 관리 API의 `400 MEMBER_NOT_MANAGEABLE`(관리자·데모 계정)은 대상을 조회한 뒤에야 알 수 있으므로 `404 MEMBER_NOT_FOUND` 다음에 판단한다.
 - **이미 로그인한 상태에서 로그인·데모 로그인·가입을 호출하면** 오류로 막지 않는다. 로그인이 성공하면 기존 세션을 버리고 새 세션을 발급하고, 실패하면 기존 세션을 그대로 둔다. 가입은 로그인 여부와 상관없이 처리한다(9장 #2).
 - **데모 계정**: 로그인·데모 로그인·가입·로그아웃은 데모 세션으로 호출해도 변경 API 차단 대상이 아니다. 글 저장·읽음 변경·삭제는 `403 DEMO_READ_ONLY`, 회원 관리 API는 `403 ADMIN_REQUIRED`다. 관리 포트 API는 공개 포트에서 만든 세션을 받지 않으므로 `401 UNAUTHORIZED`다.
 
@@ -163,11 +163,12 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 - **응답 필드 (`data`)**: `GET /api/auth/me`와 동일(`id`, `username`, `name`, `role`, `dailySaveLimit`).
 - **로그인 실패 제한 (SEC-02, 개발자 확정 2026-12-13)**: 15분 동안 같은 계정에서 5회, 같은 IP에서 20회 로그인에 실패하면 그 계정(또는 IP)을 15분 동안 막는다. 모든 수치는 설정값이다. 제한에 걸리면 **맞는 비밀번호로도 `429 LOGIN_RATE_LIMITED`** 를 돌려준다.
   - **없는 아이디에도 똑같이 적용한다**: 존재하지 않는 아이디도 입력한 아이디 기준으로 실패를 세고, 같은 횟수에서 같은 `429`, 같은 `errorCode`·문구로 응답한다. 응답 형식·내용·상태 코드만으로 아이디 존재 여부를 알 수 없어야 한다(SEC-10).
+  - **실패로 세는 것은 `401 INVALID_CREDENTIALS`뿐이다**(개발자 확정 2026-12-13). 빈 입력(`400`), CSRF(`403`), 승인 대기·이용 중지(`403`), 이미 막힌 요청(`429`)은 세지 않는다.
   - 클라이언트 IP는 cloudflared에서 온 요청일 때만 `CF-Connecting-IP`를 믿는다(SEC-02).
 - **상태 코드와 `errorCode`**
   - `200 OK`: 로그인 성공 (세션 ID 재발급)
   - `400 VALIDATION_ERROR`: 빈 입력 등 요청 형식 오류
-  - `401 INVALID_CREDENTIALS`: 아이디 없음 또는 비밀번호 불일치 (**둘을 같은 코드·문구로 응답**, SEC-10)
+  - `401 INVALID_CREDENTIALS`: 아이디 없음 또는 비밀번호 불일치. UTF-8 72바이트를 넘는 비밀번호도 `400`이 아니라 이 응답으로 거절한다(개발자 확정 2026-12-13) (**모두 같은 코드·문구로 응답**, SEC-10)
   - `403 ACCOUNT_PENDING`: 아이디와 비밀번호가 모두 맞으나 승인 대기 상태 (PRD 2장)
   - `403 ACCOUNT_SUSPENDED`: 아이디와 비밀번호가 모두 맞으나 이용 중지 상태 (PRD 2장)
   - `403 CSRF_INVALID`: CSRF 토큰 누락·불일치 또는 `Origin` 검증 실패
@@ -270,6 +271,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   - `409 USERNAME_ALREADY_EXISTS`: 이미 사용 중인 아이디 (`fieldErrors`에 `username` 포함)
   - `429 SIGNUP_TEMPORARILY_UNAVAILABLE`: IP 가입 횟수 제한 또는 승인 대기 인원 상한 초과 (SEC-10)
   - `500 INTERNAL_SERVER_ERROR`
+  - 검사는 CSRF(`403`) → 가입 제한(`429`) → 입력 형식(`400`) → 아이디 중복(`409`) 순이다(개발자 확정 2026-12-13).
 - **성공 예시 (`201 Created`)**
 ```json
 {
@@ -398,9 +400,9 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 
 | 파라미터 | 형식 | 필수 | 제한·기본값 |
 |---|---|---|---|
-| `q` | string | 아니오 | 제목·출처 부분 문자열 검색, 최대 100자 (`%`·`_` 서버 이스케이프) |
+| `q` | string | 아니오 | 제목·출처 부분 문자열 검색, 최대 100자 (`%`·`_` 서버 이스케이프). 빈 문자열이나 공백뿐이면 없는 것으로 보고 검색하지 않는다 |
 | `readStatus` | string | 아니오 | `ALL`(기본) / `UNREAD` / `READ` |
-| `tag` | string | 아니오 | 단일 AI 태그 정확 일치, 최대 30자(PRD 6.3). 넘으면 `400 VALIDATION_ERROR` |
+| `tag` | string | 아니오 | 단일 AI 태그 정확 일치, 최대 30자(PRD 6.3). 넘으면 `400 VALIDATION_ERROR`. 빈 문자열이나 공백뿐이면 없는 것으로 보고 거르지 않는다 |
 | `page` | number | 아니오 | 0 이상 정수, 기본 `0` |
 | `size` | number | 아니오 | 1~50 정수, 기본 `20` |
 
@@ -456,8 +458,8 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | `summaryStatus` | string | 아니오 | `WAITING` / `PENDING` / `PROCESSING` / `COMPLETED` / `FAILED` / `NOT_AVAILABLE` |
 | `summaryType` | string | 아니오 | `AI` / `META_DESCRIPTION` / `EXCERPT` / `NONE`. 수집이 끝나지 않았거나 실패한 글도 `NONE`이므로, 화면은 `extractStatus`가 `COMPLETED`일 때만 요약 종류를 보여 준다(FR-06) |
 | `summaryPartial` | boolean | 아니오 | 본문 앞부분 기반 AI 요약 여부 (`true`이면 화면에 "앞부분 기반 요약" 표시) |
-| `summaryLines` | string[] | 예 | AI 요약 핵심 3줄(일반 텍스트, `summaryType == AI`일 때만 값 있음) |
-| `fallbackSummary` | string | 예 | 대체 요약(일반 텍스트, 메타 설명 또는 본문 발췌) |
+| `summaryLines` | string[] | 아니오 | AI 요약 핵심 3줄(일반 텍스트). `summaryType`이 `AI`가 아니면 빈 배열 `[]` |
+| `fallbackSummary` | string | 예 | 대체 요약(일반 텍스트, 메타 설명 또는 본문 발췌). 없으면 `null`이고 안내 문구는 화면이 정한다 |
 | `tags` | string[] | 아니오 | AI 요약 완료 글의 키워드 전체(최대 5개, 30자를 넘는 키워드는 제외되므로 0개일 수 있음), 그 외 빈 배열 `[]` |
 | `contentHtml` | string | 예 | Jsoup Safelist로 정제된 본문 HTML (이미지 없음, 수집 전·실패 시 `null`) |
 | `contentTruncated` | boolean | 아니오 | 정제 본문이 200,000자 상한을 넘어 잘렸는지 여부 (PRD 6.2) |
@@ -542,7 +544,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 - **근거**: PRD 2장, FR-15, SEC-09
 - **응답 필드 (`data`)**
   - `pendingMembers`: 승인 대기 회원 배열 (최신 신청순)
-  - `members`: 승인됨·이용 중지 회원 배열. **관리자·데모 계정은 포함하지 않는다**(개발자 확정 2026-12-13)
+  - `members`: 승인됨·이용 중지 회원 배열 (최신 신청순). **관리자·데모 계정은 포함하지 않는다**(개발자 확정 2026-12-13)
   - 각 항목 필드: `id`(number), `name`(string), `username`(string), `status`(`PENDING`/`APPROVED`/`SUSPENDED`), `appliedAt`(ISO-8601). PRD FR-15가 정한 값만 담는다
 - **상태 코드**: `200 OK`, `401 UNAUTHORIZED`, `403 ADMIN_REQUIRED`, `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
@@ -717,7 +719,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 |---|---|---|
 | `countsByTypeAndStatus` | object | 작업 유형(`EXTRACT`, `SUMMARIZE`)별 작업 상태(`PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`, `CANCELLED`) 개수. **`PENDING`에는 이용 중지 회원의 작업을 포함하지 않는다**(PRD 7.3: 대기와 따로 센다) |
 | `pausedBySuspensionCounts` | object | 이용 중지된 회원의 `PENDING` 작업 수를 작업 유형(`EXTRACT`, `SUMMARIZE`)별로 센 값. 다시 허용하면 `PENDING`으로 다시 세어진다(PRD 4.3). 값이 없는 유형도 `0`으로 내린다 |
-| `failedCountsByErrorType` | object | 5.2의 오류 유형별 실패 개수 |
+| `failedCountsByErrorType` | object | `FAILED`로 끝난 작업의 오류 유형별 개수. 5.2의 14종을 모두 담고 없는 유형도 `0`으로 내린다 |
 | `circuitBreaker` | object | `open`(boolean), `openUntil`(ISO-8601, 열려 있지 않으면 `null`) |
 
 - **상태 코드**: `200 OK`, `401 UNAUTHORIZED`, `500 INTERNAL_SERVER_ERROR`
@@ -746,9 +748,20 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
       "SUMMARIZE": 2
     },
     "failedCountsByErrorType": {
+      "INVALID_URL": 0,
       "SSRF_BLOCKED": 1,
+      "UNSUPPORTED_CONTENT_TYPE": 0,
+      "RESPONSE_TOO_LARGE": 0,
+      "HTTP_4XX": 0,
+      "HTTP_429": 0,
+      "HTTP_5XX": 0,
+      "HTTP_408": 0,
+      "NETWORK_ERROR": 0,
+      "PARSE_FAILED": 0,
       "EMPTY_CONTENT": 1,
-      "MODEL_TIMEOUT": 1
+      "MODEL_TIMEOUT": 1,
+      "MODEL_ERROR": 0,
+      "MODEL_INVALID_OUTPUT": 0
     },
     "circuitBreaker": {
       "open": false,
@@ -826,7 +839,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 
 ### 5.2 실패 유형(`errorType`, PRD 4.6)의 노출 범위
 
-- **관리 포트 (`GET /internal/jobs/status`)**: PRD 4.6의 오류 유형 15종 전체 집계 노출 (`INVALID_URL`, `SSRF_BLOCKED`, `UNSUPPORTED_CONTENT_TYPE`, `RESPONSE_TOO_LARGE`, `HTTP_4XX`, `HTTP_429`, `HTTP_5XX`, `HTTP_408`, `NETWORK_ERROR`, `PARSE_FAILED`, `EMPTY_CONTENT`, `MODEL_TIMEOUT`, `MODEL_ERROR`, `MODEL_INVALID_OUTPUT`, `CANCELLED_BY_DELETE`).
+- **관리 포트 (`GET /internal/jobs/status`)**: PRD 4.6의 오류 유형 가운데 `FAILED`로 끝나는 14종의 집계 노출 (`INVALID_URL`, `SSRF_BLOCKED`, `UNSUPPORTED_CONTENT_TYPE`, `RESPONSE_TOO_LARGE`, `HTTP_4XX`, `HTTP_429`, `HTTP_5XX`, `HTTP_408`, `NETWORK_ERROR`, `PARSE_FAILED`, `EMPTY_CONTENT`, `MODEL_TIMEOUT`, `MODEL_ERROR`, `MODEL_INVALID_OUTPUT`). `CANCELLED_BY_DELETE`는 실패가 아니라 `CANCELLED`로 끝나므로 이 집계에 넣지 않고 `countsByTypeAndStatus`의 `CANCELLED`로 센다.
 - **공개 포트 (목록·읽기 API)**: 내부망 구성이나 차단 세부 원인이 드러나지 않도록 `errorType` 원본을 노출하지 않고 `extractStatus: "FAILED"` / `summaryStatus: "FAILED"` 상태만 전달한다.
 
 ---
@@ -904,9 +917,9 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 
 ---
 
-## 9. 전체 대조에서 나와 확정한 항목
+## 9. 전체 대조와 PR 검수에서 나와 확정한 항목
 
-PRD와 8장의 값만으로 답이 정해지지 않던 6건이다. 2026-12-13에 개발자가 확정했고 본문에 반영했다.
+PRD와 8장의 값만으로 답이 정해지지 않던 항목이다(1~6번은 전체 대조, 7~11번은 PR #28 검수). 2026-12-13에 개발자가 확정했고 본문에 반영했다.
 
 | # | 정한 것 | 확정 | 반영한 곳 |
 |---|---|---|---|
@@ -916,3 +929,8 @@ PRD와 8장의 값만으로 답이 정해지지 않던 6건이다. 2026-12-13에
 | 4 | 이용 중지 회원의 글에 수동 요약 실행 | `202`와 `paused: true` (PRD 4.3) | 4.2 21번 |
 | 5 | 관리자가 아닌 계정의 관리 포트 로그인 | `401 INVALID_CREDENTIALS` (PRD SEC-06) | 4.1 18번 |
 | 6 | 이미 요약이 끝난 글의 수동 요약 | 허용. 새 `MANUAL` 작업을 만든다 (PRD 4.3) | 4.2 21번 |
+| 7 | 로그인할 때 72바이트 초과 비밀번호, 실패로 세는 범위 | `401 INVALID_CREDENTIALS`로 거절. 실패 횟수에는 `401 INVALID_CREDENTIALS`만 센다 | 3.1 3번, 4.1 18번 |
+| 8 | 가입 검사 순서 | CSRF → 가입 제한(`429`) → 입력 형식(`400`) → 아이디 중복(`409`) | 1.5, 3.1 6번 |
+| 9 | 값이 없을 때의 표현과 회원 목록 순서 | `summaryLines`는 `[]`, `fallbackSummary`는 `null`, 빈 `q`·`tag`는 없는 것으로 봄, `members`는 최신 신청순 | 3.2 8번·읽기 API, 3.3 12번 |
+| 10 | 오류 유형별 실패 개수 | 실패로 끝나는 14종을 0건까지 모두 내리고 `CANCELLED_BY_DELETE`는 뺀다 | 4.2, 5.2 |
+| 11 | 관리 포트에 로그인한 채 다시 로그인 | 막지 않는다. 공개 포트와 같이 새 세션을 발급한다 | 4.1 18번 |
