@@ -21,6 +21,7 @@
 | `docs/DEVLOG.md` | 단계 기록 | 초안은 Antigravity(Claude가 보낸 사실 목록으로, `AGENTS.md` 4절 "메인 worktree 문서 초안"), Claude가 diff로 확인. Antigravity를 쓸 수 없으면 `doc-writer` 에이전트 |
 | `docs/HANDOFF.md` | 인수인계 메모(지금 상태만). **git에 올리지 않는 로컬 파일**(`.gitignore`, 2026-12-12 결정) | Claude 메인 세션이 직접. 인수인계 중에는 Antigravity(`AGENTS.md` 6절) |
 | `docs/ANTIGRAVITY-NOTES.md`, `docs/RECOVERY_RUNBOOK.md`, `README.md` | 기록·인수인계 | `doc-writer` 에이전트 |
+| `docs/mockups/` | 확정한 HTML 화면 시안(DP-07, Task 074). 프론트 구현의 화면 기준이며, PRD와 다르면 PRD를 따른다 | 초안은 Antigravity. 바꾸려면 개발자 확정이 필요하다 |
 | `docs/guides/` | 사용자가 요청한 설명·학습 문서. 근거 문서가 아니다 | 요청받은 에이전트(Antigravity가 초안을 쓰면 Claude가 검수) |
 
 ## 갱신 규칙
