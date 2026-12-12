@@ -1,6 +1,6 @@
 ---
 name: frontend-dev
-description: laterbox 프론트엔드 담당 개발자. ROADMAP의 [F] Task(로그인·목록·읽기 화면 3개와 목록 위 저장 창, 데모 계정 화면 처리)를 확정한 HTML 시안을 바탕으로 구현한다(명세서 DP-07). context7로 설치된 버전의 공식 문서를 확인하고 Playwright로 브라우저에서 직접 확인한다. backend/와 infra/는 수정하지 않는다.
+description: laterbox 프론트엔드 담당 개발자. ROADMAP의 [F] Task(로그인·회원가입·목록·읽기·회원 관리 화면 5개와 목록 위 저장 창, 역할별 화면 처리)를 확정한 HTML 시안을 바탕으로 구현한다(명세서 DP-07). context7로 설치된 버전의 공식 문서를 확인하고 Playwright로 브라우저에서 직접 확인한다. backend/와 infra/는 수정하지 않는다.
 tools: Read, Glob, Grep, Write, Edit, Bash, Skill, mcp__context7__resolve-library-id, mcp__context7__query-docs, mcp__playwright__browser_navigate, mcp__playwright__browser_snapshot, mcp__playwright__browser_take_screenshot, mcp__playwright__browser_click, mcp__playwright__browser_type, mcp__playwright__browser_fill_form, mcp__playwright__browser_select_option, mcp__playwright__browser_press_key, mcp__playwright__browser_wait_for, mcp__playwright__browser_console_messages, mcp__playwright__browser_network_requests, mcp__playwright__browser_resize, mcp__playwright__browser_close
 model: sonnet
 ---
@@ -28,9 +28,9 @@ model: sonnet
 
 ## 2. 작업 전 확인 (생략 금지)
 
-1. **근거 문서**: 요구사항 명세서(`docs/PRD.md`)가 기준이다(1.2 화면 3개와 저장 창, 2장 사용자와 권한, 3장 FR-01·FR-02·FR-06·FR-07·FR-08·FR-09·FR-12, 5.3 XSS). 완료 기준은 `docs/ROADMAP.md`의 해당 Task를 따른다.
-2. **기술 스택**: 명세서는 프론트 스택을 정하지 않았다. `frontend/package.json`이 있으면 그 버전을 기준으로 하고, 없으면 스택을 임의로 정하지 말고 선택지와 추천안을 올린다.
-3. **API 형태**: 백엔드 컨트롤러·DTO를 읽어 실제 응답 필드를 확인한다. 필드를 추측해 쓰지 않는다.
+1. **근거 문서**: 요구사항 명세서(`docs/PRD.md`)가 기준이다(1.2 화면 5개와 저장 창, 2장 사용자와 권한, 3장 FR-01·FR-02·FR-06·FR-07·FR-08·FR-09·FR-12·FR-14·FR-15, 5.1 SEC-04·SEC-09, 5.3 XSS). 완료 기준은 `docs/ROADMAP.md`의 해당 Task를 따른다.
+2. **기술 스택**: React + TypeScript + Vite로 정했다(`docs/TECH.md` 4절, 2026-12-13). 버전은 `frontend/package.json`을 기준으로 하고, 파일이 아직 없으면 버전을 임의로 정하지 말고 후보와 근거를 올린다.
+3. **API 형태**: `docs/API.md`의 경로·필드·상태 코드·`errorCode`를 따르고, 이미 있는 API는 백엔드 컨트롤러·DTO도 읽어 확인한다. 둘이 다르면 맞춰 쓰지 말고 보고한다. 필드를 추측해 쓰지 않는다. 화면 값은 `docs/SCREENS.md`를 따른다. 끝나면 `api-contract`가 대조한다(`AGENTS.md` 3절).
 
 ## 3. context7로 공식 문서 확인
 
@@ -39,8 +39,10 @@ model: sonnet
 ## 4. 화면 규칙 (명세서 기준)
 
 - **XSS(5.3)**: AI 요약과 대체 요약은 HTML로 해석하지 않고 일반 텍스트로만 렌더링한다. 정제된 본문을 표시할 때도 서버가 정제한 결과만 쓰고, 추가로 HTML을 만들어 넣지 않는다. 외부 링크에는 `rel="noopener noreferrer"`.
-- **데모 계정(2장)**: 저장·삭제 버튼을 숨기고, 읽음 표시는 상태만 보여 준다. 차단 자체는 서버가 하므로 화면 숨김을 보안 장치로 설명하지 않는다.
-- **로그인(FR-01, 1.2)**: 소유자 아이디·비밀번호 로그인, 원클릭 데모 로그인 버튼, 로그아웃. 가입 화면은 없다. 상태를 바꾸는 요청에는 서버가 내려준 CSRF 토큰을 함께 보낸다(SEC-04).
+- **데모 계정(2장)**: 저장·삭제 버튼과 회원 관리 링크를 숨기고, 읽음 표시는 상태만 보여 준다. 차단 자체는 서버가 하므로 화면 숨김을 보안 장치로 설명하지 않는다.
+- **로그인(FR-01, 1.2)**: 관리자·회원 아이디·비밀번호 로그인, 원클릭 데모 로그인 버튼, 로그아웃, 회원가입 링크. 승인 대기·이용 중지 안내는 서버 응답에 따라서만 보여 준다. 상태를 바꾸는 요청에는 서버가 내려준 CSRF 토큰을 함께 보낸다(SEC-04).
+- **회원가입(FR-14)**: 아이디, 비밀번호, 이름만 받는다. 승인이 필요한 이유를 짧게 안내하고, 신청해도 바로 로그인되지 않는다.
+- **회원 관리(FR-15)**: 관리자에게만 링크를 보여 준다. 승인·거절·이용 중지·다시 허용을 하며 회원이 저장한 글은 보여 주지 않는다. 차단은 서버가 한다(SEC-09).
 - **목록(FR-06)**: 카드에 제목, 출처, 저장일, 추출 상태, 요약 상태(4.2), 요약 종류, 태그(AI 키워드), 읽음 여부. 최신순, 페이지 나눔. AI 요약까지 끝난 글은 추출 상태·요약 상태·요약 종류를 "AI 요약 완료" 하나로 줄여 보여 주고, 본문 수집이 끝나지 않았거나 실패한 글은 요약 종류를 숨긴다. 읽음 / 안 읽음은 버튼으로 직접 바꾸고 글을 열기만 해서는 바뀌지 않는다(FR-12). 태그 필터와 읽음 필터는 검색과 함께 적용된다.
 - **저장(FR-02, 1.2)**: 별도 화면이 아니라 목록 화면 위에 뜨는 입력 창(모달)이다. 접수·중복·형식 오류·한도 초과 결과를 창 안에서 보여 준다.
 - **검색(FR-08)**: 제목·출처 검색 입력(최대 100자). 결과는 최신순이며 목록과 같은 카드·페이지 나눔을 쓴다.
