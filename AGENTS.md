@@ -40,12 +40,12 @@ Claude와 Antigravity가 같은 기준으로 쓰도록 여기에 둔다. `.claud
 |---|---|---|
 | 개발자 | 설계·검증·핵심 판단, 테스트 시나리오 확정(DP-06), 초기 세팅(DP-11), 승인 | — |
 | Claude Code (메인 세션) | 지휘: 계획, 서브에이전트·Antigravity에 작업 위임, 결과 확인, 사용자 보고. 구현·기록·검수 결과 처리는 직접 하지 않고 맡긴다(2026-12-12 사용자 결정, 메인 컨텍스트 절약). 맡길 곳이 없거나 몇 줄짜리 수정이면 직접 한다 | 사용자 승인 없는 실행 |
-| Claude 서브에이전트 | `backend-dev`(백엔드), `frontend-dev`(프론트), `infra-dev`(운영), `doc-writer`(기록), `roadmap-writer`(로드맵), `api-contract`(API 계약 작성과 구현 대조), `review-handler`(검수 결과 처리·`docs/REVIEW.md` 기록, 5절) — 정의는 `.claude/agents/` | 맡은 작업 공간 밖 수정, 리뷰 |
-| Antigravity CLI | 읽기 검수(Claude 결과물 리뷰), 문서 초안(`docs/DEVLOG.md`, 사용자가 맡긴 `docs/guides/` 문서. 4절 "메인 worktree 문서 초안"), 자잘한 작업(조사, 단순 수정), Claude 할당량 소진 시 작업 이어받기(6절) | 리뷰하면서 코드 고치기(DP-05), 위임 범위 밖 작업 |
+| Claude 서브에이전트 | `backend-dev`(백엔드), `frontend-dev`(프론트), `infra-dev`(운영), `doc-writer`(기록), `roadmap-writer`(로드맵), `api-contract`(API 계약 문서 작성·수정), `review-handler`(검수 결과 처리·`docs/REVIEW.md` 기록, 5절) — 정의는 `.claude/agents/` | 맡은 작업 공간 밖 수정, 리뷰 |
+| Antigravity CLI | 읽기 검수(Claude 결과물 리뷰), API 계약 대조(`api-contract`), 문서 초안(`docs/DEVLOG.md`, 사용자가 맡긴 `docs/guides/` 문서. 4절 "메인 worktree 문서 초안"), 자잘한 작업(조사, 단순 수정), Claude 할당량 소진 시 작업 이어받기(6절) | 리뷰하면서 코드 고치기(DP-05), 위임 범위 밖 작업 |
 
 - Antigravity가 구현한 부분은 Claude가 리뷰한다(9.1).
 - 리뷰어는 코드를 고치지 않는다. 지적만 하고, 반영은 구현 담당이 한다(DP-05).
-- **API 계약 대조(2026-12-13 사용자 결정).** API를 만들거나 바꾼 Task, 화면에 API를 연결한 Task는 커밋 전에 `api-contract`가 `docs/API.md`와 대조한다. 어긋난 곳은 구현 담당이 고치고 다시 대조한다. 계약을 바꿔야 하면 개발자가 확정한 뒤 `docs/API.md`를 먼저 고친다. Antigravity가 API를 구현했을 때도 같다. 이 대조는 PR 검수(5절)를 대신하지 않는다.
+- **API 계약 대조(2026-12-13 사용자 결정).** API를 만들거나 바꾼 Task, 화면에 API를 연결한 Task는 커밋 전에 `docs/API.md`와 대조한다. **대조는 Antigravity의 `api-contract`(`.agents/agents/api-contract.md`, 모델 Gemini 4 Neon (High))가 맡고**, `docs/API.md` 작성·수정은 Claude의 `api-contract`(`.claude/agents/api-contract.md`)가 맡는다. Antigravity가 구현한 API는 Claude의 `api-contract`가 대조한다(자기 구현을 스스로 대조하지 않는다). 어긋난 곳은 구현 담당이 고치고 다시 대조한다. 계약을 바꿔야 하면 개발자가 확정한 뒤 `docs/API.md`를 먼저 고친다. 이 대조는 PR 검수(5절)를 대신하지 않는다.
 
 ## 4. 작업 공간 (git worktree, DP-03)
 

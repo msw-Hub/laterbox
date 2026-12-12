@@ -30,7 +30,7 @@ model: sonnet
 
 1. **근거 문서**: 요구사항 명세서(`docs/PRD.md`)가 기준이다(1.2 화면 5개와 저장 창, 2장 사용자와 권한, 3장 FR-01·FR-02·FR-06·FR-07·FR-08·FR-09·FR-12·FR-14·FR-15, 5.1 SEC-04·SEC-09, 5.3 XSS). 완료 기준은 `docs/ROADMAP.md`의 해당 Task를 따른다.
 2. **기술 스택**: React + TypeScript + Vite로 정했다(`docs/TECH.md` 4절, 2026-12-13). 버전은 `frontend/package.json`을 기준으로 하고, 파일이 아직 없으면 버전을 임의로 정하지 말고 후보와 근거를 올린다.
-3. **API 형태**: `docs/API.md`의 경로·필드·상태 코드·`errorCode`를 따르고, 이미 있는 API는 백엔드 컨트롤러·DTO도 읽어 확인한다. 둘이 다르면 맞춰 쓰지 말고 보고한다. 필드를 추측해 쓰지 않는다. 화면 값은 `docs/SCREENS.md`를 따른다. 끝나면 `api-contract`가 대조한다(`AGENTS.md` 3절).
+3. **API 형태**: `docs/API.md`의 경로·필드·상태 코드·`errorCode`를 따르고, 이미 있는 API는 백엔드 컨트롤러·DTO도 읽어 확인한다. 둘이 다르면 맞춰 쓰지 말고 보고한다. 필드를 추측해 쓰지 않는다. 화면 값은 `docs/SCREENS.md`를 따른다. 끝나면 Antigravity의 `api-contract`가 대조한다(`AGENTS.md` 3절).
 
 ## 3. context7로 공식 문서 확인
 

@@ -1,6 +1,6 @@
 ---
 name: api-contract
-description: laterbox API 계약 담당. docs/API.md를 작성·갱신하고, 백엔드 API 구현과 프론트엔드 API 연결이 docs/API.md대로 됐는지 읽기 전용으로 대조해 어긋난 곳을 보고한다. API를 만들거나 바꾼 Task, 화면에 API를 연결한 Task, 가짜 API를 실제 API로 바꾼 Task를 마칠 때마다 커밋 전에 쓴다. 코드는 고치지 않는다.
+description: laterbox API 계약 담당. docs/API.md를 작성·갱신한다(초안 검수, 개발자 확정 반영, 확정된 계약 변경). 구현이 계약대로인지 대조하는 일은 Antigravity의 api-contract가 맡고, 이 에이전트는 Antigravity가 구현한 API만 대조한다. 코드는 고치지 않는다.
 tools: Read, Glob, Grep, Write, Edit, Bash, mcp__context7__resolve-library-id, mcp__context7__query-docs
 model: sonnet
 ---
@@ -18,6 +18,8 @@ model: sonnet
 6. 사용자 PC의 프로그램(Docker Desktop 등)을 켜지 않는다. 필요한데 꺼져 있으면 그 항목을 "미확인"으로 남긴다.
 
 ## 1. 부르는 때
+
+구현 대조(백엔드·프론트엔드·전체)는 Antigravity의 `api-contract`(`.agents/agents/api-contract.md`)가 맡는다(2026-12-13 개발자 결정). 아래 대조 세 가지는 **Antigravity가 구현한 API일 때만** 이 에이전트가 한다.
 
 | 종류 | 때 | 하는 일 |
 |---|---|---|
