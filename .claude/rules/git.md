@@ -37,6 +37,10 @@
 2. 작업 단위로 커밋한다.
 3. `develop` 대상 PR을 연다(원격 저장소 연결 후). 테스트가 통과해야 병합한다.
 4. **Squash merge**로 병합한다. `develop` 이력은 기능 단위 커밋 하나씩 남는다. 브랜치 삭제는 별도로 요청받은 경우에만 한다.
+5. 병합이 끝나면 **항상** 메인 worktree를 최신 `develop`으로 맞춘다(2026-12-13 사용자 결정, 따로 허락받지 않는다). 커밋 안 된 변경이 있으면 멈추고 알린다.
+   - `git fetch origin` → `git switch develop` → `git merge --ff-only origin/develop`
+   - `infra/scripts/roadmap-view.ps1 -NoOpen`으로 로드맵 페이지(`docs/roadmap.html`, git 미추적)를 다시 만든다. 이 페이지는 자동으로 바뀌지 않는다.
+   - `docs/HANDOFF.md`를 병합 후 상태로 고친다.
 
 **배포 (develop → main)**
 1. `develop`이 개발 PC에서 기동되고 테스트가 통과하며 해당 단계의 완료 기준(ROADMAP)을 만족하면 `main` 대상 PR을 연다.
