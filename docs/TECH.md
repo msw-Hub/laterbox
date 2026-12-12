@@ -1,0 +1,97 @@
+# TECH: 버전 표와 설계 결정
+
+이 문서는 laterbox가 쓰는 라이브러리·도구의 버전과, PRD에 없는 설계 결정을 적는다. 정하기·고정하기·확인하기 규칙은 `.claude/rules/versions.md`, 문서 우선순위는 `.claude/rules/docs.md`를 따른다.
+
+- 작성: 2026-12-13, ROADMAP Task 095(백엔드)
+- 확인일: 아래 표의 값은 모두 2026-12-13에 확인했다
+- 상태: 백엔드는 개발자 선정 완료. 프론트엔드는 Task 074에서 정한 뒤 채운다(4절)
+- **아직 이 조합으로 프로젝트를 빌드하거나 띄워 보지 않았다.** 실제 확인은 Task 020에서 한다
+
+---
+
+## 1. 백엔드
+
+### 1.1 기반
+
+| 항목 | 버전 | Boot BOM 관리 | 호환 조건 | 근거 |
+|---|---|---|---|---|
+| Java | 17 (LTS) | — | Spring Boot 4.2.0의 최소 버전(17~27 지원) | [Spring Boot 시스템 요구사항](https://docs.spring.io/spring-boot/system-requirements.html) |
+| Spring Boot | 4.2.0 | — | Java 17 이상, Gradle 8.14 이상 또는 9.x | 위와 같음, context7 `/websites/spring_io_spring-boot` |
+| Gradle (wrapper) | 9.9.4 | — | 실행에 JVM 17~27 필요 | [Gradle 호환표](https://docs.gradle.org/current/userguide/compatibility.html), context7 `/websites/gradle_current_userguide`. start.spring.io가 Boot 4.2.0 프로젝트에 넣는 버전 |
+| `io.spring.dependency-management` 플러그인 | 1.1.7 | — | — | start.spring.io 생성 결과 |
+
+- 개발 PC의 JDK는 Amazon Corretto 17.0.21.1이다(`C:\JDK\jdk-17`). Gradle toolchain은 17로 고정한다.
+- 노트북 서버에서는 컨테이너 이미지 안의 Java를 쓴다. 백엔드 실행 이미지(Java 17)는 이미지를 만드는 Task에서 정해 3절에 추가한다.
+
+### 1.2 Spring Boot BOM이 관리하는 라이브러리
+
+버전을 직접 적지 않는다. 아래 버전은 Boot 4.2.0 BOM에서 읽은 참고 값이다(근거: `spring-boot-dependencies-4.2.0.pom`, Maven Central).
+
+| 용도 | 의존성 | BOM의 버전 |
+|---|---|---|
+| 웹 API | `spring-boot-starter-webmvc` | Spring Framework 7.1.0, Tomcat 11.0.27 |
+| 인증·세션·CSRF | `spring-boot-starter-security` | Spring Security 7.2.0 |
+| 입력 검증 | `spring-boot-starter-validation` | — |
+| DB 접근 (글·사용자) | `spring-boot-starter-data-jpa` | Hibernate 7.4.15.Final |
+| DB 접근 (작업 큐·일일 한도) | `spring-boot-starter-jdbc` (`JdbcClient`) | Spring Framework 7.1.0 |
+| DB 마이그레이션 | `spring-boot-starter-flyway`, `flyway-database-postgresql` | Flyway 12.11.0 |
+| DB 드라이버 | `postgresql` | 42.7.14 |
+| 통합 테스트 DB | `spring-boot-testcontainers`, `testcontainers-junit-jupiter`, `testcontainers-postgresql` | Testcontainers 2.0.5 |
+| 테스트 | 위 스타터별 `-test` 스타터 | JUnit 6.1.3, Mockito 5.24.0, AssertJ 3.27.7 |
+
+### 1.3 BOM 밖 라이브러리
+
+버전은 `backend/gradle/libs.versions.toml` 한 곳에만 적는다(Task 020).
+
+| 라이브러리 | 버전 | Boot BOM 관리 | 호환 조건 | 용도 | 근거 |
+|---|---|---|---|---|---|
+| OkHttp (`com.squareup.okhttp3:okhttp`) | 5.5.1 | 아니요 | Java 8 이상 | 외부 URL 수집(SafeHttpClient, PRD 5.2) | [변경 기록](https://github.com/square/okhttp/blob/master/CHANGELOG.md), Maven Central |
+| jsoup (`org.jsoup:jsoup`) | 1.24.1 | 아니요 | Java 8 이상 | HTML 파싱·정제(PRD 5.2 SSRF-10, 5.3) | [jsoup 소식](https://jsoup.org/news/), Maven Central |
+| MockWebServer (`com.squareup.okhttp3:mockwebserver3`) | 5.5.1 (OkHttp와 같게) | 아니요 | Java 8 이상 | 테스트 전용. 외부 응답 흉내 | Maven Central |
+
+## 2. 선정 이유와 설계 결정 (2026-12-13, 개발자 결정)
+
+| 결정 | 이유 | 고르지 않은 것 |
+|---|---|---|
+| Spring Boot 4.2.0 | 안정 버전 중 최신이고 start.spring.io의 기본값이다. 새 프로젝트라 옮겨 올 코드가 없다 | 4.1.3. 4.2.0에서 막히면 먼저 내려 볼 후보다. 4.x로 1시간 안에 띄우지 못하면 3.x로 바꾼다(PRD 12장) |
+| Java 17 | 개발자가 쓰던 버전이고 위 조합의 최소 조건을 모두 만족한다 | Java 25. 17은 최소 버전이라 나중에 Spring Boot를 크게 올리면 Java도 올려야 할 수 있다. 가상 스레드(Java 21 이상)는 쓸 수 없지만 PRD에 요구사항이 없다 |
+| JPA와 `JdbcClient` 함께 | 글·사용자는 JPA로, 작업 큐와 일일 한도는 SQL이 그대로 보이는 `JdbcClient`로 쓴다. 작업 큐와 일일 한도는 개발자가 직접 설명할 코드다(PRD 1.3) | JPA만 사용 |
+| 통합 테스트 DB는 Testcontainers | 테스트마다 깨끗한 DB를 띄웠다 지워 개발 데이터와 섞이지 않는다. 개발 PC의 Docker Desktop이 켜져 있어야 한다 | Compose의 `db` 서비스 |
+| Lombok은 쓰지 않음 | 요청·응답 객체는 Java `record`로 충분하다. 필요해지면 그때 다시 정한다 | Lombok |
+| Ollama 호출에 라이브러리를 추가하지 않음 | Spring의 `RestClient`로 호출할 수 있다 | 별도 클라이언트 라이브러리 |
+
+### 구현할 때 주의할 점
+
+1. **JPA와 `JdbcClient`를 한 트랜잭션에서 섞을 때**: JPA 변경분은 바로 DB로 나가지 않을 수 있다. 같은 트랜잭션에서 `JdbcClient`로 그 값을 읽거나 참조하기 전에 JPA 변경분을 먼저 내보내야(flush) 한다.
+2. **OkHttp 5.5.0에서 `Dns` API가 바뀌었다**: `newCall`이 새로 생겼다. 5.5.1 소스를 보면 `lookup`만 구현한 커스텀 `Dns`는 기본 `newCall`이 그 `lookup`을 부르므로 SSRF-04 방식은 그대로 쓸 수 있다. `newCall`을 다른 `Dns`로 넘기는 구조(Kotlin 위임 등)로 만들면 주소 검사를 건너뛸 수 있으니 쓰지 않는다. 실제 차단은 3단계 SSRF 테스트로 확인한다.
+3. **OkHttp와 Kotlin 표준 라이브러리**: OkHttp는 Kotlin 표준 라이브러리를 함께 가져온다. Boot BOM도 Kotlin 버전(2.4.21)을 관리하므로 실제로 쓰이는 버전을 Task 020에서 `dependencyInsight`로 확인한다.
+
+## 3. Docker 이미지
+
+`latest`를 쓰지 않고 태그를 고정한다.
+
+| 이미지 | 태그 | 용도 | 근거 |
+|---|---|---|---|
+| `postgres` | 18.7 | DB, Testcontainers 테스트 DB(같은 태그) | Docker Hub. PostgreSQL 19도 나왔지만 Flyway 12.11.0이 검증한 최신 버전은 18이다(context7 `/flyway/flyway`, Flyway 12.11.0 소스). 18 지원 종료는 2030-11-14([endoflife.date](https://endoflife.date/postgresql)) |
+| `ollama/ollama` | 0.40.21 | 로컬 LLM | 0단계에서 모델 속도를 잰 버전(`infra/stage0/ollama/compose.yaml`, DEVLOG Task 012) |
+| `cloudflare/cloudflared` | 2026.12.0 | 공개 통로 | 0단계에서 동작 확인(`infra/stage0/compose.yaml`, DEVLOG Task 008) |
+| `tailscale/tailscale` | v1.104.7 | 관리 통로 | 0단계에서 동작 확인(`infra/stage0/compose.yaml`, DEVLOG Task 009) |
+
+- 0단계 시험에만 쓴 이미지: `nginx:1.30.9-alpine`, `busybox:1.38.0`, `curlimages/curl:8.24.0`. 본 서비스에는 쓰지 않는다.
+- 백업 컨테이너(postgres 클라이언트 + `age`)의 버전은 7단계 백업 Task에서 정한다.
+
+## 4. 프론트엔드 (미정)
+
+참고 사이트를 조사한 뒤 정한다(PRD 12장, ROADMAP Task 074).
+
+| 정할 것 | 시점 |
+|---|---|
+| 프레임워크, 빌드 도구, 가짜 API 방식, 배포할 때 화면을 제공하는 방식 | Task 074 |
+| 라이브러리의 정확한 버전 | Task 076(화면 구현 시작). 먼저 고정하면 구현할 때 이미 오래된 버전이 된다 |
+
+## 5. 아직 정하지 않은 것
+
+| 항목 | 내용 | 정할 때 |
+|---|---|---|
+| 본문을 고르는 방법 | 페이지에서 메뉴·광고를 빼고 본문만 찾는 방법이 PRD와 ROADMAP에 없다. 후보 Readability4j는 마지막 버전(1.0.8)이 2021년에 나왔다 | 4단계 전 (Task 055·056) |
+| Actuator 사용 여부 | 관리 포트를 확인하는 방법(R-38)과 함께 정한다 | Task 027 전 |
