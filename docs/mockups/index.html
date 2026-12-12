@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>laterbox 화면 시안 모음</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <span class="site-brand">laterbox 화면 시안</span>
+      <span class="status-quiet">Task 074 · 확정 시안 (2026-12-13)</span>
+    </div>
+  </header>
+
+  <main id="main-content" class="page-main">
+    <p style="margin-top: 0; color: var(--color-text-secondary); font-size: var(--text-sm);">
+      브라우저에서 바로 열어 화면 배치와 상태별 표시를 확인하는 시안입니다.
+      각 화면 맨 아래의 <strong>시안 도구</strong>에서 상태와 소유자·데모 보기를 바꿀 수 있으며,
+      아래 링크로 특정 상태를 바로 열 수도 있습니다.
+    </p>
+
+    <section class="index-section" aria-labelledby="sec-login">
+      <h2 id="sec-login">1. 로그인 (login.html)</h2>
+      <p>아이디·비밀번호 로그인 폼과 원클릭 데모 로그인. 가입, 비밀번호 찾기, 소셜 로그인 없음.</p>
+      <ul class="index-links">
+        <li><a href="login.html?state=default">기본</a></li>
+        <li><a href="login.html?state=submitting">로그인 중</a></li>
+        <li><a href="login.html?state=error">로그인 실패</a></li>
+      </ul>
+    </section>
+
+    <section class="index-section" aria-labelledby="sec-list">
+      <h2 id="sec-list">2. 목록 (list.html)</h2>
+      <p>이미지 없는 줄형 목록. PRD 4.2의 7가지 상태 조합, 읽음 표시·필터, AI 태그 필터, 제목·출처 검색, 소유자/데모 전환.</p>
+      <ul class="index-links">
+        <li><a href="list.html?state=default&amp;role=owner">기본 (소유자)</a></li>
+        <li><a href="list.html?state=default&amp;role=demo">기본 (데모 · 읽기 전용)</a></li>
+        <li><a href="list.html?state=default&amp;read=unread&amp;role=owner">안 읽음 필터</a></li>
+        <li><a href="list.html?state=default&amp;read=read&amp;role=owner">읽음 필터</a></li>
+        <li><a href="list.html?state=default&amp;tag=PostgreSQL&amp;role=owner">AI 태그 필터 (#PostgreSQL)</a></li>
+        <li><a href="list.html?state=default&amp;tag=%EB%A1%9C%EC%BB%AC%20LLM&amp;role=owner">AI 태그 필터 (#로컬 LLM)</a></li>
+        <li><a href="list.html?state=loading&amp;role=owner">로딩</a></li>
+        <li><a href="list.html?state=empty&amp;role=owner">글 없음</a></li>
+        <li><a href="list.html?state=no-results&amp;role=owner">검색·필터 결과 없음</a></li>
+        <li><a href="list.html?state=error&amp;role=owner">불러오기 실패</a></li>
+      </ul>
+    </section>
+
+    <section class="index-section" aria-labelledby="sec-save">
+      <h2 id="sec-save">3. 저장 모달 (list.html?save=...)</h2>
+      <p>목록 화면 위 <code>&lt;dialog&gt;</code> 모달로 URL 하나만 입력. 접수 시 모달을 닫고 목록 맨 위에 수집 대기 글을 추가.</p>
+      <ul class="index-links">
+        <li><a href="list.html?save=default&amp;role=owner">기본</a></li>
+        <li><a href="list.html?save=submitting&amp;role=owner">저장 중</a></li>
+        <li><a href="list.html?save=accepted&amp;role=owner">접수됨 (202)</a></li>
+        <li><a href="list.html?save=duplicate&amp;role=owner">이미 저장된 글 (200)</a></li>
+        <li><a href="list.html?save=invalid&amp;role=owner">잘못된 주소 (400)</a></li>
+        <li><a href="list.html?save=limit&amp;role=owner">하루 한도 초과 (429)</a></li>
+        <li><a href="list.html?save=default&amp;role=demo">데모에서 직접 열기 (모달 미표시)</a></li>
+      </ul>
+    </section>
+
+    <section class="index-section" aria-labelledby="sec-read">
+      <h2 id="sec-read">4. 읽기 (read.html)</h2>
+      <p>좁은 본문 폭(660px)과 상단 요약 상자. 읽음 체크, AI 태그 클릭 필터 이동, 인라인 삭제 확인, 원문 링크 유지.</p>
+      <ul class="index-links">
+        <li><a href="read.html?state=ai-summary&amp;role=owner">AI 요약 (핵심 3줄 + AI 태그)</a></li>
+        <li><a href="read.html?state=ai-partial&amp;role=owner">앞부분 기반 AI 요약</a></li>
+        <li><a href="read.html?state=ai-pending&amp;role=owner">AI 요약 대기 중 (메타 설명)</a></li>
+        <li><a href="read.html?state=ai-failed&amp;role=owner">AI 요약 실패 (본문 발췌 유지)</a></li>
+        <li><a href="read.html?state=no-summary&amp;role=owner">요약 없음</a></li>
+        <li><a href="read.html?state=extracting&amp;role=owner">본문 수집 중</a></li>
+        <li><a href="read.html?state=extract-failed&amp;role=owner">본문 수집 실패</a></li>
+        <li><a href="read.html?state=no-author&amp;role=owner">작성자 없음</a></li>
+        <li><a href="read.html?state=ai-summary&amp;role=demo">데모 보기 (읽음 변경·삭제 차단)</a></li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>
