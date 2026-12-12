@@ -16,6 +16,7 @@
 | `docs/PRD.md` | 요구사항 기준 | 개발자. AI는 승인받은 수정만 한다 |
 | `docs/TECH.md` | 버전 표, 설계 결정 | Claude (승인 후) |
 | `docs/ROADMAP.md` | 진행표 | `roadmap-writer` 에이전트 |
+| `docs/REVIEW-FORMAT.md` | PR 검수 보고의 고정 양식(심각도·판정 기준, 유출 점검 표). 절차의 원본은 `AGENTS.md` 5절 | Claude (승인 후) |
 | `docs/REVIEW.md` | 리뷰 기록 (DP-05). Antigravity의 검수 결과와 Claude가 Antigravity 구현분을 리뷰한 결과를 모두 남긴다 | Claude 메인 세션 또는 `review-handler` 에이전트(검수 결과 처리를 맡겼을 때). 예외는 `AGENTS.md` 5절 4항(사용자가 Antigravity에 직접 검수를 시킨 경우) |
 | `docs/DEVLOG.md` | 단계 기록 | 초안은 Antigravity(Claude가 보낸 사실 목록으로, `AGENTS.md` 4절 "메인 worktree 문서 초안"), Claude가 diff로 확인. Antigravity를 쓸 수 없으면 `doc-writer` 에이전트 |
 | `docs/HANDOFF.md` | 인수인계 메모(지금 상태만). **git에 올리지 않는 로컬 파일**(`.gitignore`, 2026-12-12 결정) | Claude 메인 세션이 직접. 인수인계 중에는 Antigravity(`AGENTS.md` 6절) |
