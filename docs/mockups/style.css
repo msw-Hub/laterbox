@@ -824,8 +824,13 @@ input {
   flex-wrap: wrap;
 }
 
+/* 태그는 최대 30자(PRD 6.3). 좁은 화면에서도 한 줄을 지키고 넘치면 말줄임한다 */
 .tag-chip {
   display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 2px 8px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
