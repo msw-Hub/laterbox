@@ -40,11 +40,12 @@ Claude와 Antigravity가 같은 기준으로 쓰도록 여기에 둔다. `.claud
 |---|---|---|
 | 개발자 | 설계·검증·핵심 판단, 테스트 시나리오 확정(DP-06), 초기 세팅(DP-11), 승인 | — |
 | Claude Code (메인 세션) | 지휘: 계획, 서브에이전트·Antigravity에 작업 위임, 결과 확인, 사용자 보고. 구현·기록·검수 결과 처리는 직접 하지 않고 맡긴다(2026-12-12 사용자 결정, 메인 컨텍스트 절약). 맡길 곳이 없거나 몇 줄짜리 수정이면 직접 한다 | 사용자 승인 없는 실행 |
-| Claude 서브에이전트 | `backend-dev`(백엔드), `frontend-dev`(프론트), `infra-dev`(운영), `doc-writer`(기록), `roadmap-writer`(로드맵), `review-handler`(검수 결과 처리·`docs/REVIEW.md` 기록, 5절) — 정의는 `.claude/agents/` | 맡은 작업 공간 밖 수정, 리뷰 |
-| Antigravity CLI | 읽기 검수(Claude 결과물 리뷰), 문서 초안(`docs/DEVLOG.md`, 사용자가 맡긴 `docs/guides/` 문서. 4절 "메인 worktree 문서 초안"), 자잘한 작업(조사, 단순 수정), Claude 할당량 소진 시 작업 이어받기(6절) | 리뷰하면서 코드 고치기(DP-05), 위임 범위 밖 작업 |
+| Claude 서브에이전트 | `backend-dev`(백엔드), `frontend-dev`(프론트), `infra-dev`(운영), `doc-writer`(기록), `roadmap-writer`(로드맵), `api-contract`(API 계약 문서 작성·수정), `review-handler`(검수 결과 처리·`docs/REVIEW.md` 기록, 5절) — 정의는 `.claude/agents/` | 맡은 작업 공간 밖 수정, 리뷰 |
+| Antigravity CLI | 읽기 검수(Claude 결과물 리뷰), API 계약 대조(`api-contract`), 문서 초안(`docs/DEVLOG.md`, 사용자가 맡긴 `docs/guides/` 문서. 4절 "메인 worktree 문서 초안"), 자잘한 작업(조사, 단순 수정), Claude 할당량 소진 시 작업 이어받기(6절) | 리뷰하면서 코드 고치기(DP-05), 위임 범위 밖 작업 |
 
 - Antigravity가 구현한 부분은 Claude가 리뷰한다(9.1).
 - 리뷰어는 코드를 고치지 않는다. 지적만 하고, 반영은 구현 담당이 한다(DP-05).
+- **API 계약 대조(2026-12-13 사용자 결정).** API를 만들거나 바꾼 Task, 화면에 API를 연결한 Task는 커밋 전에 `docs/API.md`와 대조한다. **대조는 Antigravity의 `api-contract`(`.agents/agents/api-contract.md`, 모델 Gemini 4 Neon (High))가 맡고**, `docs/API.md` 작성·수정은 Claude의 `api-contract`(`.claude/agents/api-contract.md`)가 맡는다. Antigravity가 구현한 API는 Claude의 `api-contract`가 대조한다(자기 구현을 스스로 대조하지 않는다). 어긋난 곳은 구현 담당이 고치고 다시 대조한다. 계약을 바꿔야 하면 개발자가 확정한 뒤 `docs/API.md`를 먼저 고친다. 이 대조는 PR 검수(5절)를 대신하지 않는다.
 
 ## 4. 작업 공간 (git worktree, DP-03)
 
@@ -68,7 +69,7 @@ git 저장소를 만든 뒤 적용한다. 브랜치 규칙은 `.claude/rules/git
 1. **병합 전 리뷰가 기본이다(2026-12-11 사용자 결정).** `develop` 대상 PR을 만들면 병합 전에 다른 에이전트의 읽기 검수를 받는다. `main` 대상 PR(배포 `develop` → `main`, `hotfix/*` → `main`)도 같다. 사용자가 "병합 전 리뷰를 받는다"고 정했으므로, PR을 만든 뒤 검수를 맡기는 일은 따로 승인을 받지 않는다. 사용자가 특정 PR을 "리뷰 없이"라고 하면 그 PR은 검수를 맡기지 않는다.
    - Claude가 구현한 PR은 Orca로 Antigravity에 맡긴다.
    - Antigravity가 구현한 PR(`feature/ag-*`, 인수인계 중 작업)은 Claude가 리뷰한다(PRD 9.1).
-2. 검수 지시에는 대상 diff(`develop` 대상은 `git diff develop...<브랜치>`, `main` 대상은 `git diff main...<브랜치>`), 근거 문서(PRD 절), "파일을 고치지 말 것", "`docs/REVIEW-FORMAT.md`를 읽고 그 양식대로 보고할 것"을 적는다. Antigravity는 결과를 Orca 보고(`worker_done`)로 돌려준다. **보고는 `docs/REVIEW-FORMAT.md` 2절 양식을 그대로 채운다(2026-12-13 사용자 결정).** 제목·순서·표의 열을 바꾸지 않고, 내용이 없으면 "없음"이라고 쓴다.
+2. 검수 지시에는 대상 diff(`develop` 대상은 `git diff develop...<브랜치>`, `main` 대상은 `git diff main...<브랜치>`), 근거 문서(PRD 절), "파일을 고치지 말 것", "`docs/REVIEW-FORMAT.md`를 읽고 그 양식대로 보고할 것"을 적는다. 화면 파일이 바뀐 PR이면 `.agents/skills/ui-review/SKILL.md`의 점검표로도 보라고 적는다(2026-12-13 사용자 결정). Antigravity는 결과를 Orca 보고(`worker_done`)로 돌려준다. **보고는 `docs/REVIEW-FORMAT.md` 2절 양식을 그대로 채운다(2026-12-13 사용자 결정).** 제목·순서·표의 열을 바꾸지 않고, 내용이 없으면 "없음"이라고 쓴다.
    - **외부 유출 점검은 모든 PR 검수에 넣는다(2026-12-13 사용자 결정).** 리뷰어는 아래 항목마다 "없음" 또는 "있음(파일:줄)"으로 보고한다. 찾은 값은 보고와 기록에 그대로 옮기지 않고 종류와 위치만 적는다. 커밋 작성자 메일은 점검 대상이 아니다.
      1. 비밀번호, 토큰, API 키, 개인키, URL 속 인증 정보
      2. 실제 IP 주소와 외부 접속 주소(QuickConnect, DDNS, tailnet 전체 주소)
@@ -118,6 +119,6 @@ git 저장소를 만든 뒤 적용한다. 브랜치 규칙은 `.claude/rules/git
 ## 7. Antigravity CLI 참고
 
 - 자기 설정 폴더(`~/.gemini/antigravity-cli/`)를 읽지 못한다. 필요한 파일은 프로젝트 폴더 안에 둔다.
-- Orca 명령을 실행할 때마다 허락 프롬프트가 뜬다. 허락은 사용자가 그 창에서 한다.
+- Orca 명령을 실행할 때마다 허락 프롬프트가 뜬다. 허락은 Claude 메인 세션이 맡긴 일의 범위 안에서 하거나(2026-12-13 사용자 결정, `CLAUDE.md`), 사용자가 그 창에서 한다.
 - 이 파일은 Antigravity 세션이 시작될 때 자동으로 읽힌다(2026-12-11 검수에서 확인, PRD 12장). 그래서 `GEMINI.md`는 두지 않는다.
 - 익힌 기능과 사용법은 `docs/ANTIGRAVITY-NOTES.md`에 남긴다(DP-13).
