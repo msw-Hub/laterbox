@@ -89,6 +89,19 @@
 - 0단계 시험에만 쓴 이미지: `nginx:1.30.9-alpine`, `busybox:1.38.0`, `curlimages/curl:8.24.0`. 본 서비스에는 쓰지 않는다.
 - 백업 컨테이너(postgres 클라이언트 + `age`)의 버전은 7단계 백업 Task에서 정한다.
 
+### 3.1 GitHub Actions (2026-12-15)
+
+`.github/workflows/ci.yml`에서 쓴다. 태그는 나중에 다른 코드로 바뀔 수 있어 커밋 해시로 고정하고 버전은 주석으로 적는다.
+
+| 항목 | 버전 | 용도 | 근거 |
+|---|---|---|---|
+| 러너 이미지 | `ubuntu-24.04` | 검사 실행 환경 | [runner-images](https://github.com/actions/runner-images). `ubuntu-latest`는 가리키는 버전이 바뀌므로 쓰지 않는다 |
+| `actions/checkout` | v7.0.1 | 저장소 받기 | [릴리스](https://github.com/actions/checkout/releases) |
+| `actions/setup-java` | v6.3.0 | Amazon Corretto 17, Gradle 캐시 | [릴리스](https://github.com/actions/setup-java/releases) |
+| `actions/setup-node` | v7.2.0 | Node.js 24.19.0, npm 캐시 | [릴리스](https://github.com/actions/setup-node/releases) |
+
+- Java는 17까지만 고정해 패치 버전이 개발 PC와 다를 수 있다. Gradle toolchain과 같은 기준이다.
+
 ## 4. 프론트엔드 (2026-12-13, 개발자 결정)
 
 ### 버전 (2026-12-15 고정)
