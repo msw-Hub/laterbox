@@ -345,8 +345,10 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | DB 접근 | JPA + `JdbcClient` | JPA만 사용 |
 | 통합 테스트 DB | Testcontainers | Compose의 `db` 서비스 |
 | PostgreSQL | 18.7 | 19 |
+| Lombok | 미사용 | Lombok |
+| 로그인 세션 저장 | PostgreSQL(Spring Session JDBC) | JWT, 서버 메모리 저장, Redis |
+| Ollama 호출 | Spring `RestClient` | 별도 클라이언트 라이브러리 |
 
-- 기술 선택: DB 접근은 JPA와 JdbcClient를 함께 쓴다. 통합 테스트 DB는 Testcontainers. Lombok은 쓰지 않는다.
 - 문서 위치: 버전과 근거는 `docs/TECH.md`에 적었다. 프론트엔드 스택(Task 074)과 로그인 세션 저장 방식까지 채워 PR #24로 병합했다(2026-12-13).
 - 개발 PC 환경: 개발 PC의 JDK 17을 2021년 첫 버전에서 Amazon Corretto 17.0.21.1로 바꿨다.
 - 미확인: 이 조합으로 프로젝트를 빌드해 보지는 않았다. Task 020에서 확인한다.
@@ -435,7 +437,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 2026-12-12 | 개발 순서: D-경량 확정. 1단계에 Aside 참고 사이트 조사와 개발자 스택 확정(Task 074 이동), Antigravity가 화면 필드표 1장과 `docs/API.md` 초안을 쓰고 Claude가 백엔드 관점으로 검수한 뒤 개발자가 확정한다. 1~3단계는 백엔드 집중, 프론트 구현은 4단계 이후(할당량이 남으면 앞당김), 없는 API만 가짜 API로 두고 6단계에서 실제로 교체한다 | PRD 10장·12장 |
 | 2026-12-12 | R-42: 화면 필드표(`docs/SCREENS.md`)·API 계약(`docs/API.md`) 확정을 1단계 통과 기준에 넣는다. R-43: 프론트 구현은 아무리 앞당겨도 3단계 완료 판정(Task 053) 뒤. R-44: 화면 필드표는 별도 파일 `docs/SCREENS.md`(개발자 확정. Antigravity 검수 의견과 Claude 추천이 일치) | PRD 10장 |
 | 2026-12-13 | NAS 백업 업로드 방식은 "타임스탬프 최종 이름 + `.sha256` 표시 파일"로 결정(이름 바꾸기 거부 확인). 백업 전용 계정이 자기가 만든 파일의 권한을 바꾼 뒤 지울 수 있어 권한만으로 막지 못하므로 스냅샷으로 보호한다 | PRD 7.1, 이 문서 Task 010 |
-| 2026-12-13 | 백엔드 버전·라이브러리 선정(개발자): Java 17(개발 PC Amazon Corretto 17.0.21.1), Spring Boot 4.2.0, Gradle 9.9.4, PostgreSQL 18.7, Ollama 0.40.21, OkHttp 5.5.1, jsoup 1.24.1, MockWebServer 5.5.1. DB 접근은 JPA + JdbcClient, 통합 테스트 DB는 Testcontainers, Lombok 미사용 | `docs/TECH.md`(`feature/095-tech-versions`), 이 문서 Task 095 |
+| 2026-12-13 | 백엔드 버전·라이브러리 선정(개발자): Java 17(개발 PC Amazon Corretto 17.0.21.1), Spring Boot 4.2.0, Gradle 9.9.4, PostgreSQL 18.7, Ollama 0.40.21, OkHttp 5.5.1, jsoup 1.24.1, MockWebServer 5.5.1. DB 접근은 JPA + JdbcClient, 통합 테스트 DB는 Testcontainers, Lombok 미사용 | `docs/TECH.md`, 이 문서 Task 095 |
 | 2026-12-13 | `docs/TECH.md` PR은 프론트엔드 스택(Task 074)까지 채운 뒤 올린다(개발자 결정) | 이 문서 Task 095 |
 | 2026-12-13 | 프론트엔드 기술(개발자): React + TypeScript + Vite, React Router, 시안 CSS 사용, UI 라이브러리 없음 | PRD 12장, `docs/TECH.md` 4절, 이 문서 Task 074 |
 | 2026-12-13 | 가짜 API(개발자): MSW, 개발할 때 없는 API에만 사용 | PRD 10장, `docs/TECH.md` 4절, 이 문서 Task 074 |
