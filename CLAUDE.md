@@ -41,7 +41,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - 지시문은 파일로 만들어 `orca orchestration worker-start --environment local --spec-file <파일> --agent antigravity`로 넘긴다. 열려 있는 Antigravity 창을 쓰려면 `--terminal <handle>`을 붙인다(`orca terminal list`로 확인).
 - **API 계약 대조를 맡길 때**: `--agent antigravity --model gemini-4-neon-high`로 새 워커를 띄운다(`--model`은 `--terminal`과 함께 쓸 수 없다). 지시 첫 줄에 ".agents/agents/api-contract.md를 읽고 그 역할대로 한다"를 적고, Task 번호, 대조 종류, 대상 브랜치나 파일, 실행할 테스트를 적는다.
-- 검수 지시에는 대상 파일, 근거 PRD 절, "파일을 고치지 말고 결과를 worker_done으로 보고"를 적는다.
+- 검수 지시에는 대상 파일, 근거 PRD 절, "파일을 고치지 말고 결과를 worker_done으로 보고"를 적는다. 읽는 범위(`AGENTS.md` 5절 2항)가 넓어지지 않게 아래도 적는다(2026-12-15 사용자 결정).
+  - 참고할 문서는 파일 이름만 쓰지 않고 절이나 Task 번호까지 적는다.
+  - 이미 확인한 항목과 그 방법·결과를 적는다. 실제로 실행해 확인한 것만 적는다.
+  - 중점은 3개 이내로 적는다. 보안·작업 큐·DB 마이그레이션 코드나 설정이 바뀐 PR은 필요한 만큼 적는다.
+  - 실행해도 되는 테스트와 스크립트를 적는다. 없으면 "없음"이라고 쓴다.
 - **Antigravity의 허락 요청은 메인 세션이 승인한다(2026-12-13 사용자 결정).** `orca orchestration approve --dispatch <id> --prompt <승인 id> --reason <이유>`를 쓴다(두 id는 Orca 알림에 있다). 그 요청 한 번만 허용된다. 요청한 명령을 읽고 맡긴 일의 범위 안일 때만 승인한다(보고 전송, 읽기, 지시한 테스트). 범위 밖이면 `deny`로 거절하고, 파일 삭제, 커밋·푸시, 설치, 사람의 장비·계정 접근(`security.md`)은 승인하지 않고 사용자에게 묻는다. Orca가 승인을 거부하면 사용자에게 그 창에서 허락해 달라고 알린다.
 - `approve --reason`, `deny --reason`처럼 파일로 넘길 수 없는 인자에는 큰따옴표를 넣지 않는다(PowerShell 5.1).
 
