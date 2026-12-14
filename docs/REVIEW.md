@@ -8,6 +8,20 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-15 · PR #37 커밋 전 비밀 값 검사 추가
+
+- 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 대상 커밋 `62a663b`, 파일 6개
+- 판정: 수정 후 병합. 지적 3건(높음 0 · 중간 2 · 낮음 1), 모두 타당. 검사 동작을 바꾸는 수정이라 개발자 허락을 받고 반영했다(2026-12-15)
+- 외부 유출 점검: 5항목 모두 없음. API 계약 대조: 해당 없음
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `infra/scripts/check-secrets.sh:83` | 헤더가 짧은 JWT와 앞부분에 `+`·`/`가 있는 Base64 토큰을 놓침 | 반영: 두 형식을 패턴에 추가 |
+| 2 | 중간 | `infra/scripts/check-secrets.sh:95` | QuickConnect 주소 가운데 `direct`가 없는 형식을 놓침 | 반영: `quickconnect.to`로 끝나는 주소 모두 검사 |
+| 3 | 낮음 | `infra/scripts/check-secrets.sh:93` | 대문자 도메인 메일을 놓침 | 반영: 대소문자 구분 없이 검사 |
+
+---
+
 ## 2026-12-15 · PR #36 리더 명시와 에이전트 작업 순서 단순화
 
 - 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 대상 커밋 `cc21ed2`, 파일 24개
