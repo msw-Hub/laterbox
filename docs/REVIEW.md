@@ -8,6 +8,54 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-15 · PR #32 백엔드·프론트엔드·테스트 규칙 추가
+
+- 리뷰어: Antigravity CLI (Orca 읽기 검수, worker_done). 처리: `review-handler`. 판정: 수정 후 병합
+- 대상: `git diff develop...feature/coding-rules` (커밋 `1fa5175`, 파일 9개)
+- 결과: 5건 (높음 0 · 중간 3 · 낮음 2). 보고 본문은 `orca orchestration check`로 받았다
+- 처리: 5건 모두 반영(이 PR 브랜치). 소규모 3건(1, 4, 5번), 사용자 결정 2건(2, 3번, 2026-12-15). 타당하지 않음 0건
+
+### A. 보고 양식 점검 (`docs/REVIEW-FORMAT.md` 2절)
+
+| 점검 | 결과 |
+|---|---|
+| 제목·절 순서·표의 열 | 맞음 |
+| 빠진 항목 | 없음 (파일별 변경 9개, 유출 5항목 모두 기재) |
+| 판정 기준 | 맞음 (중간 3건, 유출 없음 → 수정 후 병합) |
+| 확인 | 지적 줄 번호를 `origin/feature/coding-rules`의 `frontend.md:66-71`, `backend.md:88,100`, `testing.md:24,30,52`와 대조해 맞음. 근거 `docs/API.md:63-64,362-363`, `docs/PRD.md` 6.2와도 대조 |
+
+### B. 외부 유출 점검 (보고와 diff 추가 줄 패턴 검색 대조, 실제 값은 적지 않음)
+
+| # | 항목 | 결과 | 비고 |
+|---|---|---|---|
+| 1 | 비밀번호·토큰·API 키·개인키·URL 인증 정보 | 없음 | `tskey`·`eyJ` 0건 |
+| 2 | 실제 IP·외부 접속 주소 | 없음 | 숫자 4마디, `.ts.net` 0건 |
+| 3 | 이메일·사람 이름·가족 계정 이름 | 없음 | 이메일 형태 0건 |
+| 4 | 실제 공유 폴더·계정 이름, SID | 없음 | SID 형태 0건 |
+| 5 | 조합 시 접근에 도움 되는 정보 | 없음 | 해당 없음 |
+
+### C. 내용 검수
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `.claude/rules/frontend.md:66,68,71` | API 공통부 규칙이 `docs/API.md`와 어긋남. (1) 성공 시 `data`만 돌려주면 `POST /api/articles`의 `202`(새 글)와 `200`(이미 저장)을 구분할 수 없다(API.md 362-363). (2) 오류에 `dailyLimit`을 담지 않아 한도 숫자를 API 값으로 표시할 수 없다(API.md 63-64). (3) 모든 `401`을 로그인 화면으로 보내면 최상위 `loader`의 `/api/auth/me` 401 때문에 `/signup` 진입이 막히고 `/login`에서 무한 이동이 날 수 있다 | 반영(소규모). 타당. 상위 계약(API.md)과 다른 하위 규칙의 명백한 어긋남. |
+| 2 | 중간 | `.claude/rules/backend.md:88` | "글과 사용자는 `JpaRepository`"라고만 적혀 있어 PRD 6.2의 글 `INSERT ... ON CONFLICT DO NOTHING`과 맞지 않음. `JpaRepository.save()`는 이 SQL을 쓰지 않는다 | 반영(사용자 결정, D절 1번). 타당 |
+| 3 | 중간 | `.claude/rules/testing.md:15,18,24,30,52` | 테스트 축소 규칙의 빈틈 세 가지. (1) "Bean Validation 어노테이션 자체" 미작성이 입력 규칙 경계·72바이트 테스트(ROADMAP Task 101·022)까지 생략하는 것으로 읽힐 수 있다. (2) 요약 표와 줄이지 않는 대상(24줄)에 삭제 취소·이용 중지 보류, 로그인·가입 제한, `Origin`, 로그 마스킹, 작업 큐가 빠져 있다. (3) `@TestPropertySource` 금지 때문에 설정값 변경 확인(Task 023·025)을 어떻게 할지 기준이 없다 | 반영(사용자 결정, D절 2번). 일부 타당 |
+| 4 | 낮음 | `.claude/rules/frontend.md:67` | CSRF 규칙에 앱 첫 진입 시 `GET /api/auth/csrf`, 데모 로그인 뒤 재발급, `credentials: "same-origin"`이 빠져 첫 로그인·가입이 `403 CSRF_INVALID`로 실패할 수 있음 | 반영(소규모). 타당(API.md 1.5절·2장이 명시) |
+| 5 | 낮음 | `.claude/rules/backend.md:100` | "boolean은 `isXxx`"인데 API 필드는 `hasNext`, `hasPrevious`, `summaryPartial`, `open`, `paused` 등 `is` 없는 것이 대부분 | 반영(소규모). 일부 타당(`record`의 `isRead` 직렬화 키 이름은 프로젝트 생성 뒤 확인 필요, 미확인). API 필드는 계약 이름을 그대로 쓰게 문구 보완 |
+
+### D. 사용자 결정 (2026-12-15)
+
+1. 글 저장 도구(지적 2): 글 저장과 목록·검색만 `JdbcClient`로 SQL을 그대로 쓰고, 나머지 글 기능은 JPA로 둔다. `.claude/rules/backend.md`와 `docs/TECH.md` 1.2절·2절을 함께 고쳤다.
+2. 테스트 규칙(지적 3): PRD·ROADMAP이 요구한 보안·작업 큐 확인은 빼지 않는다고 적는다. 입력 경계값은 매개변수 테스트 하나로 묶고, 설정값 변경 확인은 단위 테스트를 먼저 쓰고 스프링이 필요한 것은 한 클래스에 모은다. 테스트 수를 늘리는 결정이 아니다.
+
+### E. 남은 확인
+
+- Lombok 1.18.48: 리뷰어는 확인하지 못했지만 Claude가 `spring-boot-dependencies-4.2.0.pom`에서 확인했다. 실제 빌드는 Task 020에서 확인한다.
+- `record`의 `isRead` 직렬화 이름과 `@Builder` 조합: 미확인. 프로젝트 생성 뒤 확인한다.
+
+---
+
 ## 2026-12-15 · PR #31 Task 018 에이전트 공통 규칙 확인 완료
 
 - 리뷰어: Antigravity CLI (Orca 읽기 검수, worker_done). 처리: `review-handler`. 판정: 병합 가능

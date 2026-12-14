@@ -34,9 +34,10 @@
 | 로그인 세션 저장 | `spring-boot-starter-session-jdbc` | Spring Session 4.2.0 |
 | 입력 검증 | `spring-boot-starter-validation` | Hibernate Validator 9.1.6.Final |
 | DB 접근 (글·사용자) | `spring-boot-starter-data-jpa` | Hibernate 7.4.15.Final |
-| DB 접근 (작업 큐·일일 한도) | `spring-boot-starter-jdbc` (`JdbcClient`) | Spring Framework 7.1.0 |
+| DB 접근 (작업 큐·일일 한도·글 저장·글 목록과 검색) | `spring-boot-starter-jdbc` (`JdbcClient`) | Spring Framework 7.1.0 |
 | DB 마이그레이션 | `spring-boot-starter-flyway`, `flyway-database-postgresql` | Flyway 12.11.0 |
 | DB 드라이버 | `postgresql` | 42.7.14 |
+| 반복 코드 줄이기 | `org.projectlombok:lombok` (`compileOnly`, `annotationProcessor`) | Lombok 1.18.48 |
 | 통합 테스트 DB | `spring-boot-testcontainers`, `testcontainers-junit-jupiter`, `testcontainers-postgresql` | Testcontainers 2.0.5 |
 | 테스트 | 위 스타터별 `-test` 스타터 | JUnit 6.1.3, Mockito 5.24.0, AssertJ 3.27.7 |
 
@@ -56,9 +57,9 @@
 |---|---|---|
 | Spring Boot 4.2.0 | 안정 버전 중 최신이고 start.spring.io의 기본값이다. 새 프로젝트라 옮겨 올 코드가 없다 | 4.1.3. 4.2.0에서 막히면 먼저 내려 볼 후보다. 4.x로 1시간 안에 띄우지 못하면 3.x로 바꾼다(PRD 12장) |
 | Java 17 | 개발자가 쓰던 버전이고 위 조합의 최소 조건을 모두 만족한다 | Java 25. 17은 최소 버전이라 나중에 Spring Boot를 크게 올리면 Java도 올려야 할 수 있다. 가상 스레드(Java 21 이상)는 쓸 수 없지만 PRD에 요구사항이 없다 |
-| JPA와 `JdbcClient` 함께 | 글·사용자는 JPA로, 작업 큐와 일일 한도는 SQL이 그대로 보이는 `JdbcClient`로 쓴다. 작업 큐와 일일 한도는 개발자가 직접 설명할 코드다(PRD 1.3) | JPA만 사용 |
+| JPA와 `JdbcClient` 함께 | 작업 큐, 일일 한도, 글 저장, 글 목록·검색은 SQL이 그대로 보이는 `JdbcClient`로, 나머지 글 기능과 사용자는 JPA로 쓴다. 작업 큐, 일일 한도, 검색은 개발자가 직접 설명할 코드이고(PRD 1.3), 글 저장은 `INSERT ... ON CONFLICT DO NOTHING`이 필요하다(PRD 6.2). 글 저장과 목록·검색은 2026-12-15 개발자 결정으로 추가 | JPA만 사용 |
 | 통합 테스트 DB는 Testcontainers | 테스트마다 깨끗한 DB를 띄웠다 지워 개발 데이터와 섞이지 않는다. 개발 PC의 Docker Desktop이 켜져 있어야 한다 | Compose의 `db` 서비스 |
-| Lombok은 쓰지 않음 | 요청·응답 객체는 Java `record`로 충분하다. 필요해지면 그때 다시 정한다 | Lombok |
+| Lombok 사용 (2026-12-15 개발자 결정으로 변경) | 이전 프로젝트 ottnavi와 같은 모양이라 개발자가 읽기 쉽고, 생성자·getter·로거 코드가 줄어든다. 요청·응답 객체는 그대로 `record`로 쓴다. 2026-12-13의 "쓰지 않음"은 Claude가 추천안에 넣은 것이었다 | 생성자와 getter를 직접 작성 |
 | 로그인은 서버 세션, 저장은 PostgreSQL(Spring Session JDBC) | 이용을 중지하면 바로 로그아웃돼야 하는데 세션은 서버에서 지우면 끝난다. DB에 저장해 배포나 재시작 뒤에도 로그인이 유지된다. 회원 이름으로 그 회원의 세션을 모두 찾아 지울 수 있다(`findByPrincipalName`, context7 `/websites/spring_io_spring-session`) | JWT(서버가 한 대라 이점이 작고, 발급한 토큰을 만료 전에 끊기 어렵다), 서버 메모리 저장(재시작하면 모두 로그아웃), Redis(PRD 11.1에서 제외) |
 | Ollama 호출에 라이브러리를 추가하지 않음 | Spring의 `RestClient`로 호출할 수 있다 | 별도 클라이언트 라이브러리 |
 

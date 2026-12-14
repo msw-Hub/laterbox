@@ -16,8 +16,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `security.md` | 비밀 값, 애플리케이션 보안 요약, 사람의 장비·계정 접근 금지 |
 | `environment.md` | 개발 PC·노트북·NAS 구분, PowerShell 5.1 함정, Docker, 에이전트 도구 함정 |
 | `versions.md` | 버전 정하기·고정하기·확인하기, 에이전트가 기억으로 버전을 쓰지 않기 |
-
-`backend.md`, `frontend.md`, `testing.md`는 아직 없다. 백엔드 버전 선정(ROADMAP Task 095), 프론트 스택 결정(Task 074) 뒤에 만든다.
+| `backend.md` | 백엔드 패키지 구조, 계층별 규칙, 쉬운 문법, Lombok 범위 (`backend/` 작업 때 로드) |
+| `frontend.md` | 프론트 폴더 구조, 쓰는 것과 쓰지 않는 것, 상태·API 규칙 (`frontend/` 작업 때 로드) |
+| `testing.md` | 핵심만 테스트하는 기준, 쓰지 않는 테스트, 느려지지 않게 하는 방법 (`backend/`·`frontend/` 작업 때 로드) |
 
 ## 서브에이전트 (`.claude/agents/`)
 
