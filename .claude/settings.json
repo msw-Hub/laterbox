@@ -7,15 +7,27 @@
       "Bash(gh pr merge *)",
       "Bash(gh api -X *)",
       "Bash(gh api * -X *)",
+      "Bash(gh api --method *)",
       "Bash(gh api * --method *)",
+      "Bash(gh api -f *)",
       "Bash(gh api * -f *)",
+      "Bash(gh api -F *)",
+      "Bash(gh api * -F *)",
+      "Bash(gh api --input *)",
+      "Bash(gh api * --input *)",
       "PowerShell(git push *)",
       "PowerShell(gh pr create *)",
       "PowerShell(gh pr merge *)",
       "PowerShell(gh api -X *)",
       "PowerShell(gh api * -X *)",
+      "PowerShell(gh api --method *)",
       "PowerShell(gh api * --method *)",
-      "PowerShell(gh api * -f *)"
+      "PowerShell(gh api -f *)",
+      "PowerShell(gh api * -f *)",
+      "PowerShell(gh api -F *)",
+      "PowerShell(gh api * -F *)",
+      "PowerShell(gh api --input *)",
+      "PowerShell(gh api * --input *)"
     ]
   }
 }
