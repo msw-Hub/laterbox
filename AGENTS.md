@@ -10,6 +10,11 @@ laterbox(나중에 읽기 서비스)에서 일하는 모든 AI 에이전트(Clau
 - 진행표: `docs/ROADMAP.md` (단계 0~7, Task 번호)
 - 문서 체계와 근거 우선순위: `.claude/rules/docs.md`
 - 언어: 문서·주석·로그·UI 문자열은 한국어, 식별자는 영어. 커밋은 한국어 Conventional Commits(DP-09)
+- 폴더 구조(2026-12-11 개발자 결정, Task 017). `backend/`와 `frontend/`는 각 프로젝트를 만들 때 생긴다
+  - `backend/`: Spring Boot
+  - `frontend/`: React + TypeScript + Vite
+  - `infra/`: docker-compose, 스크립트
+  - `docs/`: 문서, 확정 시안(`docs/mockups/`)
 
 ## 2. 공통 작업 원칙
 
