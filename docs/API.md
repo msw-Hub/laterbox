@@ -664,7 +664,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "type": "about:blank",
   "title": "Conflict",
   "status": 409,
-  "detail": "승인 대기 상태의 신청만 승인할 수 있습니다.",
+  "detail": "현재 계정 상태에서는 처리할 수 없습니다.",
   "errorCode": "INVALID_MEMBER_STATUS"
 }
 ```

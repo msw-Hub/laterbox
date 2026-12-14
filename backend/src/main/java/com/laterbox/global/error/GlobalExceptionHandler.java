@@ -272,7 +272,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                     fieldName.append('.');
                 }
                 fieldName.append(reference.getPropertyName());
-            } else {
+            } else if (reference.getIndex() >= 0) { // 이름도 순서도 모르면 -1이므로 적지 않는다
                 fieldName.append('[').append(reference.getIndex()).append(']');
             }
         }

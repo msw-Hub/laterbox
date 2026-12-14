@@ -8,6 +8,49 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-15 · PR #35 공통 응답·오류 형식 추가
+
+- 리뷰어: Antigravity CLI (Orca 읽기 검수, worker_done). 처리: `review-handler`. 판정: 병합 가능
+- 대상: `git diff develop...feature/019-common-response` (커밋 `d1bc424`, 파일 13개)
+- 결과: 3건 (높음 0 · 중간 0 · 낮음 3). 보고 본문은 `orca orchestration check`로 받았다
+- 처리: 소규모 반영 1건(3번), 사용자 결정(2026-12-15) 반영 2건(1, 2번). 타당하지 않음 0건
+
+### A. 보고 양식 점검 (`docs/REVIEW-FORMAT.md` 2절)
+
+| 점검 | 결과 |
+|---|---|
+| 제목·절 순서·표의 열 | 맞음 |
+| 빠진 항목 | 없음 (파일별 변경 13개, 유출 5항목 모두 기재) |
+| 판정 기준 | 맞음 (낮음 3건, 유출 없음 → 병합 가능) |
+| 확인 | 지적 위치를 `GlobalExceptionHandler.java`, `ErrorCode.java`, `docs/API.md` 오류 예시, `docs/ROADMAP.md:27`과 직접 대조. Jackson은 `jackson-core` 3.1.8 소스 jar로 확인 |
+
+### B. 외부 유출 점검 (보고와 diff 추가 줄 패턴 검색 대조, 실제 값은 적지 않음)
+
+| # | 항목 | 결과 | 비고 |
+|---|---|---|---|
+| 1 | 비밀번호·토큰·API 키·개인키·URL 인증 정보 | 없음 | `tskey`·`eyJ` 0건 |
+| 2 | 실제 IP·외부 접속 주소 | 없음 | IP 형태·`.ts.net`·QuickConnect·DDNS 0건 |
+| 3 | 이메일·사람 이름·가족 계정 이름 | 없음 | 이메일 형태 0건 |
+| 4 | 실제 공유 폴더·계정 이름, SID | 없음 | SID 형태 0건 |
+| 5 | 조합 시 접근에 도움 되는 정보 | 없음 | 해당 없음 |
+
+### C. 내용 검수
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 낮음 | `backend/src/main/java/com/laterbox/global/error/GlobalExceptionHandler.java:275-277` | `toFieldName`이 속성 이름이 없는 경로 요소에 인덱스가 `-1`이어도 `[-1]`을 붙임 | 반영(사용자 결정): 인덱스가 0 이상일 때만 `[n]`을 붙인다. 타당(`jackson-core` 3.1.8의 기본값이 `-1`이고 라이브러리 `toString`도 같은 기준). 실제 요청으로 재현하지는 못함 |
+| 2 | 낮음 | `ErrorCode.java:29`, `docs/API.md` 오류 예시 | `API.md:62`는 `detail`이 코드마다 정한 문구라 하나, 오류 예시 `detail`과 `ErrorCode` 문구가 10개 코드에서 다름(`INVALID_URL`, `INVALID_CREDENTIALS`, `DEMO_READ_ONLY`, `ADMIN_REQUIRED`, `CSRF_INVALID`, `SIGNUP_TEMPORARILY_UNAVAILABLE`, `DAILY_SAVE_LIMIT_EXCEEDED`, `INTERNAL_SERVER_ERROR`, `INVALID_MEMBER_STATUS`, `ARTICLE_NOT_SUMMARIZABLE`) | 반영(사용자 결정): 먼저 확정한 `docs/API.md`에 `ErrorCode` 문구 9개를 맞췄다. `INVALID_MEMBER_STATUS`만 API 예시를 코드의 공통 문구로 고쳤다(예시가 승인 전용 문구였음). 고친 뒤 예시와 코드의 문구가 모두 같은지 다시 비교함 |
+| 3 | 낮음 | `docs/ROADMAP.md:27` | `DEVLOG.md` 행의 완료 Task 목록에 019 빠짐 | 반영(소규모). 타당. "017·018·019·020·074·095·097·099"로 고침. DEVLOG에 Task 019 기록 있음을 확인 |
+
+### D. 사용자 결정 (2026-12-15)
+
+1. 지적 1: 순서를 알 때만 `[n]`으로 적는다.
+2. 지적 2: API 문서를 기준으로 코드 문구를 맞추고, `INVALID_MEMBER_STATUS`만 문서를 고친다.
+
+고친 뒤 `gradlew build` 성공, 테스트 18개 통과.
+
+---
+
 ## 2026-12-15 · PR #34 프론트엔드 기본 프로젝트 추가
 
 - 기록 위치: 두 PR이 `docs/REVIEW.md`를 함께 고쳐 충돌하는 일을 막으려고 #33 브랜치(`feature/020-backend-setup`)에 함께 적었다
