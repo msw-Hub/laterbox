@@ -75,6 +75,7 @@
   - 생성: `gh api -X POST repos/msw-Hub/laterbox/pulls -f base=develop -f head=<브랜치> -f title=<제목> -F body=@<파일> --jq .number`
   - 병합: `gh api -X PUT repos/msw-Hub/laterbox/pulls/<번호>/merge -f merge_method=squash -f sha=<검수한 커밋> -f commit_title=<제목 (#번호)>`. 푸시 직후에는 405가 나므로 PR의 `mergeable_state`가 `clean`이 된 뒤 한다.
 - PR 본문에는 관련 Task 번호, 바꾼 내용, 실행한 테스트와 결과를 적는다.
+- **GitHub Actions 검사 3개(백엔드, 프론트엔드, 비밀 값)가 모두 통과한 것을 확인한 뒤 병합한다.** 지금 요금제에서는 실패해도 병합이 막히지 않으므로 직접 확인한다: `gh api repos/msw-Hub/laterbox/commits/<커밋>/check-runs --jq ".check_runs[] | [.name, .status, .conclusion] | @tsv"`
 - **병합 전 리뷰와 지적 처리는 `AGENTS.md` 5절을 따른다.**
 - 반영분 커밋과 병합은 각각 묶음안을 보이고 허락을 받은 뒤 한다.
 - 위 PR 규칙(검수 대상 `git diff develop...<브랜치>`, Squash 병합 `merge_method=squash`)은 `feature/*` → `develop` PR 기준이다. `main` 대상 PR(배포 `develop` → `main`, `hotfix/*` → `main`)은 `git diff main...<브랜치>`로 검수하고 Merge commit으로 병합한다("작업 흐름" 절).

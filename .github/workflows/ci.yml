@@ -1,0 +1,74 @@
+# PR마다 빌드, 테스트, 비밀 값 검사를 실행한다. 버전 기준은 docs/TECH.md 3.1절
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+
+# 저장소 내용을 읽는 권한만 준다
+permissions:
+  contents: read
+
+# 같은 PR에 새로 푸시하면 앞서 돌던 검사를 멈춘다
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+# 액션은 태그가 바뀌어도 같은 코드가 실행되도록 커밋 해시로 고정한다
+jobs:
+  backend:
+    name: 백엔드 빌드·테스트
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: corretto
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            backend/*.gradle
+            backend/gradle/libs.versions.toml
+            backend/gradle/wrapper/gradle-wrapper.properties
+      # 통합 테스트 DB는 Testcontainers가 러너의 Docker로 띄운다
+      - run: ./gradlew build
+
+  frontend:
+    name: 프론트엔드 lint·빌드
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.19.0'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  secrets:
+    name: 비밀 값 검사
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # 대상 브랜치와 비교하려면 전체 이력이 필요하다
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: infra/scripts/check-secrets.sh --range "origin/$BASE_BRANCH...HEAD"
+        env:
+          BASE_BRANCH: ${{ github.base_ref }}

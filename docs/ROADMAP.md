@@ -441,7 +441,7 @@
 - 태그: [O] · 담당: Claude 메인 세션 · 요구사항: 개발자 결정(2026-12-15), `.claude/rules/security.md`, `.claude/rules/git.md` · 선행: Task 019, 020
 - 번호 메모: 2026-12-15 추가, 다음 빈 번호(106). 순서상 Task 019 뒤, Task 021 앞이다. 성격이 다른 변경이라 PR 3개로 나눈다
 - [x] 커밋 전 비밀 값 검사: `infra/scripts/check-secrets.sh`(신규)와 `.githooks/pre-commit`(신규). 추가된 줄과 파일 이름만 보고, 찾은 값은 출력하지 않는다 — 2026-12-15: 임시 저장소에서 차단·통과 사례 30개가 기대대로 동작했다
-- [ ] GitHub Actions(`.github/workflows/ci.yml`, 신규): `develop`·`main` 대상 PR에서 백엔드 빌드·테스트, 프론트엔드 lint·빌드, 비밀 값 검사를 실행한다. 액션 버전은 `docs/TECH.md`에 먼저 적고 고정한다
+- [x] GitHub Actions(`.github/workflows/ci.yml`, 신규): `develop`·`main` 대상 PR에서 백엔드 빌드·테스트, 프론트엔드 lint·빌드, 비밀 값 검사를 실행한다. 액션 버전은 `docs/TECH.md`에 먼저 적고 고정한다 — 2026-12-15: 비밀 값 검사 스크립트는 Ubuntu 24.04 컨테이너에서도 사례 37개가 기대대로 동작했다
 - [ ] Claude Code 권한 설정(`.claude/settings.json`, 신규): 푸시, PR 생성·병합 명령은 실행 전에 허락을 묻는다
 - 한계: 비공개 저장소의 현재 요금제에서는 브랜치 보호를 쓸 수 없어(2026-12-15 API 403 확인) 검사가 실패해도 병합을 강제로 막지 못한다. 통과를 확인한 뒤 병합하는 규칙으로 대신한다
 - 완료 기준: 가짜 비밀 값이 든 커밋이 막히고, PR에서 검사 세 가지가 통과하며, 푸시 명령에 허락 창이 뜨는 것을 확인해 DEVLOG에 기록
