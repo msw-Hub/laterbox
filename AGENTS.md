@@ -23,7 +23,7 @@ laterbox(나중에 읽기 서비스)에서 일하는 모든 AI 에이전트(Clau
 
 ### 코드 주석과 로그
 
-Claude와 Antigravity가 같은 기준으로 쓰도록 여기에 둔다. `.claude/rules/backend.md`·`frontend.md`가 생기면 그 파일의 세부 규칙을 함께 따른다.
+Claude와 Antigravity가 같은 기준으로 쓰도록 여기에 둔다. 코드를 쓰거나 검수할 때는 `.claude/rules/backend.md`(백엔드), `frontend.md`(프론트엔드), `testing.md`(테스트)를 먼저 읽고 함께 따른다. Antigravity는 이 파일들을 자동으로 읽지 않으므로 직접 연다.
 
 - 주석·로그·예외 메시지·UI 문자열은 한국어, 클래스·함수·변수명은 영어.
 - 자명한 코드(단순 getter/setter 등)에는 주석을 달지 않는다.

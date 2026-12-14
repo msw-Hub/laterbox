@@ -345,7 +345,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | DB 접근 | JPA + `JdbcClient` | JPA만 사용 |
 | 통합 테스트 DB | Testcontainers | Compose의 `db` 서비스 |
 | PostgreSQL | 18.7 | 19 |
-| Lombok | 미사용 | Lombok |
+| Lombok | 미사용(2026-12-15에 사용으로 변경, 결정 기록) | Lombok |
 | 로그인 세션 저장 | PostgreSQL(Spring Session JDBC) | JWT, 서버 메모리 저장, Redis |
 | Ollama 호출 | Spring `RestClient` | 별도 클라이언트 라이브러리 |
 
@@ -450,6 +450,8 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 2026-12-13 | 로그인 세션(개발자): PostgreSQL에 저장(Spring Session JDBC). 마지막 사용 뒤 공개 주소 7일, 관리 포트 30분 | PRD SEC-03, `docs/TECH.md` 2절 |
 | 2026-12-13 | 태그 길이(개발자): 한 줄에 담기도록 최대 30자 | PRD 6.3 |
 | 2026-12-13 | 이용 중지 회원의 대기 작업(개발자): 취소하지 않고 멈췄다가 다시 허용하면 이어서 처리한다. 회원 관리 목록에는 관리자·데모를 보여 주지 않는다 | PRD 4.3, FR-15 |
+| 2026-12-15 | Lombok(개발자): 쓴다. 2026-12-13의 "미사용"은 Claude가 추천안에 넣은 것이었고, ottnavi와 같은 모양이 읽기 쉬워 바꿨다 | `docs/TECH.md` 1.2절·2절 |
+| 2026-12-15 | 코딩 규칙(개발자): 백엔드는 ottnavi와 비슷한 구조, 프론트엔드 구현은 Claude에 위임, 테스트는 핵심 위주로 적게 쓴다 | `.claude/rules/backend.md`, `frontend.md`, `testing.md` |
 
 **개발 순서 결정 상세(2026-12-12, 개발자 확정)**
 - 비교한 안: A 백엔드 먼저·6단계 프론트(원래 안), B 클론 프론트 먼저, C API 계약 먼저 + 2단계부터 프론트 병행, D 화면 설계 → 계약 → 병행, D-경량(Gemini 추천).
