@@ -85,7 +85,7 @@ com.laterbox
 - 함께 바뀌는 값(추출 상태와 요약 상태 등)은 한 메서드에서 같이 바꾼다.
 
 **Repository**
-- 글과 사용자는 `JpaRepository`, 작업 큐와 일일 한도는 `JdbcClient`로 SQL을 그대로 쓴다(`docs/TECH.md` 2절).
+- 작업 큐, 일일 한도, **글 저장(`INSERT ... ON CONFLICT DO NOTHING`, PRD 6.2), 글 목록·검색**은 `JdbcClient`로 SQL을 그대로 쓴다. 나머지 글 기능과 사용자는 `JpaRepository`를 쓴다(`docs/TECH.md` 2절).
 - SQL에 값을 이어 붙이지 않고 항상 파라미터로 넘긴다.
 - 결과를 반영하는 `UPDATE`는 갱신 건수를 돌려주고, 부르는 쪽은 0건일 때를 반드시 처리한다(PRD 4.3 fencing, 6.2 한도).
 - JPA로 바꾼 값을 같은 트랜잭션의 `JdbcClient`가 읽는다면 먼저 `flush`한다.
@@ -97,7 +97,7 @@ com.laterbox
 
 ## 4. 이름
 
-- ID는 `articleId`, `userId`처럼 쓴다. boolean은 `isXxx`, 상수와 에러 코드는 `SCREAMING_SNAKE_CASE`다.
+- ID는 `articleId`, `userId`처럼 쓴다. boolean은 `isXxx`로 쓰되 API 요청·응답 필드는 `docs/API.md`의 이름을 그대로 쓴다(예: `hasNext`). 상수와 에러 코드는 `SCREAMING_SNAKE_CASE`다.
 - 도메인 용어는 `docs/API.md`의 영문 이름을 그대로 쓴다(`extractStatus`, `summaryStatus`, `lockToken`, `leaseUntil`).
 - 서비스는 하는 일이 드러나게 나눈다(`ArticleSaveService`, `ArticleQueryService`). 작으면 하나로 둔다.
 

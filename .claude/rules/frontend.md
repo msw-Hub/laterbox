@@ -63,12 +63,12 @@ src/
 
 - 모든 요청은 `api/client.ts`를 거친다. 컴포넌트에서 `fetch`를 직접 부르지 않는다. 주소는 상대 경로 `/api`만 쓴다.
 - 공통부가 맡는 일
-  1. 성공이면 `data`를 꺼내 돌려주고, 실패면 `status`, `errorCode`, `fieldErrors`를 담은 오류를 던진다.
-  2. 변경 요청에는 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보낸다. 로그인·로그아웃 뒤에는 토큰을 다시 받는다(`docs/API.md` 2장).
-  3. `401 UNAUTHORIZED`면 로그인 화면으로 보낸다.
+  1. 성공이면 `data`를 돌려준다. 글 저장(`202` 새 글, `200` 이미 저장한 글)처럼 상태 코드로 동작이 갈리는 요청은 `status`도 함께 돌려준다. 실패면 `status`, `errorCode`, `fieldErrors`와 계약의 추가 필드(`dailyLimit` 등)를 담은 오류를 던진다.
+  2. 모든 요청은 `credentials: "same-origin"`으로 보낸다. 앱을 처음 열 때(로그인·회원가입 화면 포함) `GET /api/auth/csrf`로 토큰을 받고, 변경 요청에는 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보낸다. 로그인·데모 로그인·로그아웃 뒤에는 토큰을 다시 받는다(`docs/API.md` 1.5절, 2장).
+  3. 보호된 화면과 요청에서 `401 UNAUTHORIZED`면 로그인 화면으로 보낸다(`docs/SCREENS.md` 1.3절). 로그인·회원가입 화면에서 로그인 여부를 확인한 `/api/auth/me`가 401이면 옮기지 않고 그 화면을 그대로 보여 준다.
   4. `loader`의 `request.signal`을 넘겨 취소가 되게 한다.
 - 타입은 `api/types.ts` 한 곳에 `docs/API.md`의 이름 그대로 쓴다. 필드를 추측하지 않고 변환 계층을 두지 않는다.
-- 안내 문구는 `lib/errorMessages.ts`에서 `errorCode`로 고른다. 상태 코드 숫자를 화면에 쓰지 않는다.
+- 안내 문구는 `lib/errorMessages.ts`에서 `errorCode`로 고르고, 한도 숫자는 오류에 담긴 `dailyLimit`을 쓴다. 상태 코드 숫자를 화면에 쓰지 않는다.
 - 가짜 API(MSW)는 개발할 때 아직 없는 API에만 쓴다. 필요한 API가 다 있으면 설치하지 않는다.
 
 ## 6. 화면과 코드
