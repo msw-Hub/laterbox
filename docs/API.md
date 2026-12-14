@@ -48,7 +48,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Bad Request",
   "status": 400,
   "detail": "입력값이 올바르지 않습니다.",
-  "instance": "/api/auth/signup",
   "errorCode": "VALIDATION_ERROR",
   "fieldErrors": [
     {
@@ -60,9 +59,11 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 ```
 
 - `fieldErrors`: 입력칸별 검증 오류가 있을 때만 포함하는 배열(`field`, `message`). 없으면 생략한다.
+- `detail`은 `errorCode`마다 정해 둔 한국어 문구다. 예외에 담긴 자세한 이유는 서버 로그에만 남긴다(내부 정보 노출 방지, 개발자 확정 2026-12-15).
+- `instance`는 넣지 않는다. Spring Framework 7.1부터 요청 경로를 자동으로 넣지 않고 화면에서도 쓰지 않는다(개발자 확정 2026-12-15).
 - 추가 확장 필드: 하루 저장 한도 초과(`429 DAILY_SAVE_LIMIT_EXCEEDED`)처럼 화면이 서버 설정값을 표시해야 할 때 `dailyLimit`을 함께 내려 준다.
 - 프론트엔드는 `status` 숫자를 화면 문구에 그대로 노출하지 않고 `errorCode`(및 `fieldErrors`, `dailyLimit`)를 기준으로 한국어 안내를 표시한다.
-- **모든 엔드포인트에 공통으로 날 수 있는 오류**: `500 INTERNAL_SERVER_ERROR`. 로그인이 필요한 엔드포인트는 `401 UNAUTHORIZED`, 변경 요청(`POST`/`PATCH`/`DELETE`)은 `403 CSRF_INVALID`, 입력(본문·쿼리·경로 값)을 받는 엔드포인트는 `400 VALIDATION_ERROR`가 날 수 있다. 엔드포인트별 "상태 코드" 목록에는 이 코드도 빠짐없이 적는다.
+- **모든 엔드포인트에 공통으로 날 수 있는 오류**: `500 INTERNAL_SERVER_ERROR`. 로그인이 필요한 엔드포인트는 `401 UNAUTHORIZED`, 변경 요청(`POST`/`PATCH`/`DELETE`)은 `403 CSRF_INVALID`, 입력(본문·쿼리·경로 값)을 받는 엔드포인트는 `400 VALIDATION_ERROR`가 날 수 있다. 엔드포인트별 "상태 코드" 목록에는 이 코드도 빠짐없이 적는다. 다음 세 코드는 정상적인 화면에서는 나지 않으므로 엔드포인트별 목록에 적지 않는다: 없는 주소 `404 NOT_FOUND`, 틀린 요청 방식 `405 METHOD_NOT_ALLOWED`, 깨진 JSON이나 지원하지 않는 형식 `INVALID_REQUEST`(개발자 확정 2026-12-15).
 
 ### 1.4 날짜·시간대와 페이지 나눔
 
@@ -116,7 +117,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Internal Server Error",
   "status": 500,
   "detail": "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-  "instance": "/api/auth/csrf",
   "errorCode": "INTERNAL_SERVER_ERROR"
 }
 ```
@@ -155,7 +155,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Unauthorized",
   "status": 401,
   "detail": "로그인이 필요합니다.",
-  "instance": "/api/auth/me",
   "errorCode": "UNAUTHORIZED"
 }
 ```
@@ -205,7 +204,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Unauthorized",
   "status": 401,
   "detail": "아이디 또는 비밀번호가 맞지 않습니다.",
-  "instance": "/api/auth/login",
   "errorCode": "INVALID_CREDENTIALS"
 }
 ```
@@ -215,7 +213,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Forbidden",
   "status": 403,
   "detail": "관리자 승인을 기다리는 계정입니다.",
-  "instance": "/api/auth/login",
   "errorCode": "ACCOUNT_PENDING"
 }
 ```
@@ -225,7 +222,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Too Many Requests",
   "status": 429,
   "detail": "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.",
-  "instance": "/api/auth/login",
   "errorCode": "LOGIN_RATE_LIMITED"
 }
 ```
@@ -255,7 +251,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Forbidden",
   "status": 403,
   "detail": "요청을 확인할 수 없습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.",
-  "instance": "/api/auth/demo",
   "errorCode": "CSRF_INVALID"
 }
 ```
@@ -279,7 +274,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Unauthorized",
   "status": 401,
   "detail": "로그인이 필요합니다.",
-  "instance": "/api/auth/logout",
   "errorCode": "UNAUTHORIZED"
 }
 ```
@@ -321,7 +315,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Conflict",
   "status": 409,
   "detail": "이미 사용 중인 아이디입니다.",
-  "instance": "/api/auth/signup",
   "errorCode": "USERNAME_ALREADY_EXISTS",
   "fieldErrors": [
     {
@@ -338,7 +331,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Too Many Requests",
   "status": 429,
   "detail": "지금은 가입 신청을 받을 수 없습니다. 잠시 후 다시 시도해 주세요.",
-  "instance": "/api/auth/signup",
   "errorCode": "SIGNUP_TEMPORARILY_UNAVAILABLE"
 }
 ```
@@ -409,7 +401,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Bad Request",
   "status": 400,
   "detail": "올바르지 않거나 허용되지 않는 주소입니다.",
-  "instance": "/api/articles",
   "errorCode": "INVALID_URL"
 }
 ```
@@ -419,7 +410,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Too Many Requests",
   "status": 429,
   "detail": "오늘 저장할 수 있는 개수를 모두 사용했습니다.",
-  "instance": "/api/articles",
   "errorCode": "DAILY_SAVE_LIMIT_EXCEEDED",
   "dailyLimit": 20
 }
@@ -478,7 +468,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Bad Request",
   "status": 400,
   "detail": "입력값이 올바르지 않습니다.",
-  "instance": "/api/articles",
   "errorCode": "VALIDATION_ERROR",
   "fieldErrors": [
     {
@@ -549,7 +538,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Not Found",
   "status": 404,
   "detail": "글을 찾을 수 없습니다.",
-  "instance": "/api/articles/9999",
   "errorCode": "ARTICLE_NOT_FOUND"
 }
 ```
@@ -576,7 +564,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Forbidden",
   "status": 403,
   "detail": "데모 계정은 읽기 전용이므로 저장·읽음 변경·삭제는 할 수 없습니다.",
-  "instance": "/api/articles/15/read",
   "errorCode": "DEMO_READ_ONLY"
 }
 ```
@@ -599,7 +586,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Not Found",
   "status": 404,
   "detail": "글을 찾을 수 없습니다.",
-  "instance": "/api/articles/9999",
   "errorCode": "ARTICLE_NOT_FOUND"
 }
 ```
@@ -651,7 +637,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Forbidden",
   "status": 403,
   "detail": "관리자만 접근할 수 있습니다.",
-  "instance": "/api/admin/members",
   "errorCode": "ADMIN_REQUIRED"
 }
 ```
@@ -679,8 +664,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "type": "about:blank",
   "title": "Conflict",
   "status": 409,
-  "detail": "승인 대기 상태의 신청만 승인할 수 있습니다.",
-  "instance": "/api/admin/members/2/approve",
+  "detail": "현재 계정 상태에서는 처리할 수 없습니다.",
   "errorCode": "INVALID_MEMBER_STATUS"
 }
 ```
@@ -703,7 +687,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Not Found",
   "status": 404,
   "detail": "회원을 찾을 수 없습니다.",
-  "instance": "/api/admin/members/9999/reject",
   "errorCode": "MEMBER_NOT_FOUND"
 }
 ```
@@ -732,7 +715,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Bad Request",
   "status": 400,
   "detail": "관리할 수 없는 계정입니다.",
-  "instance": "/api/admin/members/1/suspend",
   "errorCode": "MEMBER_NOT_MANAGEABLE"
 }
 ```
@@ -761,7 +743,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Bad Request",
   "status": 400,
   "detail": "입력값이 올바르지 않습니다.",
-  "instance": "/api/admin/members/abc/restore",
   "errorCode": "VALIDATION_ERROR",
   "fieldErrors": [
     {
@@ -800,7 +781,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Internal Server Error",
   "status": 500,
   "detail": "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-  "instance": "/internal/auth/csrf",
   "errorCode": "INTERNAL_SERVER_ERROR"
 }
 ```
@@ -833,7 +813,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Unauthorized",
   "status": 401,
   "detail": "아이디 또는 비밀번호가 맞지 않습니다.",
-  "instance": "/internal/auth/login",
   "errorCode": "INVALID_CREDENTIALS"
 }
 ```
@@ -856,7 +835,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Forbidden",
   "status": 403,
   "detail": "요청을 확인할 수 없습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.",
-  "instance": "/internal/auth/logout",
   "errorCode": "CSRF_INVALID"
 }
 ```
@@ -932,7 +910,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Unauthorized",
   "status": 401,
   "detail": "로그인이 필요합니다.",
-  "instance": "/internal/jobs/status",
   "errorCode": "UNAUTHORIZED"
 }
 ```
@@ -992,7 +969,6 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "title": "Conflict",
   "status": 409,
   "detail": "본문 수집이 끝나지 않았거나 실패한 글은 요약할 수 없습니다.",
-  "instance": "/internal/articles/42/summarize",
   "errorCode": "ARTICLE_NOT_SUMMARIZABLE"
 }
 ```
@@ -1026,6 +1002,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | `errorCode` | HTTP | 의미 | 주요 발생 위치 |
 |---|---|---|---|
 | `VALIDATION_ERROR` | 400 | 요청 필드·쿼리·경로 값의 형식·길이·범위 오류 (`fieldErrors` 포함 가능) | 입력을 받는 모든 엔드포인트 |
+| `INVALID_REQUEST` | 400, 그 밖의 4xx | 깨진 JSON, 지원하지 않는 요청·응답 형식 등 다른 코드에 해당하지 않는 잘못된 요청. HTTP 상태는 `415`, `406`처럼 원래 값을 유지한다 | 공통 |
 | `INVALID_URL` | 400 | URL 형식 오류, 정규화한 주소 2,000자 초과, 또는 동기 SSRF 검사 실패 (내부 주소 사유 비노출) | `POST /api/articles` |
 | `MEMBER_NOT_MANAGEABLE` | 400 | 관리자 또는 데모 계정을 회원 관리 대상으로 변경 시도 | `/api/admin/members/**` |
 | `UNAUTHORIZED` | 401 | 미로그인, 세션 만료, 또는 이용 중지로 세션 무효화됨 | 로그인이 필요한 모든 API (공개·관리 포트) |
@@ -1035,15 +1012,17 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | `DEMO_READ_ONLY` | 403 | 데모 계정의 변경 API 호출 | 글 저장, 읽음 변경, 삭제 |
 | `ADMIN_REQUIRED` | 403 | 관리자 외 역할의 회원 관리 API 호출 (데모 포함). 관리 포트는 공개 포트 세션을 `401`로 거절하므로 이 코드를 쓰지 않는다 | `/api/admin/members/**` |
 | `CSRF_INVALID` | 403 | CSRF 토큰 누락·불일치 또는 `Origin` 검증 실패 (로그인 전의 변경 요청 포함) | 모든 변경 API (로그인, 가입, 로그아웃, 관리 포트 포함) |
+| `NOT_FOUND` | 404 | 없는 API 주소 | 공통 |
 | `ARTICLE_NOT_FOUND` | 404 | 존재하지 않는 글, 삭제된 글, 또는 다른 사용자의 글 (SEC-07) | 글 읽기, 읽음 변경, 삭제, 수동 요약 |
 | `MEMBER_NOT_FOUND` | 404 | 존재하지 않는 회원 ID (거절해 지워진 신청 포함) | `/api/admin/members/**` |
+| `METHOD_NOT_ALLOWED` | 405 | 주소는 맞지만 지원하지 않는 요청 방식(GET, POST 등) | 공통 |
 | `USERNAME_ALREADY_EXISTS` | 409 | 이미 사용 중인 아이디(관리자·데모 포함)로 회원가입 신청 | `POST /api/auth/signup` |
 | `INVALID_MEMBER_STATUS` | 409 | 현재 계정 상태에서 허용되지 않는 전이 시도(예: 승인된 계정 거절) | `/api/admin/members/**` |
 | `ARTICLE_NOT_SUMMARIZABLE` | 409 | 본문 수집이 완료되지 않았거나 실패한 글의 수동 요약 시도 | `POST /internal/articles/{id}/summarize` |
 | `LOGIN_RATE_LIMITED` | 429 | IP 또는 계정 기준 로그인 실패 제한 초과 (없는 아이디에도 같은 응답) | `POST /api/auth/login`, `POST /internal/auth/login` |
 | `SIGNUP_TEMPORARILY_UNAVAILABLE` | 429 | IP 가입 횟수 제한 또는 승인 대기 인원 상한 초과 | `POST /api/auth/signup` |
 | `DAILY_SAVE_LIMIT_EXCEEDED` | 429 | 사용자별 하루 저장 한도 초과 (`dailyLimit` 포함) | `POST /api/articles` |
-| `INTERNAL_SERVER_ERROR` | 500 | 예상하지 못한 서버 내부 오류 | 공통 |
+| `INTERNAL_SERVER_ERROR` | 500, 그 밖의 5xx | 예상하지 못한 서버 내부 오류. `503`처럼 다른 5xx는 원래 상태를 유지한다 | 공통 |
 
 ---
 
