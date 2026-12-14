@@ -24,7 +24,7 @@
 | `infra/**`, `docker-compose*.yml` | `docker-compose*.yml` 미생성 (Task 021). `infra/scripts/roadmap-view.ps1`(이 로드맵의 진행 현황을 HTML로 만드는 스크립트)는 있음(2026-12-11 확인). 폴더 구조 확정됨(2026-12-11, Task 017·A-01) |
 | `AGENTS.md`, `CLAUDE.md` | 작성됨(2026-12-11). `CLAUDE.md`는 `@AGENTS.md`를 가져온다. Antigravity CLI의 `AGENTS.md` 자동 로드 확인됨(2026-12-11): 검수 때 Antigravity가 세션 시작 시 `AGENTS.md` 전문이 자동 주입된다고 보고(`docs/REVIEW.md`, `AGENTS.md` 7절). `GEMINI.md`는 두지 않는다 |
 | `REVIEW.md` | 2026-12-11 Antigravity 읽기 검수 기록으로 Claude가 생성 (파일 존재 확인, 병합 완료: PR #1 `787e053`. 내용은 이 갱신에서 확인하지 않았다) |
-| `DEVLOG.md` | 생성됨(2026-12-11). 0단계 완료 판정과 1단계 Task 074·095·097·099 완료 기록까지 있음(2026-12-13) |
+| `DEVLOG.md` | 생성됨(2026-12-11). 0단계 완료 판정과 1단계 Task 017·018·074·095·097·099 완료 기록까지 있음(2026-12-15) |
 | `HANDOFF.md` | 생성됨(2026-12-11). 2026-12-12 개발자 결정으로 git에 올리지 않는 로컬 파일로 바뀌었다(`.gitignore`, `AGENTS.md` 6절, `.claude/rules/docs.md`). 메인 worktree에 하나만 두고 지금 상태만 담으며, Claude 메인 세션이 커밋·PR 없이 직접 고친다(인수인계 중에는 Antigravity) |
 | `ANTIGRAVITY-NOTES.md` | 작성됨·병합 완료(2026-12-11, PR #4 `1a8458b`, Task 013 조사 결과 기록). 이 갱신에서 내용은 확인하지 않았다 |
 | `docs/guides/setup-*.md` | 5개 작성됨·병합 완료(2026-12-11, PR #4 `1a8458b`): Task 005·006·007·010·014의 "따라 할 가이드". 2026-12-12 확인: Task 008·009·012 가이드(`setup-008-cloudflare-tunnel.md`, `setup-009-tailscale.md`, `setup-012-ollama-models.md`)도 있다(`git log`의 `ab26b23`, PR #11). 근거 문서가 아니다(`.claude/rules/docs.md`) |
