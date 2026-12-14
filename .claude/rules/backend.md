@@ -91,7 +91,7 @@ com.laterbox
 - JPA로 바꾼 값을 같은 트랜잭션의 `JdbcClient`가 읽는다면 먼저 `flush`한다.
 
 **예외**
-- 업무 오류는 `throw new BusinessException(ErrorCode.XXX)`로 던진다. 오류마다 클래스를 만들지 않고, 응답에 값을 더 담아야 할 때만(예: `dailyLimit`) 상속한 클래스를 그 도메인의 `exception/`에 둔다(2026-12-15 개발자 결정).
+- 업무 오류는 `throw new BusinessException(ErrorCode.XXX)`로 던진다. 오류마다 클래스를 만들지 않고, 응답에 값을 더 담아야 할 때만(예: `dailyLimit`) 상속한 클래스를 그 도메인의 `exception/`에 둔다.
 - `ErrorCode`에는 `docs/API.md` 6장의 코드, HTTP 상태, 응답에 나갈 한국어 문구를 함께 둔다.
 - 응답의 `detail`에는 `ErrorCode`의 문구만 쓴다. 자세한 이유는 `BusinessException(ErrorCode, 로그용 설명)`으로 넘겨 로그에만 남긴다. 로그용 설명에도 비밀 값과 본문은 넣지 않는다(SEC-08).
 - 오류 응답은 `ProblemDetail` + `errorCode`다. 보안 필터의 401·403도 같은 형식이다.

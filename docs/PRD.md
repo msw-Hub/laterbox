@@ -366,9 +366,10 @@ NAS에는 암호화된 파일만 올라간다. 평문 덤프는 어디에도 파
 | 초기 세팅 | 백엔드·프론트엔드 프로젝트 생성은 개발자가 직접(IDE), 라이브러리 추가와 추가 파일, Docker Compose 뼈대는 Claude Code (DP-11, 결정 2026-12-15) |
 | 백엔드 구현 | Claude Code. 할당량을 다 쓰면 Antigravity CLI가 이어받는다 |
 | 프론트엔드 구현 | Claude Code 서브에이전트 `frontend-dev` (확정한 HTML 시안 기준, DP-07) |
-| API 계약 | 문서(`docs/API.md`) 작성·수정은 Claude Code 서브에이전트 `api-contract`. 백엔드 구현과 화면의 API 연결이 계약대로인지 커밋 전에 대조하는 일은 Antigravity CLI의 `api-contract` 에이전트(Gemini 4 Neon (High)). Antigravity가 구현한 API는 Claude 쪽이 대조한다. 대조하면서 코드는 고치지 않는다 (결정 2026-12-13) |
+| API 계약 | 문서(`docs/API.md`) 작성·수정은 Claude Code. 백엔드 구현과 화면의 API 연결이 계약대로인지는 병합 전 PR 검수에서 Antigravity CLI가 함께 대조한다(대조표 `.agents/agents/api-contract.md`, Gemini 4 Neon (High)). Antigravity가 구현한 API는 Claude Code가 대조한다. 대조하면서 코드는 고치지 않는다 (결정 2026-12-13, 변경 2026-12-15: 커밋 전 별도 대조를 PR 검수에 합침) |
 | 운영 스크립트 | Claude Code 서브에이전트 `infra-dev` (Docker Compose 서비스 정의, 백업·버전 확인 스크립트. Docker Compose 뼈대 포함, DP-11) |
 | 리뷰 | Antigravity CLI가 Claude Code의 결과물을 리뷰한다. 화면 PR의 UI/UX 평가는 프로젝트에 둔 Antigravity용 스킬(`.agents/skills/ui-review/`)의 기준을 쓴다(결정 2026-12-13). Antigravity CLI가 구현한 부분은 Claude Code가 리뷰한다 |
+| 리더 | Claude Code 메인 세션 하나. 일을 나누고 맡기고 결과를 모아 개발자에게 보고한다 (결정 2026-12-15) |
 | 설계·검증·핵심 판단 | 개발자 |
 
 ### 9.2 프로세스 규칙

@@ -5,7 +5,7 @@ paths:
 
 # 프론트엔드 규칙 (React · TypeScript · Vite)
 
-구현은 Claude(`frontend-dev`)에게 모두 맡긴다(2026-12-15 사용자 결정). 사용자는 화면과 동작을 보고 확인하므로, 코드는 **적은 파일, 적은 의존성, 한 가지 방식**으로 쓴다.
+구현은 Claude(`frontend-dev`)에게 모두 맡긴다. 사용자는 화면과 동작을 보고 확인하므로, 코드는 **적은 파일, 적은 의존성, 한 가지 방식**으로 쓴다.
 
 기준 문서: 동작은 `docs/PRD.md`, 화면 값과 상태는 `docs/SCREENS.md`, 모양은 `docs/mockups/`, API는 `docs/API.md`. 어긋나면 PRD를 따르고 보고한다. 테스트는 `testing.md` 6절을 따른다.
 
