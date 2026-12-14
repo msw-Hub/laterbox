@@ -3,9 +3,9 @@
 이 문서는 laterbox가 쓰는 라이브러리·도구의 버전과, PRD에 없는 설계 결정을 적는다. 정하기·고정하기·확인하기 규칙은 `.claude/rules/versions.md`, 문서 우선순위는 `.claude/rules/docs.md`를 따른다.
 
 - 작성: 2026-12-13, ROADMAP Task 095(백엔드·프론트엔드)
-- 확인일: 아래 표의 값은 모두 2026-12-13에 확인했다
+- 확인일: 아래 표의 값은 2026-12-13에 확인했다. 2026-12-15 Task 020에서 빌드로 확인한 값은 해당 줄에 날짜를 적었다
 - 상태: 백엔드는 개발자 선정 완료. 프론트엔드는 기술만 정했고 정확한 버전은 Task 076에서 정한다(4절)
-- **아직 이 조합으로 프로젝트를 빌드하거나 띄워 보지 않았다.** 실제 확인은 Task 020에서 한다
+- 2026-12-15에 이 조합으로 백엔드를 빌드하고 PostgreSQL 18.7에 연결해 띄웠다(Task 020)
 
 ---
 
@@ -18,7 +18,7 @@
 | Java | 17 (LTS) | — | Spring Boot 4.2.0의 최소 버전(17~27 지원) | [Spring Boot 시스템 요구사항](https://docs.spring.io/spring-boot/system-requirements.html) |
 | Spring Boot | 4.2.0 | — | Java 17 이상, Gradle 8.14 이상 또는 9.x | 위와 같음, context7 `/websites/spring_io_spring-boot` |
 | Gradle (wrapper) | 9.9.4 | — | 실행에 JVM 17~27 필요 | [Gradle 호환표](https://docs.gradle.org/current/userguide/compatibility.html), context7 `/websites/gradle_current_userguide`. start.spring.io가 Boot 4.2.0 프로젝트에 넣는 버전 |
-| `io.spring.dependency-management` 플러그인 | 1.1.7 | — | 미확인(Task 020에서 빌드하며 확인) | start.spring.io 생성 결과 |
+| `io.spring.dependency-management` 플러그인 | 1.1.7 | — | Boot 4.2.0, Gradle 9.9.4와 함께 빌드 성공(2026-12-15, Task 020) | start.spring.io 생성 결과 |
 
 - 개발 PC의 JDK는 Amazon Corretto 17.0.21.1이다(`C:\JDK\jdk-17`). Gradle toolchain은 17로 고정한다.
 - 노트북 서버에서는 컨테이너 이미지 안의 Java를 쓴다. 백엔드 실행 이미지(Java 17)는 이미지를 만드는 Task에서 정해 3절에 추가한다.
@@ -61,13 +61,14 @@
 | 통합 테스트 DB는 Testcontainers | 테스트마다 깨끗한 DB를 띄웠다 지워 개발 데이터와 섞이지 않는다. 개발 PC의 Docker Desktop이 켜져 있어야 한다 | Compose의 `db` 서비스 |
 | Lombok 사용 (2026-12-15 개발자 결정으로 변경) | 이전 프로젝트 ottnavi와 같은 모양이라 개발자가 읽기 쉽고, 생성자·getter·로거 코드가 줄어든다. 요청·응답 객체는 그대로 `record`로 쓴다. 2026-12-13의 "쓰지 않음"은 Claude가 추천안에 넣은 것이었다 | 생성자와 getter를 직접 작성 |
 | 로그인은 서버 세션, 저장은 PostgreSQL(Spring Session JDBC) | 이용을 중지하면 바로 로그아웃돼야 하는데 세션은 서버에서 지우면 끝난다. DB에 저장해 배포나 재시작 뒤에도 로그인이 유지된다. 회원 이름으로 그 회원의 세션을 모두 찾아 지울 수 있다(`findByPrincipalName`, context7 `/websites/spring_io_spring-session`) | JWT(서버가 한 대라 이점이 작고, 발급한 토큰을 만료 전에 끊기 어렵다), 서버 메모리 저장(재시작하면 모두 로그아웃), Redis(PRD 11.1에서 제외) |
+| 로그인 실패 횟수, 가입 횟수, AI 회로 차단 상태는 PostgreSQL에 저장 (2026-12-15 개발자 결정) | 보안 정보라 서버를 다시 켜도 사라지면 안 된다. 실패할 때 바로 쓰며, 기록 한 번이 개발 PC에서 평균 3.2ms였다. 자세한 이유와 테이블은 `docs/ERD.md` 5절 | 서버 메모리(재시작하면 사라짐), 모았다가 한 번에 쓰기(쓰기 전에 꺼지면 잃음), Redis(서버 한 대에는 이득이 적고 컨테이너가 늘어남) |
 | Ollama 호출에 라이브러리를 추가하지 않음 | Spring의 `RestClient`로 호출할 수 있다 | 별도 클라이언트 라이브러리 |
 
 ### 구현할 때 주의할 점
 
 1. **JPA와 `JdbcClient`를 한 트랜잭션에서 섞을 때**: JPA 변경분은 바로 DB로 나가지 않을 수 있다. 같은 트랜잭션에서 `JdbcClient`로 그 값을 읽거나 참조하기 전에 JPA 변경분을 먼저 내보내야(flush) 한다.
 2. **OkHttp 5.5.0에서 `Dns` API가 바뀌었다**: `newCall`이 새로 생겼다. 5.5.1 소스를 보면 `lookup`만 구현한 커스텀 `Dns`는 기본 `newCall`이 그 `lookup`을 부르므로 SSRF-04 방식은 그대로 쓸 수 있다. `newCall`을 다른 `Dns`로 넘기는 구조(Kotlin 위임 등)로 만들면 주소 검사를 건너뛸 수 있으니 쓰지 않는다. 실제 차단은 3단계 SSRF 테스트로 확인한다.
-3. **OkHttp와 Kotlin 표준 라이브러리**: OkHttp는 Kotlin 표준 라이브러리를 함께 가져온다. Boot BOM도 Kotlin 버전(2.4.21)을 관리하므로 실제로 쓰이는 버전을 Task 020에서 `dependencyInsight`로 확인한다.
+3. **OkHttp와 Kotlin 표준 라이브러리**: OkHttp는 Kotlin 표준 라이브러리를 함께 가져온다. Boot BOM도 Kotlin 버전(2.4.21)을 관리하므로 실제로 쓰이는 버전은 Task 020에서 `kotlin-stdlib` 2.4.21로 확인했다(2026-12-15, DEVLOG "Task 020").
 4. **세션 테이블은 Flyway로 만든다**: Spring Session의 자동 생성(`spring.session.jdbc.initialize-schema`)은 끄고, 라이브러리에 든 PostgreSQL용 SQL을 마이그레이션 파일로 옮긴다.
 5. **유지 시간이 포트마다 다르다**: 마지막 사용 뒤 공개 주소 7일, 관리 포트 30분이다(PRD SEC-03). 설정값(`spring.session.timeout`)은 하나이므로 관리 포트는 로그인할 때 세션의 유지 시간을 따로 정한다.
 6. **두 포트가 세션 저장소를 함께 쓴다**: 쿠키가 주소마다 따로라는 것만 믿지 않는다. 세션에 어느 포트에서 로그인했는지 적고, 관리 포트는 관리 포트에서 만든 세션만 받는다(PRD SEC-06).

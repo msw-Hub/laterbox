@@ -27,7 +27,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `roadmap-writer` | `docs/ROADMAP.md` 작성·갱신, PRD 변경 후 재정렬 | `docs/ROADMAP.md`만 |
 | `backend-dev` | `[B]` Task 구현, "계획만" 호출로 설계 계획 받기 | `backend/` |
 | `frontend-dev` | `[F]` Task 구현(확정한 HTML 시안 기준), 브라우저 확인 | `frontend/` |
-| `infra-dev` | `[O]` Task의 Compose·Ollama·백업 스크립트 작성. 초기 세팅은 명령 제안만 | `infra/` |
+| `infra-dev` | `[O]` Task의 Compose·Ollama·백업 스크립트 작성. Docker Compose 뼈대 포함(DP-11) | `infra/` |
 | `doc-writer` | ANTIGRAVITY-NOTES, 복구 런북, README. DEVLOG는 Antigravity를 쓸 수 없을 때만 | 기록 문서만 |
 | `api-contract` | `docs/API.md` 작성·갱신. 구현이 계약대로인지 대조하는 일은 Antigravity가 맡고, 이 에이전트는 Antigravity가 구현한 API만 대조한다 | `docs/API.md`만 |
 | `review-handler` | Antigravity 검수 보고 대조, 소규모 건 반영, `docs/REVIEW.md` 기록, 판단 필요 건 요약 | 검수 대상 PR 브랜치 |
