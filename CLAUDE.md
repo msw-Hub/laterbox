@@ -46,7 +46,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - 이미 실행해 확인한 항목과 그 방법·결과
   - 중점 3개 이내. 보안·작업 큐·DB 마이그레이션 코드나 설정이 바뀐 PR은 필요한 만큼 적는다
   - 실행해도 되는 테스트와 스크립트. 없으면 "없음"
-- API가 바뀐 PR은 `--agent antigravity --model gemini-4-neon-high`로 새 워커를 띄운다(`--model`은 `--terminal`과 함께 쓸 수 없다).
+- API를 만들거나 바꾼 PR과 화면에 API를 연결한 PR은 `--agent antigravity --model gemini-4-neon-high`로 새 워커를 띄운다(`--model`은 `--terminal`과 함께 쓸 수 없다).
 - **Antigravity의 허락 요청은 메인 세션이 처리한다.** 명령을 읽고 맡긴 범위 안(보고 전송, 읽기, 지시한 테스트)이면 `orca orchestration approve --dispatch <id> --prompt <승인 id> --reason <이유>`로 승인하고, 밖이면 `deny`로 거절한다. 파일 삭제, 커밋·푸시, 설치, 사람의 장비·계정 접근(`security.md`)은 사용자에게 묻는다. Orca가 승인을 거부하면 사용자에게 그 창에서 허락해 달라고 알린다.
 - `--reason`처럼 파일로 넘길 수 없는 인자에는 큰따옴표를 넣지 않는다(PowerShell 5.1).
 

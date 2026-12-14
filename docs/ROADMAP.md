@@ -126,7 +126,7 @@
 | `infra-dev` | Claude Code 서브에이전트 `infra-dev`(`.claude/agents/infra-dev.md`). 운영 스크립트·설정 초안: Docker Compose 서비스 정의, 백업·버전 확인 스크립트, Tunnel·Serve·작업 스케줄러 설정 초안. Docker Compose 뼈대(Task 021)도 작성한다(DP-11, 2026-12-15 변경. 이전: 초기 세팅은 개발자). 노트북·NAS·계정에서 직접 하는 작업은 개발자. 근거: 명세서 9.1 "운영 스크립트" 행(6절 R-26 결정됨) |
 | `roadmap-writer` | Claude Code 서브에이전트 `roadmap-writer`(`.claude/agents/roadmap-writer.md`). 명세서가 크게 바뀌어 이 로드맵을 다시 짤 때만 쓴다. 상태 표시와 부분 수정은 Claude 메인 세션이 한다 |
 
-- 서브에이전트 모델(할당량 관리): `roadmap-writer`는 opus, `backend-dev`·`frontend-dev`·`infra-dev`는 sonnet. API가 바뀐 PR의 검수는 Antigravity를 Gemini 4 Neon (High)로 띄운다.
+- 서브에이전트 모델(할당량 관리): `roadmap-writer`는 opus, `backend-dev`·`frontend-dev`·`infra-dev`는 sonnet. API를 만들거나 바꾼 PR과 화면에 API를 연결한 PR의 검수는 Antigravity를 Gemini 4 Neon (High)로 띄운다.
 
 - 커밋 메시지는 한국어 Conventional Commits(DP-09), 브랜치·worktree 운용은 `.claude/rules/git.md`를 따른다(DP-03).
 - 어떤 에이전트가 무엇을 했는지는 README에 남긴다(DP-10, Task 090).

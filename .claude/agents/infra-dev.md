@@ -24,7 +24,7 @@ model: sonnet
 
 ## 어기면 사고가 나는 것
 
-- PostgreSQL과 Ollama는 호스트 포트를 공개하지 않는다. 관리 포트는 `127.0.0.1`에만 매핑하고 Cloudflare Tunnel 경로에서 뺀다(SEC-06, IC-08).
+- PostgreSQL과 Ollama는 호스트 포트를 공개하지 않는다. 관리 포트는 노트북 호스트에 매핑하지 않고 Docker 내부 네트워크에서 Tailscale 컨테이너만 연결하며, Cloudflare Tunnel 경로에서 뺀다(SEC-06, IC-08, IC-09).
 - 평문 덤프를 파일로 남기지 않는다. 덤프와 암호화는 백업 컨테이너 안에서 `set -euo pipefail`로 잇는다. PowerShell 5.1은 바이너리 파이프를 깨뜨린다(PRD 7.1, IC-12).
 - 어느 단계든 실패하면 성공으로 끝내지 않는다. 종료 코드, 파일 크기, 체크섬을 확인하고 실패 로그를 남긴다.
 - 개인키·비밀번호·토큰을 스크립트·설정·로그에 넣지 않는다.

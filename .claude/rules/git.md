@@ -77,7 +77,7 @@
 - PR 본문에는 관련 Task 번호, 바꾼 내용, 실행한 테스트와 결과를 적는다.
 - **병합 전 리뷰와 지적 처리는 `AGENTS.md` 5절을 따른다.**
 - 반영분 커밋과 병합은 각각 묶음안을 보이고 허락을 받은 뒤 한다.
-- 위 PR 규칙(검수 대상 `git diff develop...<브랜치>`, Squash 병합 `gh pr merge --squash`)은 `feature/*` → `develop` PR 기준이다. `main` 대상 PR(배포 `develop` → `main`, `hotfix/*` → `main`)은 `git diff main...<브랜치>`로 검수하고 Merge commit으로 병합한다("작업 흐름" 절).
+- 위 PR 규칙(검수 대상 `git diff develop...<브랜치>`, Squash 병합 `merge_method=squash`)은 `feature/*` → `develop` PR 기준이다. `main` 대상 PR(배포 `develop` → `main`, `hotfix/*` → `main`)은 `git diff main...<브랜치>`로 검수하고 Merge commit으로 병합한다("작업 흐름" 절).
 
 ## 에이전트 작업 규칙
 

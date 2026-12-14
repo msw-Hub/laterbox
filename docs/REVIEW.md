@@ -8,6 +8,21 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-15 · PR #36 리더 명시와 에이전트 작업 순서 단순화
+
+- 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 대상 커밋 `cc21ed2`, 파일 24개
+- 판정: 수정 후 병합. 지적 4건(높음 0 · 중간 1 · 낮음 3), 모두 타당해 소규모 건으로 반영
+- 외부 유출 점검: 5항목 모두 없음. API 계약 대조: 해당 없음
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `.claude/agents/infra-dev.md:27` | 관리 포트를 `127.0.0.1`에 매핑하라고 적혀 PRD SEC-06·8장(호스트에 매핑하지 않음)과 어긋남. 이번에 생긴 것이 아니라 이전 정의에서 옮겨 온 문장이다 | 반영: PRD 문구에 맞춤 |
+| 2 | 낮음 | `AGENTS.md:50` | 개발자가 Antigravity에 직접 시킨 일의 결과를 어디에 남기는지 없음 | 반영: 답변에 요약해 개발자가 리더에게 전한다 |
+| 3 | 낮음 | `.claude/rules/git.md:80` | 바꾼 REST 명령과 달리 `gh pr merge --squash`가 남음 | 반영: `merge_method=squash` |
+| 4 | 낮음 | `CLAUDE.md:49`, `docs/ROADMAP.md:129` | 모델을 지정할 PR에 "화면에 API를 연결한 PR"이 빠짐 | 반영: `AGENTS.md` 5절과 같은 조건으로 맞춤 |
+
+---
+
 ## 2026-12-15 · PR #35 공통 응답·오류 형식 추가
 
 - 리뷰어: Antigravity CLI (Orca 읽기 검수, worker_done). 처리: `review-handler`. 판정: 병합 가능
