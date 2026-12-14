@@ -80,7 +80,7 @@ lines=$(search -v 'secret-scan:allow' <<< "$added" | sed -E '
 
 # 4. 비밀 값
 check "개인키" -E 'BEGIN [A-Z ]*PRIVATE KEY|AGE-SECRET-KEY-1[0-9A-Z]{10,}'
-check "토큰" -E '\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|AIza[A-Za-z0-9_-]{35}|tskey-[a-z]+-[A-Za-z0-9]+|eyJ[A-Za-z0-9_-]{30,})'
+check "토큰" -E '\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|AIza[A-Za-z0-9_-]{35}|tskey-[a-z]+-[A-Za-z0-9]+|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}|eyJ[A-Za-z0-9_+/-]{30,})'
 check "URL 속 인증 정보" -E '://[^][:space:]/:@<>${}"'\'']+:[^][:space:]/@<>${}"'\'']+@'
 # 자바·타입스크립트 코드는 변수 대입과 구분하기 어려워 설정·스크립트 파일만 본다
 check "설정 파일의 비밀번호·키" -iE '^[^:]*\.(ya?ml|properties|toml|json|env|example|sh|ps1):[0-9]+:.*(password|passwd|secret|token|api[_-]?key)["'\'']?[[:space:]]*[:=][[:space:]]*["'\'']?[A-Za-z0-9!@#%^&*_+/.-]{6,}'
@@ -90,9 +90,9 @@ all_lines="$lines"
 lines=$(search -vE '^[^:]*(package-lock\.json|\.svg):' <<< "$all_lines")
 octet='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
 check "IP 주소" -E "(^|[^0-9.])$octet\.$octet\.$octet\.$octet([^0-9.]|\.[^0-9]|\.?$)"
-check "이메일" -E '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.(com|net|org|kr|io|dev|me)\b'
+check "이메일" -iE '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.(com|net|org|kr|io|dev|me)\b'
 lines="$all_lines"
-check "외부 접속 주소" -iE '[a-z0-9-]+\.(ts\.net|synology\.me|myds\.me|diskstation\.me|duckdns\.org|iptime\.org|direct\.quickconnect\.to)\b|quickconnect\.to/[a-z0-9]'
+check "외부 접속 주소" -iE '[a-z0-9-]+\.(ts\.net|synology\.me|myds\.me|diskstation\.me|duckdns\.org|iptime\.org|quickconnect\.to)\b|quickconnect\.to/[a-z0-9]'
 check "Windows SID" -E 'S-1-5-21-[0-9]+'
 
 # 6. 로컬 낱말 목록 (worktree가 함께 쓰는 .git 폴더에 둔다. 빈 줄은 모든 줄에 걸리므로 뺀다)
