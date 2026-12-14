@@ -1,6 +1,6 @@
 # 버전 관리 규칙
 
-버전을 잘못 고르거나 모르는 사이에 바뀌는 일을 막는다. 기준은 `docs/TECH.md`의 버전 표다(1단계 Task 095에서 생성).
+버전을 잘못 고르거나 모르는 사이에 바뀌는 일을 막는다. 기준은 `docs/TECH.md`의 버전 표다.
 
 ## 1. 정하기
 
@@ -11,17 +11,17 @@
 ## 2. 고정하기
 
 - Spring Boot BOM이 관리하는 라이브러리는 버전을 직접 적지 않고 BOM을 따른다.
-- BOM 밖 라이브러리는 Gradle 버전 카탈로그 `gradle/libs.versions.toml` 한 곳에만 버전을 적는다. `build.gradle`에 버전 문자열을 흩어 쓰지 않는다.
+- BOM 밖 라이브러리는 Gradle 버전 카탈로그 `backend/gradle/libs.versions.toml` 한 곳에만 버전을 적는다. `build.gradle`에 버전 문자열을 흩어 쓰지 않는다.
 - Gradle wrapper 버전과 JDK 버전(toolchain)을 고정한다.
 - Docker 이미지는 `latest`를 쓰지 않고 태그를 고정한다(PostgreSQL, Ollama, 백업 컨테이너 등).
 - 동적 버전(`+`, `latest.release`, 범위 지정)을 쓰지 않는다.
-- Gradle 의존성 잠금(lockfile)은 쓰지 않는다(2026-12-11 사용자 결정).
+- Gradle 의존성 잠금(lockfile)은 쓰지 않는다.
 
 ## 3. 확인하기
 
 - 실제로 쓰이는 버전과 선택 이유는 `.\gradlew.bat dependencyInsight --dependency <이름> --configuration runtimeClasspath`로 확인한다.
-- `infra/scripts/check-versions.ps1`(Task 095 이후 생성)로 Java, Gradle, Docker·Compose, 컨테이너 이미지, Claude Code·Antigravity CLI·Orca 버전을 출력해 버전 표와 비교한다.
-- 단계를 마칠 때마다 이 결과를 `docs/DEVLOG.md`에 남긴다(DP-15). 노트북에 배포할 때도 실행해 개발 PC 결과와 비교한다(IC-11).
+- `infra/scripts/check-versions.ps1`(예정, Task 096에서 만든다)로 Java, Gradle, Docker·Compose, 컨테이너 이미지, Claude Code·Antigravity CLI·Orca 버전을 출력해 버전 표와 비교한다.
+- 이 스크립트를 만든 뒤에는 단계를 마칠 때마다 결과를 `docs/DEVLOG.md`에 남긴다(DP-15). 노트북에 배포할 때도 실행해 개발 PC 결과와 비교한다(IC-11).
 
 ## 4. 에이전트가 지킬 것
 

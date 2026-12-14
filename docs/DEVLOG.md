@@ -509,6 +509,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 2026-12-15 | 정규화 주소 최대 길이(개발자): 최대 2,000자(압축되지 않는 3,000자 주소가 중복 방지 인덱스 한도 2,704바이트를 넘어 저장 실패 확인) | PRD 6.1, `docs/ERD.md` |
 | 2026-12-15 | 제한·회로 차단 상태 저장(개발자): 로그인 실패 횟수, 가입 횟수, AI 회로 차단 상태를 시각까지 DB에 바로 저장한다(서버 메모리·Redis·모아 쓰기 비교). 제한이 끝난 기록은 하루 뒤 지운다 | `docs/ERD.md` 5절 |
 | 2026-12-15 | 공통 응답·오류 형식(개발자): ottnavi의 큰 틀(`ProblemDetail` + `errorCode`, `ResponseEntityExceptionHandler` 상속)은 유지하고 다섯 가지를 변경(성공은 `data`만, `detail`은 고정 문구·자세한 이유는 로그, `BusinessException(ErrorCode)` 통합, 컨트롤러 밖 오류도 같은 형식, `instance` 제외(Spring Framework 7.1 기본)). 공통 오류 코드 `NOT_FOUND`·`METHOD_NOT_ALLOWED`·`INVALID_REQUEST` 추가 | `docs/API.md`, 이 문서 Task 019 |
+| 2026-12-15 | 에이전트 운영(개발자): Claude 메인 세션이 유일한 리더. 작은 일은 리더가 직접 하고, 서브에이전트는 4개로 줄이고, API 대조는 PR 검수에 합친다. 이유, 바꾼 내용, 효과 측정은 따로 기록한다 | PRD 9.1, `AGENTS.md` 3·5절, `docs/AGENT-RULES-LOG.md` |
 
 **개발 순서 결정 상세(2026-12-12, 개발자 확정)**
 - 비교한 안: A 백엔드 먼저·6단계 프론트(원래 안), B 클론 프론트 먼저, C API 계약 먼저 + 2단계부터 프론트 병행, D 화면 설계 → 계약 → 병행, D-경량(Gemini 추천).

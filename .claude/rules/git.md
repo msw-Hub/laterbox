@@ -6,12 +6,11 @@
 
 | 브랜치 | 역할 | 만드는 곳 | 합치는 곳 | 배포 |
 |---|---|---|---|---|
-| `main` | 노트북 서버에 배포된 상태. 초기 세팅 이후에는 직접 커밋하지 않는다 | — | — | 노트북에서 `main`을 받아 배포 |
-| `develop` | 개발 통합. 항상 개발 PC에서 문제없이 기동되는 상태를 유지한다 | `main` (초기 세팅 직후 1회) | `main` (배포할 때) | 배포하지 않음 |
+| `main` | 노트북 서버에 배포된 상태. 직접 커밋하지 않는다 | — | — | 노트북에서 `main`을 받아 배포 |
+| `develop` | 개발 통합. 항상 개발 PC에서 문제없이 기동되는 상태를 유지한다 | `main` | `main` (배포할 때) | 배포하지 않음 |
 | `feature/*` | 기능 개발, 문서 작업 | `develop` | `develop` | 없음 |
 | `hotfix/*` | 운영 중 긴급 수정 | `main` | `main`과 `develop` 둘 다 | `main` 병합 후 노트북 배포 |
 
-- **초기 세팅**: 저장소 생성, 폴더 골격, 문서(`docs/`, `.claude/`, `AGENTS.md`)까지는 `main`에 바로 커밋한다. 그 직후 `main`에서 `develop`을 만들고, 이후 모든 개발은 `develop` 기준으로 진행한다.
 - `main`과 `develop`에는 직접 커밋하지 않는다. 항상 작업 브랜치에서 합친다.
 
 ## 브랜치 이름
@@ -35,9 +34,9 @@
 **기능 개발 (feature)**
 1. `develop`을 최신으로 받은 뒤 `feature/*`를 만든다.
 2. 작업 단위로 커밋한다.
-3. `develop` 대상 PR을 연다(원격 저장소 연결 후). 테스트가 통과해야 병합한다.
+3. `develop` 대상 PR을 연다. 테스트가 통과해야 병합한다.
 4. **Squash merge**로 병합한다. `develop` 이력은 기능 단위 커밋 하나씩 남는다. 브랜치 삭제는 별도로 요청받은 경우에만 한다.
-5. 병합이 끝나면 **항상** 메인 worktree를 최신 `develop`으로 맞춘다(2026-12-13 사용자 결정, 따로 허락받지 않는다). 커밋 안 된 변경이 있으면 멈추고 알린다.
+5. 병합이 끝나면 **항상** 메인 worktree를 최신 `develop`으로 맞춘다(따로 허락받지 않는다). 커밋 안 된 변경이 있으면 멈추고 알린다.
    - `git fetch origin` → `git switch develop` → `git merge --ff-only origin/develop`
    - `infra/scripts/roadmap-view.ps1 -NoOpen`으로 로드맵 페이지(`docs/roadmap.html`, git 미추적)를 다시 만든다. 이 페이지는 자동으로 바뀌지 않는다.
    - `docs/HANDOFF.md`를 병합 후 상태로 고친다.
@@ -72,10 +71,11 @@
 
 ## PR
 
-- 원격 저장소를 연결한 뒤부터 적용한다. 연결 전에는 로컬 브랜치 병합으로 대신한다.
-- PR은 `gh pr create --base develop`으로 만든다. base를 지정하지 않으면 기본 브랜치(`main`)가 잡힌다.
+- PR 생성과 병합은 REST API로 한다. `gh pr create`는 GraphQL 504 오류가 잦다. 본문은 파일로 넘긴다.
+  - 생성: `gh api -X POST repos/msw-Hub/laterbox/pulls -f base=develop -f head=<브랜치> -f title=<제목> -F body=@<파일> --jq .number`
+  - 병합: `gh api -X PUT repos/msw-Hub/laterbox/pulls/<번호>/merge -f merge_method=squash -f sha=<검수한 커밋> -f commit_title=<제목 (#번호)>`. 푸시 직후에는 405가 나므로 PR의 `mergeable_state`가 `clean`이 된 뒤 한다.
 - PR 본문에는 관련 Task 번호, 바꾼 내용, 실행한 테스트와 결과를 적는다.
-- **병합 전 리뷰와 지적 처리는 `AGENTS.md` 5절을 따른다**(원본은 그쪽 하나다). 요약: PR을 만들면 병합 전에 읽기 검수를 맡기고(Claude 구현분은 Antigravity가, Antigravity 구현분은 Claude가), 결과는 Claude가 `docs/REVIEW.md`에 기록한다. 소규모 지적은 바로 고치고 보고하며, 판단이 필요한 지적은 고치지 않고 사용자에게 묻는다. 사용자가 "리뷰 없이"라고 한 PR은 검수를 맡기지 않는다.
+- **병합 전 리뷰와 지적 처리는 `AGENTS.md` 5절을 따른다.**
 - 반영분 커밋과 병합은 각각 묶음안을 보이고 허락을 받은 뒤 한다.
 - 위 PR 규칙(검수 대상 `git diff develop...<브랜치>`, Squash 병합 `gh pr merge --squash`)은 `feature/*` → `develop` PR 기준이다. `main` 대상 PR(배포 `develop` → `main`, `hotfix/*` → `main`)은 `git diff main...<브랜치>`로 검수하고 Merge commit으로 병합한다("작업 흐름" 절).
 
@@ -86,7 +86,7 @@ Claude Code와 Antigravity CLI 모두 지킨다(Antigravity가 Claude 작업을 
 - 새 작업을 시작할 때 현재 브랜치를 확인하고, `main`이나 `develop`이면 위 규칙대로 작업 브랜치를 먼저 만든다(브랜치 생성도 승인 후, `workflow.md`).
 - feature는 `develop`에서, hotfix는 `main`에서 만든다.
 - 커밋, 푸시, PR 생성, 병합, 브랜치 삭제, 태그는 사용자가 요청할 때만 한다.
-- 커밋·PR은 기능 단위로 나눈다. 성격이 다른 변경(예: 작업 가이드, 정책 반영, 에이전트 설정)을 한 커밋·한 PR에 섞지 않고 기능마다 브랜치·커밋·PR을 따로 만든다.
+- 커밋·PR은 기능 단위로 나눈다. 성격이 다른 변경(예: 작업 가이드, 정책 반영, 에이전트 설정)을 한 커밋·한 PR에 섞지 않고 기능마다 브랜치·커밋·PR을 따로 만든다. 반대로 어떤 작업에 딸린 진행표·DEVLOG·TECH 수정은 그 작업 PR에 함께 넣고, 문서만 고치는 PR을 따로 만들지 않는다.
 - 커밋·PR·병합은 실행 직전에 묶음안(브랜치, 파일 목록, 커밋 메시지)을 보이고 사용자 허락을 받는다. 작업 계획 승인에 커밋이 포함돼 있어도 실행 직전에 다시 묻는다.
 - hotfix를 `main`에 병합했다면 `develop` 반영이 남아 있는지 사용자에게 알린다.
 - `.env`, 개인키, 백업 파일(`*.age`), 덤프 파일은 커밋하지 않는다. 발견하면 커밋 전에 사용자에게 알린다.

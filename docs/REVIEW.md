@@ -1,6 +1,6 @@
 # REVIEW.md
 
-laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 Claude Code가 Antigravity 구현분을 리뷰한 결과를 남긴다. 기록은 Claude 메인 세션 또는 `review-handler`가 한다(`AGENTS.md` 5절).
+laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 Claude Code가 Antigravity 구현분을 리뷰한 결과를 남긴다. 기록은 Claude 메인 세션이 한다(`AGENTS.md` 5절).
 
 - 리뷰어는 파일을 고치지 않는다. 지적 반영 여부는 개발자가 정하고, 반영은 구현 담당이 한다.
 - 새 리뷰는 위에 추가한다(최신순).

@@ -36,8 +36,8 @@
 | HTML 시안 | 개발자가 최종 확정했다 (Task 074, 2026-12-13). 위치는 `docs/mockups/`(6절 R-47). PR #20으로 `develop`에 병합됐다(2026-12-13). 확정한 것은 로그인·목록·읽기 화면과 저장 창이다. 회원가입·회원 관리 시안도 같은 날 개발자가 확정했고 PR #25(`284f898`)로 병합됐다 |
 | `.agents/skills/ui-review/SKILL.md` | 작성됨·병합 완료 (Antigravity용 UI/UX 검토 스킬, 명세서 9.1, Task 018, 2026-12-13, PR #26 `2d3a759`). Antigravity 새 세션의 인식과 불러오기 확인됨(2026-12-15, DEVLOG "Task 018"). 실제 화면 PR 검수에서 쓰는 것은 Task 076에서 확인한다 |
 | `infra/scripts/check-versions.ps1` | 미생성 (Task 096) |
-| `.claude/agents/` | 작성됨: `roadmap-writer.md`, `backend-dev.md`, `frontend-dev.md`, `infra-dev.md`, `doc-writer.md`, `review-handler.md`(2026-12-12 추가, PR #14), `api-contract.md`(2026-12-13 추가). 모두 7개. 모델(각 파일 `model:`, 2026-12-13 확인): `roadmap-writer` opus, 나머지 6개 sonnet |
-| `.agents/agents/` | 작성됨(2026-12-13): Antigravity용 `api-contract.md`(API 계약 대조, 모델 Gemini 4 Neon (High)) |
+| `.claude/agents/` | 작성됨: `backend-dev.md`, `frontend-dev.md`, `infra-dev.md`, `roadmap-writer.md` 4개. 2026-12-15에 `review-handler`·`doc-writer`·`api-contract`를 없애고 메인 세션이 맡는다(`docs/AGENT-RULES-LOG.md`). 모델: `roadmap-writer` opus, 나머지 sonnet |
+| `.agents/agents/` | 작성됨(2026-12-13): Antigravity용 `api-contract.md`(API 계약 대조표, 모델 Gemini 4 Neon (High)). 2026-12-15부터 PR 검수 때 함께 쓴다 |
 
 **context7 확인 (2026-12-11)**
 
@@ -105,32 +105,28 @@
 
 ### 3.4 리뷰·기록 흐름 (DP-02, DP-05, DP-12, DP-15)
 
-1. 구현 담당이 Task를 끝내면 실행 검증 결과를 남긴다. API를 만들거나 바꾼 Task, 화면에 API를 연결한 Task는 커밋 전에 Antigravity의 `api-contract`가 `docs/API.md`와 대조한다(Antigravity가 구현했으면 Claude의 `api-contract`가 대조, `AGENTS.md` 3절, 2026-12-13).
-2. 읽기 검수는 Antigravity CLI가 맡는다. Claude가 사용자 승인을 받아 Orca로 검수를 맡기면, Antigravity는 파일을 고치지 않고 결과를 Orca `worker_done`으로 보고하고, **Claude 쪽이 그 결과를 `docs/REVIEW.md`에 기록**한다. 보통은 메인 세션이 `review-handler` 서브에이전트에 보고 대조·소규모 건 반영·기록을 맡기고 짧은 요약만 받는다(`AGENTS.md` 5절 3항, 2026-12-12 개발자 결정). 이 로드맵의 단계별 리뷰 Task에 적힌 "Claude가 `docs/REVIEW.md`에 기록"은 메인 세션 또는 `review-handler`를 뜻한다. **리뷰어는 코드를 고치지 않는다(DP-05).** 화면 PR의 UI/UX 평가는 프로젝트에 둔 Antigravity용 스킬 `.agents/skills/ui-review/`의 기준을 쓴다(명세서 9.1, 2026-12-13. 스킬 작성은 Task 018).
-3. Antigravity CLI가 구현한 부분은 Claude Code가 리뷰하고(9.1), 그 결과도 Claude 쪽(메인 세션 또는 `review-handler`)이 `docs/REVIEW.md`에 기록한다.
+1. 구현 담당이 Task를 끝내면 실행 검증 결과를 남긴다.
+2. PR을 만들면 병합 전에 Antigravity CLI가 읽기 검수를 한 번 한다. API가 바뀐 PR은 `docs/API.md`와의 대조(`.agents/agents/api-contract.md`), 화면 PR은 UI/UX 평가(`.agents/skills/ui-review/`)를 같은 검수에서 한다. Antigravity는 파일을 고치지 않고 Orca `worker_done`으로 보고하며(DP-05), Claude 메인 세션이 지적을 확인해 처리하고 `docs/REVIEW.md`에 기록한다(`AGENTS.md` 5절).
+3. Antigravity CLI가 구현한 부분은 Claude Code가 리뷰하고(9.1) `docs/REVIEW.md`에 기록한다.
 4. 지적 반영 여부는 개발자가 판단하고, 반영은 구현 담당이 한다.
 5. 단계를 마칠 때 `docs/DEVLOG.md`에 테스트 결과(PASS/FAIL), 측정값, 실패 사례와 원인·해결, 남은 문제, `infra/scripts/check-versions.ps1` 결과(`docs/TECH.md` 버전 표와 비교, `.claude/rules/versions.md` 3절)를 적는다. 비밀번호, 토큰, URL의 인증 정보는 적지 않는다(DP-15).
 6. 작업을 다른 에이전트·세션에 넘길 때(Claude Code 할당량 소진 포함)는 `docs/HANDOFF.md`에 한 일, 남은 일, 주의할 점을 먼저 적는다(DP-02, DP-12).
 
-문서 위치(`docs/DEVLOG.md` 등)는 `.claude/agents/doc-writer.md`의 기본값을 따른다. 결정됨(2026-12-11): `docs/` 아래 그대로 둔다.
+문서 위치(`docs/DEVLOG.md` 등)는 `docs/` 아래다. 담당은 `.claude/rules/docs.md`의 표를 따른다.
 
 ### 3.5 역할 분담 (명세서 9.1)
 
 | 담당 표기 | 의미 |
 | --- | --- |
 | 개발자 | 백엔드·프론트엔드 프로젝트 생성(DP-11, 2026-12-15 변경. 이전: 초기 세팅 전체), 설계·검증·핵심 판단, 구매·계정·권한 확인 |
-| Claude | Claude Code 메인 세션. 지휘 중심: 계획, 서브에이전트·Antigravity(Orca)에 작업 위임, 결과 확인, 사용자 보고. 구현·기록·검수 결과 처리는 맡기고, 맡길 곳이 없거나 몇 줄짜리 수정만 직접 한다(2026-12-12 개발자 결정, `AGENTS.md` 3절) |
+| Claude | Claude Code 메인 세션. 여러 에이전트를 이끄는 유일한 리더(2026-12-15 개발자 결정, `AGENTS.md` 3절). 계획, 위임, 결과 확인, 사용자 보고와 함께 작은 구현, 문서(API 계약, 진행표 상태, DEVLOG, 런북, README), 검수 결과 처리를 직접 한다 |
 | `backend-dev` | Claude Code 서브에이전트 `backend-dev`(`.claude/agents/backend-dev.md`). 백엔드 `[B]` Task 구현. 명세서 9.1 "백엔드 구현: Claude Code"의 실행 주체이며, 이 로드맵의 `[B]` Task 담당 "Claude"는 메인 세션 또는 `backend-dev`를 뜻한다 |
-| Antigravity | Antigravity CLI. 읽기 검수(결과는 Orca `worker_done`으로 보고), Claude Code 할당량 소진 시 백엔드 이어받기. 문서 초안: `docs/DEVLOG.md`, 사용자가 맡긴 `docs/guides/` 문서를 메인 worktree의 현재 작업 브랜치에서 직접 쓴다(`AGENTS.md` 4절 "메인 worktree 문서 초안", 2026-12-12 개발자 결정. `docs/HANDOFF.md`는 같은 날 로컬 파일로 바뀌어 초안 대상에서 빠졌고, 인수인계 중에만 `AGENTS.md` 6절대로 쓴다). 2026-12-12 개발 순서 결정(명세서 10장)에 따라 HTML 시안(Task 074, DP-07 2026-12-13)·화면 필드표(Task 099)·API 계약(Task 097) 초안을 사용자 지정 작업으로 맡는다(`laterbox-ag`, `feature/ag-*`, Task 015 결정). 그 초안은 Claude가 검수한다(9.1) |
+| Antigravity | Antigravity CLI. 읽기 검수(결과는 Orca `worker_done`으로 보고), Claude Code 할당량 소진 시 백엔드 이어받기. 문서 초안: 사용자가 맡긴 문서를 메인 worktree의 현재 작업 브랜치에서 직접 쓴다(`AGENTS.md` 4절 "메인 worktree 문서 초안", 2026-12-12 개발자 결정. `docs/HANDOFF.md`는 같은 날 로컬 파일로 바뀌어 초안 대상에서 빠졌고, 인수인계 중에만 `AGENTS.md` 6절대로 쓴다). 2026-12-12 개발 순서 결정(명세서 10장)에 따라 HTML 시안(Task 074, DP-07 2026-12-13)·화면 필드표(Task 099)·API 계약(Task 097) 초안을 사용자 지정 작업으로 맡는다(`laterbox-ag`, `feature/ag-*`, Task 015 결정). 그 초안은 Claude가 검수한다(9.1) |
 | `frontend-dev` | Claude Code 서브에이전트 `frontend-dev`(`.claude/agents/frontend-dev.md`). 프론트엔드 구현(확정한 HTML 시안 기준, DP-07. 클론 스킬은 쓰지 않는다, 2026-12-13). 결정됨(2026-12-11, 명세서 9.1 반영). 2026-12-12 개발 순서 결정(D-경량)에 따라 1~3단계에서는 돌리지 않고, 4단계 이후(목록·읽기·검색·삭제 API가 생긴 뒤) 화면 구현을 시작한다. 백엔드 작업과 동시에 진행할 때만 `laterbox-fe` worktree를 쓴다(`AGENTS.md` 4절) |
 | `infra-dev` | Claude Code 서브에이전트 `infra-dev`(`.claude/agents/infra-dev.md`). 운영 스크립트·설정 초안: Docker Compose 서비스 정의, 백업·버전 확인 스크립트, Tunnel·Serve·작업 스케줄러 설정 초안. Docker Compose 뼈대(Task 021)도 작성한다(DP-11, 2026-12-15 변경. 이전: 초기 세팅은 개발자). 노트북·NAS·계정에서 직접 하는 작업은 개발자. 근거: 명세서 9.1 "운영 스크립트" 행(6절 R-26 결정됨) |
-| `doc-writer` | Claude Code 서브에이전트 `doc-writer`(`.claude/agents/doc-writer.md`). ANTIGRAVITY-NOTES, 복구 런북, README 초안. DEVLOG는 Antigravity를 쓸 수 없을 때만. `docs/HANDOFF.md`는 로컬 파일로 Claude 메인 세션이 직접 고친다 (`.claude/rules/docs.md`, 2026-12-12) |
-| `review-handler` | Claude Code 서브에이전트 `review-handler`(`.claude/agents/review-handler.md`, 2026-12-12 추가). Antigravity 검수 보고 대조, 소규모 건 반영(그 PR 브랜치), `docs/REVIEW.md` 기록, 판단 필요 건 요약. 검수자가 아니라 검수 결과 처리 담당이며 커밋·병합은 하지 않는다(`AGENTS.md` 5절) |
-| `api-contract` (Claude) | Claude Code 서브에이전트 `api-contract`(`.claude/agents/api-contract.md`, 2026-12-13 추가). `docs/API.md` 작성·수정. 구현 대조는 Antigravity가 구현한 API만 맡는다(`AGENTS.md` 3절) |
-| `api-contract` (Antigravity) | Antigravity 에이전트 `api-contract`(`.agents/agents/api-contract.md`, 2026-12-13 추가). API를 만들거나 바꾼 Task와 화면에 API를 연결한 Task의 구현이 `docs/API.md`와 맞는지 커밋 전에 대조한다. 파일은 고치지 않고 어긋난 곳은 구현 담당이 고친다. PR 검수를 대신하지 않는다 |
-| `roadmap-writer` | Claude Code 서브에이전트 `roadmap-writer`(`.claude/agents/roadmap-writer.md`). 이 로드맵 작성·갱신 |
+| `roadmap-writer` | Claude Code 서브에이전트 `roadmap-writer`(`.claude/agents/roadmap-writer.md`). 명세서가 크게 바뀌어 이 로드맵을 다시 짤 때만 쓴다. 상태 표시와 부분 수정은 Claude 메인 세션이 한다 |
 
-- 서브에이전트 모델(2026-12-11 변경, 할당량 관리: 계획은 Opus, 구현은 Sonnet): `roadmap-writer`는 opus, `backend-dev`·`frontend-dev`·`infra-dev`·`doc-writer`·`review-handler`·`api-contract`는 sonnet(`review-handler`는 2026-12-12, `api-contract`는 2026-12-13 추가). Antigravity의 `api-contract`는 Gemini 4 Neon (High)로 띄운다. `CLAUDE.md`에도 같은 내용으로 반영됨(R-34 해결).
+- 서브에이전트 모델(할당량 관리): `roadmap-writer`는 opus, `backend-dev`·`frontend-dev`·`infra-dev`는 sonnet. API가 바뀐 PR의 검수는 Antigravity를 Gemini 4 Neon (High)로 띄운다.
 
 - 커밋 메시지는 한국어 Conventional Commits(DP-09), 브랜치·worktree 운용은 `.claude/rules/git.md`를 따른다(DP-03).
 - 어떤 에이전트가 무엇을 했는지는 README에 남긴다(DP-10, Task 090).
@@ -396,7 +392,7 @@
 - 태그: [H] · 담당: Antigravity (초안, 사용자 지정 작업) → Claude (백엔드 관점 검수) → 개발자 (확정) · 요구사항: 10장(개발 순서 3항, 1단계 "화면 필드표·API 계약 문서 확정"), 3장(FR-01~09, FR-12, FR-14, FR-15), 4장, 5장(SEC-01, SEC-02, SEC-04, SEC-05, SEC-06, SEC-09, SEC-10), 6장, 12장(회원가입 세부 규칙), 1.2(화면 5개와 저장 창), 2장(역할·계정 상태, 데모 계정), 9.1(Antigravity 구현분은 Claude가 리뷰), 3.7(이 로드맵) · 선행: Task 017, 099
 - 번호 메모: 2026-12-12 갱신 때 추가된 Task라 다음 빈 번호(097)를 받았다(R-24 방식). 순서상 Task 099 뒤, Task 020 앞이다. 코드가 필요 없는 문서 작업이라 프로젝트 생성(Task 020)을 기다리지 않는다
 - 담당 변경(2026-12-12, 명세서 10장 D-경량): 이전 "Claude 초안 / Antigravity 검수"를 "Antigravity 초안 → Claude 백엔드 관점 검수 → 개발자 확정"으로 바꿨다
-- 담당 추가(2026-12-13, 개발자 결정, 명세서 9.1): Claude 검수와 확정 뒤 문서 관리는 Claude의 `api-contract` 에이전트가 맡는다. 이후 API를 구현하거나 화면에 연결하는 Task는 커밋 전에 Antigravity의 `api-contract`가 계약과 대조한다(Antigravity가 구현한 API는 Claude가 대조, `AGENTS.md` 3절)
+- 담당(2026-12-13 결정, 2026-12-15 변경, 명세서 9.1): 확정 뒤 문서 관리는 Claude 메인 세션이 맡는다. 이후 API를 구현하거나 화면에 연결하는 Task는 PR 검수에서 Antigravity가 계약과 대조한다(Antigravity가 구현한 API는 Claude가 대조, `AGENTS.md` 5절)
 - 조건: 3.7 결정(`/api/auth/**`, `/api/**`, 관리 API는 별도 관리 포트, 성공 `CommonResponse`, 오류 `ProblemDetail` + `errorCode`(SCREAMING_SNAKE_CASE))을 따른다. 1단계 하루 상한을 넘기지 않게 개발자 초기 세팅(Task 017·020·021 등)과 비동기로 진행한다
 - 작업 공간: `laterbox-ag` worktree, `feature/ag-097-<짧은-설명>` 브랜치(Task 015 결정). Claude 검수는 파일을 고치지 않는다
 - [x] Antigravity가 명세서 3·4·5·6장, 화면 필드표(`docs/SCREENS.md`, Task 099), 3.7 결정을 근거로 `docs/API.md`(신규) 초안 작성(첫머리에 근거 문서로 `docs/SCREENS.md`를 참조): 엔드포인트별 요청·응답 필드, 상태 코드(명세서 3장 202/200/400/403/404/429)와 `errorCode` 목록, 관리 포트 API 목록. 목록·검색의 태그 필터와 읽음 필터(함께 적용, FR-06·FR-12), 읽음 표시 변경 API(FR-12), 목록·검색·읽기 응답의 읽음 여부(FR-12, 6절 R-46), 목록·검색·읽기 응답의 글 태그(FR-05, FR-06, FR-07), 읽기 응답의 저장일(FR-07)을 포함한다. 항목마다 근거 명세서 절을 적는다 — 2026-12-13 확인: `docs/API.md` 첫머리(근거 문서), 3~6장(API 21개, 항목마다 근거 절), PR #28(`c914e3b`)
@@ -1245,7 +1241,7 @@
 - 완료 기준(개발 PC 또는 별도 빈 DB): 건수 일치, 샘플 일치, 소요 시간을 DEVLOG에 기록
 
 #### Task 089: 복구 런북 작성 ⬜
-- 태그: [O] · 담당: `doc-writer` (초안), 개발자 (검수) · 요구사항: 7.2, 7.1(보관·정리) · 선행: Task 088
+- 태그: [O] · 담당: Claude (초안), 개발자 (검수) · 요구사항: 7.2, 7.1(보관·정리) · 선행: Task 088
 - [ ] `docs/RECOVERY_RUNBOOK.md`(신규, 위치 가정): 개인키 보관 위치(키 자체 아님)
 - [ ] 역할·확장(`pg_trgm` 등) 생성 순서
 - [ ] 백업 선택(`.sha256` 표시 파일의 형식과 실제 체크섬 일치 확인) → 복호화 → 복원 → 검증 절차. NAS 접근은 08:00~22:00 안에 한다는 점(IC-10)을 적는다
@@ -1253,7 +1249,7 @@
 - 완료 기준: 개발자가 런북만 보고 Task 088 절차를 재현할 수 있는지 확인해 DEVLOG에 기록
 
 #### Task 090: README 작성으로 포트폴리오 증거 정리 ⬜
-- 태그: [H] · 담당: 개발자 (초안 `doc-writer`) · 요구사항: 10장 7단계, 7.2, 7.1(보관), 4.5, 6.3, 6.4, FR-09, DP-10, DP-15, IC-05, 11장(노트북 상시 운영 제외) · 선행: Task 071, 072, 081, 084, 088, 089
+- 태그: [H] · 담당: 개발자 (초안 Claude) · 요구사항: 10장 7단계, 7.2, 7.1(보관), 4.5, 6.3, 6.4, FR-09, DP-10, DP-15, IC-05, 11장(노트북 상시 운영 제외) · 선행: Task 071, 072, 081, 084, 088, 089
 - 메모: README·포트폴리오에 적는 공개 주소는 만료 예정 도메인이다(6절 R-35). 만료 이후 주소 처리 방식은 개발자 판단
 - [ ] 구조도(공개 경로, 관리 경로, 백업 경로)
 - [ ] 사용자 범위: 회원가입 뒤 관리자가 승인한 회원만 쓰는 이유와, 화면은 백엔드가 함께 제공한다는 점 (2장, 8장)
@@ -1514,7 +1510,7 @@
 | 9.1 역할(프론트엔드 = `frontend-dev`) | 015, 076~080, 094, 098, 103, 104 |
 | 9.1 역할(화면 PR의 UI/UX 검토 스킬) | 018, 076~080, 103, 104, 098 |
 | 9.1 역할(Antigravity 구현분은 Claude가 리뷰: 화면 필드표·API 계약 초안) | 015, 099, 097 |
-| API 계약 대조(`AGENTS.md` 3절, 커밋 전) | 097(계약), API를 만들거나 바꾸는 Task와 화면에 API를 연결하는 Task 전체 |
+| API 계약 대조(`AGENTS.md` 5절, PR 검수) | 097(계약), API를 만들거나 바꾸는 Task와 화면에 API를 연결하는 Task 전체 |
 | 9.1 역할(운영 스크립트와 Docker Compose 뼈대 = `infra-dev`, 프로젝트 생성은 개발자) | 021, 008, 009, 081, 085~088, 096, 105 |
 | 9.1 역할(리뷰: Antigravity 검수 → Claude가 `docs/REVIEW.md` 기록) | 016, 030, 043, 053, 064, 073, 083, 091 |
 | 12장 미결정 사항(백엔드 버전·라이브러리, DB 마이그레이션 도구(결정됨 2026-12-11 Flyway), 프론트엔드 기술 스택(결정됨 2026-12-13), 개발 순서(결정됨 2026-12-12 D-경량), 사용자 범위(결정됨 2026-12-13), 회원가입 세부 규칙(결정됨 2026-12-13)) | 095, 020, 022, 029, 033, 074, 076, 099, 097, 101 |
@@ -1559,3 +1555,4 @@
 | 2026-12-15 | 초기 세팅 담당 변경(개발자 결정, 명세서 DP-11·9.1) 반영: 백엔드·프론트엔드 기본 프로젝트는 개발자가 IDE로 만들고, 라이브러리 추가와 추가 파일 작성은 Claude가 한다(3.2, 3.5, Task 020·076). Task 021 담당은 개발자 → `infra-dev`, 태그는 [H] → [O]. Task 020 ⬜ → ✅(빌드, PostgreSQL 18.7 통합 테스트, 기동, 라이브러리 버전 확인). 019는 바로 시작할 수 있고 021은 019를 기다린다. Task 076은 ⬜ 유지(기본 프로젝트는 생성됨, 버전 고정과 TECH.md 기록만 앞당김). R-01·R-28 확인됨. 새 Task 없음. 진행 현황 1단계 6/21 → 7/21, 합계 22/102 → 23/102 |
 | 2026-12-15 | `docs/ERD.md` 개발자 확정 반영: 테이블을 만들거나 쓰는 Task 022·023·025·029·033·057·067·069·101에 ERD 기준을 적음. 로그인 실패·가입 횟수와 차단 시각은 `request_limits`(025·101), 회로 차단 상태는 `circuit_breakers`(069)에 저장해 서버를 다시 켜도 유지된다. 정규화한 주소는 최대 2,000자이고 넘으면 400 `INVALID_URL`(033·035, 명세서 6.1). 새 Task 없음. 진행 숫자 변화 없음 |
 | 2026-12-15 | Task 019 ⬜ → ✅: 공통 응답·오류 코드 구현, `docs/API.md` 6장과 대조. 응답 형식 결정(고정 문구 `detail`, `instance` 제외, 공통 오류 코드 3개)을 3.7에 적음. 보안 오류도 정한 형식으로 응답하도록 Task 023(401, `/error`), 024(`CSRF_INVALID`), 026(`DEMO_READ_ONLY`), 102(`ADMIN_REQUIRED`)에 할 일 추가. 021은 바로 시작할 수 있다. 새 Task 없음. 진행 현황 1단계 7/21 → 8/21, 합계 23/102 → 24/102 |
+| 2026-12-15 | 에이전트 운영 방식 변경(개발자 결정, 명세서 9.1, `docs/AGENT-RULES-LOG.md`) 반영: Claude 메인 세션을 유일한 리더로 명시, Claude 서브에이전트 7개 → 4개, API 계약 대조를 PR 검수에 합침. 1절, 3.4, 3.5, Task 097 메모, Task 089·090 담당, 추적표 수정. 새 Task와 진행 숫자 변화 없음 |
