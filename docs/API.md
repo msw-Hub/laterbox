@@ -1,7 +1,7 @@
 # API 계약 문서 (API.md)
 
 - **역할**: 백엔드(Spring Boot)와 프론트엔드(React + TypeScript + Vite, 개발용 MSW 가짜 API 포함)가 공통으로 따르는 HTTP API 계약이다.
-- **상태**: 개발자가 값을 확정함(2026-12-13, 구 8장 10건 모두 추천안). `api-contract` 에이전트의 전체 대조(API.md ↔ PRD ↔ SCREENS) 완료(2026-12-13). 남은 6개 항목도 같은 날 개발자가 확정함(9장)
+- **상태**: 개발자가 8장의 10건을 모두 추천안으로 확정함(2026-12-13). `api-contract` 에이전트의 전체 대조(API.md ↔ PRD ↔ SCREENS) 완료(2026-12-13). 9장의 11건(전체 대조 6건, PR #28 검수 5건)도 같은 날 개발자가 확정함. 전체 대조와 PR #28 검수·병합을 마쳤고, 모든 엔드포인트에 성공·오류 예시가 있다
 - **근거 문서 (우선순위 순)**
   1. `docs/PRD.md`: 2장, 3장(FR-01~FR-09, FR-12, FR-14, FR-15), 4장(4.1~4.6), 5장(5.1~5.4), 6장(6.1~6.4), 7.3, 10장, 12장
   2. `docs/SCREENS.md` (화면 필드표, 2026-12-13 확정)
@@ -107,6 +107,17 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 ```json
 {
   "data": null
+}
+```
+- **오류 예시 (`500 Internal Server Error`)**
+```json
+{
+  "type": "about:blank",
+  "title": "Internal Server Error",
+  "status": 500,
+  "detail": "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+  "instance": "/api/auth/csrf",
+  "errorCode": "INTERNAL_SERVER_ERROR"
 }
 ```
 
@@ -237,6 +248,17 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   }
 }
 ```
+- **오류 예시 (`403 Forbidden`)**
+```json
+{
+  "type": "about:blank",
+  "title": "Forbidden",
+  "status": 403,
+  "detail": "요청을 확인할 수 없습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.",
+  "instance": "/api/auth/demo",
+  "errorCode": "CSRF_INVALID"
+}
+```
 
 #### 5) 로그아웃 — `POST /api/auth/logout`
 - **목적**: 현재 세션을 무효화하고 세션 쿠키를 만료시킨다. Spring Security 기본 로그아웃의 리다이렉트 대신 아래 JSON으로 응답한다.
@@ -248,6 +270,17 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 ```json
 {
   "data": null
+}
+```
+- **오류 예시 (`401 Unauthorized`)**
+```json
+{
+  "type": "about:blank",
+  "title": "Unauthorized",
+  "status": 401,
+  "detail": "로그인이 필요합니다.",
+  "instance": "/api/auth/logout",
+  "errorCode": "UNAUTHORIZED"
 }
 ```
 
@@ -438,6 +471,23 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   }
 }
 ```
+- **오류 예시 (`400 Bad Request`)**
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "입력값이 올바르지 않습니다.",
+  "instance": "/api/articles",
+  "errorCode": "VALIDATION_ERROR",
+  "fieldErrors": [
+    {
+      "field": "q",
+      "message": "검색어는 100자 이하로 입력해 주세요."
+    }
+  ]
+}
+```
 
 #### 9) 글 읽기 상세 조회 — `GET /api/articles/{articleId}`
 - **목적**: 한 글의 메타 정보, 요약(AI 요약 우선, 없으면 대체 요약), 태그 전체, 정제된 본문을 조회한다. 조회만으로는 `isRead`가 바뀌지 않는다.
@@ -519,6 +569,17 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   }
 }
 ```
+- **오류 예시 (`403 Forbidden`)**
+```json
+{
+  "type": "about:blank",
+  "title": "Forbidden",
+  "status": 403,
+  "detail": "데모 계정은 읽기 전용이므로 저장·읽음 변경·삭제는 할 수 없습니다.",
+  "instance": "/api/articles/15/read",
+  "errorCode": "DEMO_READ_ONLY"
+}
+```
 
 #### 11) 글 삭제 — `DELETE /api/articles/{articleId}`
 - **목적**: 글을 소프트 삭제하고 대기 중인 추출·요약 작업을 취소한다(실행 중 작업은 결과 반영 시 fencing에서 버림).
@@ -529,6 +590,17 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 ```json
 {
   "data": null
+}
+```
+- **오류 예시 (`404 Not Found`)**
+```json
+{
+  "type": "about:blank",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "글을 찾을 수 없습니다.",
+  "instance": "/api/articles/9999",
+  "errorCode": "ARTICLE_NOT_FOUND"
 }
 ```
 
@@ -601,6 +673,17 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   }
 }
 ```
+- **오류 예시 (`409 Conflict`)**
+```json
+{
+  "type": "about:blank",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "승인 대기 상태의 신청만 승인할 수 있습니다.",
+  "instance": "/api/admin/members/2/approve",
+  "errorCode": "INVALID_MEMBER_STATUS"
+}
+```
 
 #### 14) 가입 거절 — `POST /api/admin/members/{memberId}/reject`
 - **목적**: `PENDING` 상태의 가입 신청을 거절하고 신청 정보를 DB에서 삭제한다. (`PENDING` 상태만 가능)
@@ -611,6 +694,17 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 ```json
 {
   "data": null
+}
+```
+- **오류 예시 (`404 Not Found`)**
+```json
+{
+  "type": "about:blank",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "회원을 찾을 수 없습니다.",
+  "instance": "/api/admin/members/9999/reject",
+  "errorCode": "MEMBER_NOT_FOUND"
 }
 ```
 
@@ -631,6 +725,17 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   }
 }
 ```
+- **오류 예시 (`400 Bad Request`)**
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "관리할 수 없는 계정입니다.",
+  "instance": "/api/admin/members/1/suspend",
+  "errorCode": "MEMBER_NOT_MANAGEABLE"
+}
+```
 
 #### 16) 다시 허용 — `POST /api/admin/members/{memberId}/restore`
 - **목적**: `SUSPENDED` 상태의 회원을 `APPROVED`로 되돌려 다시 로그인할 수 있게 한다. 멈춰 있던 대기 작업은 이어서 처리된다(PRD 4.3).
@@ -647,6 +752,23 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
     "status": "APPROVED",
     "appliedAt": "2026-12-10T11:00:00+09:00"
   }
+}
+```
+- **오류 예시 (`400 Bad Request`)**
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "입력값이 올바르지 않습니다.",
+  "instance": "/api/admin/members/abc/restore",
+  "errorCode": "VALIDATION_ERROR",
+  "fieldErrors": [
+    {
+      "field": "memberId",
+      "message": "회원 번호가 올바르지 않습니다."
+    }
+  ]
 }
 ```
 
@@ -671,6 +793,17 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "data": null
 }
 ```
+- **오류 예시 (`500 Internal Server Error`)**
+```json
+{
+  "type": "about:blank",
+  "title": "Internal Server Error",
+  "status": 500,
+  "detail": "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+  "instance": "/internal/auth/csrf",
+  "errorCode": "INTERNAL_SERVER_ERROR"
+}
+```
 
 #### 18) 관리 포트 로그인 — `POST /internal/auth/login`
 - **목적**: 관리자 계정으로 관리 포트 세션을 만든다.
@@ -693,6 +826,17 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   }
 }
 ```
+- **오류 예시 (`401 Unauthorized`)**
+```json
+{
+  "type": "about:blank",
+  "title": "Unauthorized",
+  "status": 401,
+  "detail": "아이디 또는 비밀번호가 맞지 않습니다.",
+  "instance": "/internal/auth/login",
+  "errorCode": "INVALID_CREDENTIALS"
+}
+```
 
 #### 19) 관리 포트 로그아웃 — `POST /internal/auth/logout`
 - **목적**: 관리 포트 세션을 무효화한다.
@@ -703,6 +847,17 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 ```json
 {
   "data": null
+}
+```
+- **오류 예시 (`403 Forbidden`)**
+```json
+{
+  "type": "about:blank",
+  "title": "Forbidden",
+  "status": 403,
+  "detail": "요청을 확인할 수 없습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요.",
+  "instance": "/internal/auth/logout",
+  "errorCode": "CSRF_INVALID"
 }
 ```
 로그아웃 뒤에는 18번 로그인 때와 같이 `GET /internal/auth/csrf`로 토큰을 다시 받는다(2장).
@@ -770,6 +925,17 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   }
 }
 ```
+- **오류 예시 (`401 Unauthorized`)**
+```json
+{
+  "type": "about:blank",
+  "title": "Unauthorized",
+  "status": 401,
+  "detail": "로그인이 필요합니다.",
+  "instance": "/internal/jobs/status",
+  "errorCode": "UNAUTHORIZED"
+}
+```
 
 #### 21) 수동 AI 요약 실행 — `POST /internal/articles/{articleId}/summarize`
 - **목적**: 일괄 처리 시간대(01:00~07:00)와 무관하게 특정 글의 AI 요약을 수동(`MANUAL`)으로 실행 예약한다.
@@ -817,6 +983,17 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
     "runMode": "AUTO",
     "paused": false
   }
+}
+```
+- **오류 예시 (`409 Conflict`)**
+```json
+{
+  "type": "about:blank",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "본문 수집이 끝나지 않았거나 실패한 글은 요약할 수 없습니다.",
+  "instance": "/internal/articles/42/summarize",
+  "errorCode": "ARTICLE_NOT_SUMMARIZABLE"
 }
 ```
 
