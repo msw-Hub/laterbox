@@ -1,6 +1,9 @@
 # 비밀 값·키 (security.md)
 .env
 .env.*
+*.env
+.envrc
+# 이름만 적는 예시 파일은 올린다
 !.env.example
 *.key
 *.pem

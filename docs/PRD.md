@@ -251,6 +251,7 @@ HTTP 타임아웃과 Ollama 내부 추론 종료는 같은 사건이 아니다. 
 - `utm_*`, `fbclid`, `gclid`만 지운다. 나머지 쿼리 파라미터는 순서를 그대로 둔다
 - 중복 판정은 `(user_id, normalized_url) WHERE deleted_at IS NULL` 부분 유니크 인덱스로 한다
 - 원래 URL도 따로 저장한다
+- 정규화한 URL은 최대 2,000자다. 넘으면 저장하지 않고 400을 돌려준다 (결정 2026-12-15)
 
 ### 6.2 저장 한도와 동시성
 
@@ -292,6 +293,7 @@ AI 요약은 "본문 전체 요약"이 아니라 **"본문 앞부분을 입력�
 README의 데이터 정책에 다음을 적는다.
 
 - 회원의 이름, 아이디, 비밀번호 해시, 저장한 글은 노트북 DB와 NAS의 암호화 백업에 보관된다. 가입을 거절하면 신청 정보를 DB에서 지우지만, 그 전에 만든 백업에는 남는다
+- 로그인·가입 횟수 제한에 쓰는 접속 IP와 입력한 아이디는 제한이 끝나고 하루 뒤 DB에서 지운다. 그 전에 만든 백업에는 남는다 (결정 2026-12-15)
 - 삭제한 글은 DB에서 즉시 물리 삭제되지 않는다
 - 백업 파일에도 삭제 전 데이터가 남는다
 - 백업 보관 기간이 지나야 백업 안의 데이터도 사라진다
@@ -361,11 +363,11 @@ NAS에는 암호화된 파일만 올라간다. 평문 덤프는 어디에도 파
 
 | 영역 | 담당 |
 | --- | --- |
-| 초기 세팅 | 개발자가 직접 (명령어·IDE) |
+| 초기 세팅 | 백엔드·프론트엔드 프로젝트 생성은 개발자가 직접(IDE), 라이브러리 추가와 추가 파일, Docker Compose 뼈대는 Claude Code (DP-11, 결정 2026-12-15) |
 | 백엔드 구현 | Claude Code. 할당량을 다 쓰면 Antigravity CLI가 이어받는다 |
 | 프론트엔드 구현 | Claude Code 서브에이전트 `frontend-dev` (확정한 HTML 시안 기준, DP-07) |
 | API 계약 | 문서(`docs/API.md`) 작성·수정은 Claude Code 서브에이전트 `api-contract`. 백엔드 구현과 화면의 API 연결이 계약대로인지 커밋 전에 대조하는 일은 Antigravity CLI의 `api-contract` 에이전트(Gemini 4 Neon (High)). Antigravity가 구현한 API는 Claude 쪽이 대조한다. 대조하면서 코드는 고치지 않는다 (결정 2026-12-13) |
-| 운영 스크립트 | Claude Code 서브에이전트 `infra-dev` (Docker Compose 서비스 정의, 백업·버전 확인 스크립트. 초기 세팅은 개발자가 직접, DP-11) |
+| 운영 스크립트 | Claude Code 서브에이전트 `infra-dev` (Docker Compose 서비스 정의, 백업·버전 확인 스크립트. Docker Compose 뼈대 포함, DP-11) |
 | 리뷰 | Antigravity CLI가 Claude Code의 결과물을 리뷰한다. 화면 PR의 UI/UX 평가는 프로젝트에 둔 Antigravity용 스킬(`.agents/skills/ui-review/`)의 기준을 쓴다(결정 2026-12-13). Antigravity CLI가 구현한 부분은 Claude Code가 리뷰한다 |
 | 설계·검증·핵심 판단 | 개발자 |
 
@@ -383,7 +385,7 @@ NAS에는 암호화된 파일만 올라간다. 평문 덤프는 어디에도 파
 | DP-08 | Aside는 참고 사이트 탐색과 리서치에 써 본다. 구독 같은 제약이 있으면 쓰지 않는다 |
 | DP-09 | 커밋 메시지는 한국어 Conventional Commits 형식으로 쓴다 |
 | DP-10 | 어떤 에이전트가 무엇을 했는지 README에 기록한다 |
-| DP-11 | 초기 세팅(프로젝트 생성, 의존성, Docker Compose 뼈대)은 토큰을 아끼기 위해 개발자가 명령어와 IDE로 직접 한다. AI는 필요한 PowerShell 명령어를 제안만 한다 |
+| DP-11 | 백엔드·프론트엔드 프로젝트 생성은 개발자가 IDE로 직접 한다. 라이브러리 추가, 추가 파일 작성, Docker Compose 뼈대는 Claude Code가 한다. 결정(2026-12-15): 이전에는 토큰을 아끼기 위해 초기 세팅을 모두 개발자가 하고 AI는 명령어만 제안하기로 했다 |
 | DP-12 | Claude Code 할당량을 다 쓰면 Antigravity CLI가 `HANDOFF.md`를 읽고 작업을 이어간다 |
 | DP-13 | Antigravity CLI는 처음 쓰므로, Antigravity CLI가 Claude Code의 스킬·상태줄·명령어에 해당하는 기능을 먼저 권하고 사용법을 익히게 돕는다. 익힌 내용은 `ANTIGRAVITY-NOTES.md`에 남긴다 |
 | DP-14 | 도구별 사용 시간 상한은 두지 않는다. 도구를 써 보는 것도 이 프로젝트의 목적이다 |
@@ -407,7 +409,7 @@ NAS에는 암호화된 파일만 올라간다. 평문 덤프는 어디에도 파
 | 단계 | 할 일 | 끝났다는 기준 |
 | --- | --- | --- |
 | 0단계 (사전 세팅) | 도메인 구매, Cloudflare Tunnel·Tailscale·Tailscale Serve 연결, 노트북 전원·Wi-Fi 설정, WSL2 메모리 상한 확인, NAS 백업 계정·권한·스냅샷 확인, 모델 후보 2개를 named volume에 내려받아 속도 확인, Claude Code·Antigravity CLI·Orca 설치와 로그인 | 외부에서 테스트 페이지가 열리고, tailnet에서만 관리 포트 테스트 응답이 온다 |
-| 1단계 | 초기 세팅(개발자 직접), Spring Boot 4.x 시도(1시간 안에 안 되면 3.x), Docker Compose, 로그인·세션·CSRF, 회원가입과 관리자 승인 API, 데모 계정 차단, 화면 필드표·API 계약 문서 확정 | 로그인과 데모 403이 동작하고, 승인 전 계정은 로그인되지 않고 승인 뒤에는 로그인되며, 회원 관리 API가 관리자 외에는 403이고 IDOR(SEC-07) 통합 테스트가 통과한다. 화면 필드표(`docs/SCREENS.md`)와 API 계약(`docs/API.md`)이 확정된다 |
+| 1단계 | 초기 세팅(DP-11), Spring Boot 4.x 시도(1시간 안에 안 되면 3.x), Docker Compose, 로그인·세션·CSRF, 회원가입과 관리자 승인 API, 데모 계정 차단, 화면 필드표·API 계약 문서 확정 | 로그인과 데모 403이 동작하고, 승인 전 계정은 로그인되지 않고 승인 뒤에는 로그인되며, 회원 관리 API가 관리자 외에는 403이고 IDOR(SEC-07) 통합 테스트가 통과한다. 화면 필드표(`docs/SCREENS.md`)와 API 계약(`docs/API.md`)이 확정된다 |
 | 2단계 | URL 저장(정규화, 중복, 일일 한도), 작업 큐(claim, fencing, lease 복구, 최종 실패) | 동시 저장 테스트, 강제 종료 후 lease 복구 테스트, 이전 작업의 늦은 결과 반영 차단(fencing) 테스트가 통과한다. fencing 테스트는 이전 작업이 살아 있는 상태에서 lease가 만료되고 새 작업이 실행되는 상황을 가리킨다 |
 | 3단계 | 주소 분류기, SafeHttpClient, 리다이렉트·크기·타임아웃 제한 | 5.2의 SSRF 검증 시나리오가 모두 통과하고 연결 IP 기록이 남는다 |
 | 4단계 | 본문 추출·정제, 대체 요약, 오류 유형과 재시도, 삭제(모든 전이에서 취소), 제목·출처 검색, 읽음 표시와 필터 | 실제 기술 글 10개를 저장해 본문과 대체 요약이 채워진다 |

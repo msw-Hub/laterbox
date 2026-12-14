@@ -355,13 +355,13 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 
 | 필드 | 형식 | 필수 | 제한 |
 |---|---|---|---|
-| `url` | string | 예 | `http`/`https`, 포트 80/443, userinfo 금지, 차단 대역 IP 직접 표기 거부 |
+| `url` | string | 예 | `http`/`https`, 포트 80/443, userinfo 금지, 차단 대역 IP 직접 표기 거부, 정규화한 주소 최대 2,000자 |
 
 - **응답 필드 (`data`)**: 목록 항목 요약과 같은 구조(`id`, `title`, `originalUrl`, `source`, `savedAt`, `isRead`, `extractStatus`, `summaryStatus`, `summaryType`, `tags`).
 - **상태 코드와 `errorCode`**
   - `202 Accepted`: 새 글 저장 접수 및 추출 작업 생성 완료
   - `200 OK`: 이미 저장된 URL(사용자 + 정규화 URL, 미삭제) — 기존 글 상태 반환, 새 작업 미생성, 하루 한도 미차감
-  - `400 INVALID_URL`: URL 형식 오류 또는 동기 SSRF 검사 실패 (**어떤 내부 주소·대역 때문에 막혔는지 상세 사유는 노출하지 않음**)
+  - `400 INVALID_URL`: URL 형식 오류, 정규화한 주소 2,000자 초과(PRD 6.1), 또는 동기 SSRF 검사 실패 (**어떤 내부 주소·대역 때문에 막혔는지 상세 사유는 노출하지 않음**)
   - `400 VALIDATION_ERROR`: `url` 누락 등 요청 본문 형식 오류
   - `401 UNAUTHORIZED`
   - `403 DEMO_READ_ONLY`: 데모 계정의 변경 시도
@@ -1026,7 +1026,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | `errorCode` | HTTP | 의미 | 주요 발생 위치 |
 |---|---|---|---|
 | `VALIDATION_ERROR` | 400 | 요청 필드·쿼리·경로 값의 형식·길이·범위 오류 (`fieldErrors` 포함 가능) | 입력을 받는 모든 엔드포인트 |
-| `INVALID_URL` | 400 | URL 형식 오류 또는 동기 SSRF 검사 실패 (내부 주소 사유 비노출) | `POST /api/articles` |
+| `INVALID_URL` | 400 | URL 형식 오류, 정규화한 주소 2,000자 초과, 또는 동기 SSRF 검사 실패 (내부 주소 사유 비노출) | `POST /api/articles` |
 | `MEMBER_NOT_MANAGEABLE` | 400 | 관리자 또는 데모 계정을 회원 관리 대상으로 변경 시도 | `/api/admin/members/**` |
 | `UNAUTHORIZED` | 401 | 미로그인, 세션 만료, 또는 이용 중지로 세션 무효화됨 | 로그인이 필요한 모든 API (공개·관리 포트) |
 | `INVALID_CREDENTIALS` | 401 | 아이디 없음 또는 비밀번호 불일치 (구분하지 않음). 관리 포트 로그인에서는 관리자가 아닌 계정도 같은 응답 | `POST /api/auth/login`, `POST /internal/auth/login` |

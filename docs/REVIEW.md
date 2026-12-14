@@ -8,6 +8,91 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-15 · PR #34 프론트엔드 기본 프로젝트 추가
+
+- 기록 위치: 두 PR이 `docs/REVIEW.md`를 함께 고쳐 충돌하는 일을 막으려고 #33 브랜치(`feature/020-backend-setup`)에 함께 적었다
+- 리뷰어: Antigravity CLI (Orca 읽기 검수, worker_done). 처리: `review-handler`. 판정: 병합 가능
+- 대상: `git diff develop...feature/076-frontend-setup` (커밋 `45fe22b`, 파일 21개)
+- 결과: 1건 (높음 0 · 중간 0 · 낮음 1). 보고 본문은 `orca orchestration check`로 받았다
+- 처리: 1건 반영(#34 브랜치에서 메인 세션이 고침). 타당하지 않음 0건. #34 파일은 직접 고치지 않았다
+
+### A. 보고 양식 점검 (`docs/REVIEW-FORMAT.md` 2절)
+
+| 점검 | 결과 |
+|---|---|
+| 제목·절 순서·표의 열 | 맞음 |
+| 빠진 항목 | 없음 (파일별 변경, 유출 5항목 모두 기재) |
+| 판정 기준 | 맞음 (낮음 1건, 유출 없음 → 병합 가능) |
+| 확인 | `git show origin/feature/076-frontend-setup:docs/TECH.md`의 6~8줄과 4절, `frontend/package.json`을 직접 대조해 맞음 |
+
+### B. 외부 유출 점검 (보고와 diff 추가 줄 패턴 검색 대조, 실제 값은 적지 않음)
+
+| # | 항목 | 결과 | 비고 |
+|---|---|---|---|
+| 1 | 비밀번호·토큰·API 키·개인키·URL 인증 정보 | 없음 | `tskey`·`eyJ` 0건. `package-lock.json`의 해시 값(integrity)만 걸림 |
+| 2 | 실제 IP·외부 접속 주소 | 없음 | 숫자 4마디는 SVG 경로 좌표뿐, `.ts.net`·QuickConnect·DDNS 0건 |
+| 3 | 이메일·사람 이름·가족 계정 이름 | 없음 | 이메일 형태 0건 |
+| 4 | 실제 공유 폴더·계정 이름, SID | 없음 | SID 형태 0건 |
+| 5 | 조합 시 접근에 도움 되는 정보 | 없음 | 해당 없음 |
+
+`git diff --check origin/develop...origin/feature/076-frontend-setup`는 통과했다.
+
+### C. 내용 검수
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 낮음 | `docs/TECH.md:6-8` (#34) | 4절에 프론트엔드 버전 표(2026-12-15 고정)를 추가했으나 첫머리 6줄(확인일 2026-12-13)과 7줄("정확한 버전은 Task 076에서 정한다")이 그대로라 4절과 어긋남 | #34 브랜치에서 #33 병합 뒤 고침. 타당. 6~8줄은 #33도 고쳐서 #33 병합 뒤 #34를 맞출 때 충돌한다. #33을 먼저 병합하고 #34에서 고치기로 함(2026-12-15 사용자 승인) |
+
+### D. 남은 일
+
+- #34 브랜치에서 `docs/TECH.md` 6~8줄을 #33 병합 뒤 상태 기준으로 고친다(이전·이후 문구는 처리 보고에 적었다).
+
+---
+
+## 2026-12-15 · PR #33 백엔드 프로젝트 골격과 ERD 추가
+
+- 리뷰어: Antigravity CLI (Orca 읽기 검수, worker_done). 처리: `review-handler`. 판정: 수정 후 병합
+- 대상: `git diff develop...feature/020-backend-setup` (커밋 `2a7240d`, 파일 26개)
+- 결과: 5건 (높음 0 · 중간 2 · 낮음 3). 보고 본문은 `orca orchestration check`로 받았다
+- 처리: 소규모 반영 2건(2번은 일부만, 3번), 사용자 결정(2026-12-15) 3건(1, 4번 반영, 5번은 Task 021에서). 타당하지 않음 0건(2번의 ROADMAP 부분만 기각)
+
+### A. 보고 양식 점검 (`docs/REVIEW-FORMAT.md` 2절)
+
+| 점검 | 결과 |
+|---|---|
+| 제목·절 순서·표의 열 | 맞음 |
+| 빠진 항목 | 없음 (파일별 변경 26개, 유출 5항목 모두 기재) |
+| 판정 기준 | 맞음 (중간 2건, 유출 없음 → 수정 후 병합) |
+| 확인 | 지적 위치를 `docs/ERD.md`, `docs/TECH.md`, `docs/ROADMAP.md`, `docs/PRD.md` 4.6, `docs/API.md` 5장, `application.yaml`과 직접 대조 |
+
+### B. 외부 유출 점검 (보고와 diff 추가 줄 패턴 검색 대조, 실제 값은 적지 않음)
+
+| # | 항목 | 결과 | 비고 |
+|---|---|---|---|
+| 1 | 비밀번호·토큰·API 키·개인키·URL 인증 정보 | 없음 | `tskey`·`eyJ` 0건 |
+| 2 | 실제 IP·외부 접속 주소 | 없음 | IP 형태·`.ts.net`·QuickConnect·DDNS 0건(숫자 4마디는 JDK·Corretto 버전뿐) |
+| 3 | 이메일·사람 이름·가족 계정 이름 | 없음 | 이메일 형태 0건 |
+| 4 | 실제 공유 폴더·계정 이름, SID | 없음 | SID 형태 0건 |
+| 5 | 조합 시 접근에 도움 되는 정보 | 없음 | 해당 없음 |
+
+### C. 내용 검수
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `docs/ERD.md:139` | 상태·종류 CHECK 행이 "API 5장의 값만"이라고만 적어, `jobs.error_type`을 14종으로 만들면 `CANCELLED_BY_DELETE`(PRD 4.6)가 막히고, `articles.fallback_type`은 API 5.1에 없는 이름이라 `AI`를 뺀 3종이어야 하는 점이 빠짐 | 반영(사용자 결정, `docs/ERD.md` 3절). 타당(PRD 4.6은 15종이고 API 5.2는 실패 집계용 14종, ERD.md:124 계산 규칙과 일치) |
+| 2 | 중간 | `docs/TECH.md:6-7,71,94`, `docs/ROADMAP.md:32` | TECH 7줄이 "프론트엔드 기술과 버전은 4절"이라 하나 4절에 버전 표가 없음. 6줄 확인일과 71줄 `dependencyInsight` 확인 예정 문구가 Task 020 결과와 안 맞음. ROADMAP:32도 어긋난다는 주장 | 반영(소규모). 일부 타당. `docs/TECH.md` 7줄을 "기술만 정했고 정확한 버전은 Task 076에서 정한다(4절)"로, 6줄에 2026-12-15 확인분 안내, 71줄을 `kotlin-stdlib` 2.4.21 확인됨(Task 020, DEVLOG)으로 고침. ROADMAP:32는 Task 076에서 버전을 정한다는 뜻이라 TECH와 어긋나지 않아 기각 |
+| 3 | 낮음 | `docs/ROADMAP.md:12,27,31,1253` | DEVLOG 행에 Task 020·ERD 기록 없음, Task 090 README 데이터 정책에 PRD 6.4의 접속 IP·입력 아이디 삭제 항목 없음, 명세서 버전 요약에 2026-12-15 PRD 변경 없음, `.claude/rules/` 행에 `backend.md`·`frontend.md`·`testing.md` 없음 | 반영(`roadmap-writer`). 타당(네 곳 모두 확인) |
+| 4 | 낮음 | `docs/ERD.md:63-67,130-139` | `article_tags`에 `(article_id, name)` 유니크가 없어 같은 글에 같은 태그 이름이 다른 `position`으로 저장되면 태그 필터 조인 결과에 글이 중복될 수 있음 | 반영(사용자 결정, `docs/ERD.md` 3절에 `ux_article_tags_article_name` 추가). 타당 |
+| 5 | 낮음 | `backend/src/main/resources/application.yaml:6-8` | `DB_URL`·`DB_USERNAME`·`DB_PASSWORD`를 새로 받는데 `.env.example`이 없음(`backend.md:106`, `security.md:6`). 확인: 0단계용 `infra/stage0/.env.example`만 있고 이 변수를 적은 파일은 없음 | Task 021에서 만든다(사용자 결정, ROADMAP Task 021에 항목 추가). 타당. 사용자 요청으로 `.gitignore`에 `*.env`, `.envrc`도 추가 |
+
+### D. 사용자 결정 (2026-12-15)
+
+1. 지적 1: 실패 종류는 PRD 4.6의 15종을 모두 허용하고, 대체 요약 종류 3종을 따로 적는다.
+2. 지적 4: 한 글의 같은 태그는 DB 유니크 제약으로 막는다.
+3. 지적 5: `.env.example`은 Task 021에서 이름만 적어 만든다. 환경 변수 파일이 git에서 확실히 제외되게 한다.
+
+---
+
 ## 2026-12-15 · PR #32 백엔드·프론트엔드·테스트 규칙 추가
 
 - 리뷰어: Antigravity CLI (Orca 읽기 검수, worker_done). 처리: `review-handler`. 판정: 수정 후 병합

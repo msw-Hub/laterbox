@@ -43,7 +43,7 @@ Claude와 Antigravity가 같은 기준으로 쓰도록 여기에 둔다. 코드�
 
 | 주체 | 맡는 일 | 하지 않는 일 |
 |---|---|---|
-| 개발자 | 설계·검증·핵심 판단, 테스트 시나리오 확정(DP-06), 초기 세팅(DP-11), 승인 | — |
+| 개발자 | 설계·검증·핵심 판단, 테스트 시나리오 확정(DP-06), 백엔드·프론트엔드 프로젝트 생성(DP-11), 승인 | — |
 | Claude Code (메인 세션) | 지휘: 계획, 서브에이전트·Antigravity에 작업 위임, 결과 확인, 사용자 보고. 구현·기록·검수 결과 처리는 직접 하지 않고 맡긴다(2026-12-12 사용자 결정, 메인 컨텍스트 절약). 맡길 곳이 없거나 몇 줄짜리 수정이면 직접 한다 | 사용자 승인 없는 실행 |
 | Claude 서브에이전트 | `backend-dev`(백엔드), `frontend-dev`(프론트), `infra-dev`(운영), `doc-writer`(기록), `roadmap-writer`(로드맵), `api-contract`(API 계약 문서 작성·수정), `review-handler`(검수 결과 처리·`docs/REVIEW.md` 기록, 5절) — 정의는 `.claude/agents/` | 맡은 작업 공간 밖 수정, 리뷰 |
 | Antigravity CLI | 읽기 검수(Claude 결과물 리뷰), API 계약 대조(`api-contract`), 문서 초안(`docs/DEVLOG.md`, 사용자가 맡긴 `docs/guides/` 문서. 4절 "메인 worktree 문서 초안"), 자잘한 작업(조사, 단순 수정), Claude 할당량 소진 시 작업 이어받기(6절) | 리뷰하면서 코드 고치기(DP-05), 위임 범위 밖 작업 |
