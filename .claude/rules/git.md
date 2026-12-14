@@ -74,6 +74,7 @@
 - PR 생성과 병합은 REST API로 한다. `gh pr create`는 GraphQL 504 오류가 잦다. 본문은 파일로 넘긴다.
   - 생성: `gh api -X POST repos/msw-Hub/laterbox/pulls -f base=develop -f head=<브랜치> -f title=<제목> -F body=@<파일> --jq .number`
   - 병합: `gh api -X PUT repos/msw-Hub/laterbox/pulls/<번호>/merge -f merge_method=squash -f sha=<검수한 커밋> -f commit_title=<제목 (#번호)>`. 푸시 직후에는 405가 나므로 PR의 `mergeable_state`가 `clean`이 된 뒤 한다.
+- Claude Code에서는 푸시, PR 생성·병합 명령마다 허락 창이 뜬다(`.claude/settings.json`). 허락 창은 명령 글자를 보고 뜨므로 위 형태 그대로 쓰고, `git -C <폴더> push`처럼 창을 피해 가는 형태로 바꾸지 않는다. 창을 허락받아도 묶음안을 먼저 보이는 규칙은 그대로다.
 - PR 본문에는 관련 Task 번호, 바꾼 내용, 실행한 테스트와 결과를 적는다.
 - **GitHub Actions 검사 3개(백엔드, 프론트엔드, 비밀 값)가 모두 통과한 것을 확인한 뒤 병합한다.** 지금 요금제에서는 실패해도 병합이 막히지 않으므로 직접 확인한다: `gh api repos/msw-Hub/laterbox/commits/<커밋>/check-runs --jq ".check_runs[] | [.name, .status, .conclusion] | @tsv"`
 - **병합 전 리뷰와 지적 처리는 `AGENTS.md` 5절을 따른다.**
