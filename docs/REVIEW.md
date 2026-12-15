@@ -8,6 +8,20 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-15 · Task 025 로그인 실패 제한 (로컬 브랜치, PR 전)
+
+- 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 대상 커밋 `72d9255`(기준 `feature/024-csrf-origin`)
+- 판정: 수정 후 병합. 지적 2건(중간 1 · 낮음 1), 모두 타당해 반영
+- 외부 유출 점검: 5항목 모두 없음. API 계약 대조: 3.1의 3) 실패 제한과 `429 LOGIN_RATE_LIMITED` 일치
+- 처음 보낸 검수 지시는 커밋이 비밀 값 검사(테스트의 사설 IP)에 걸린 채 나가 멈췄다(`worker-stop`). 문서용 주소로 바꿔 커밋한 뒤 다시 맡겼다
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `LoginLimitIntegrationTest.java` | 꾸민 `CF-Connecting-IP`가 무시되는지 통합 테스트가 없음(진행표 항목은 완료 표시) | 반영: IP 20회 테스트에서 요청마다 다른 `CF-Connecting-IP`를 붙여도 출발지 주소로 막히는지 확인 |
+| 2 | 낮음 | `LoginLimitService.java` | 주석이 ERD 6절을 가리킴 | 반영: 4·5절 |
+
+---
+
 ## 2026-12-15 · Task 024 CSRF·Origin (로컬 브랜치, PR 전)
 
 - 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 대상 커밋 `68124fb`(기준 `feature/023-login-session`)

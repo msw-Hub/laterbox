@@ -28,38 +28,40 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final DailySaveLimitProperties dailySaveLimitProperties;
+    private final LoginLimitService loginLimitService;
     private final String dummyHash; // 없는 아이디에도 해시 비교를 한 번 해서 응답 시간으로 아이디가 드러나지 않게 한다
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                       DailySaveLimitProperties dailySaveLimitProperties) {
+                       DailySaveLimitProperties dailySaveLimitProperties, LoginLimitService loginLimitService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.dailySaveLimitProperties = dailySaveLimitProperties;
+        this.loginLimitService = loginLimitService;
         this.dummyHash = passwordEncoder.encode("laterbox-dummy-password");
     }
 
     /**
      * 아이디와 비밀번호를 확인해 로그인할 사용자를 돌려준다.
      * 비밀번호가 틀리면 계정이 있든 없든, 상태가 무엇이든 같은 INVALID_CREDENTIALS다(PRD SEC-10, 2장).
-     * 비밀번호가 맞을 때만 승인 대기·이용 중지를 알려 준다.
+     * 비밀번호가 맞을 때만 승인 대기·이용 중지를 알려 준다. INVALID_CREDENTIALS만 실패 횟수로 센다(docs/API.md 3.1).
      */
-    public LoginUser authenticate(String username, String rawPassword) {
+    public LoginUser authenticate(String username, String rawPassword, String clientIp) {
         // 1. 72바이트를 넘는 비밀번호는 비교하지 않고 실패로 본다. BCrypt가 뒤를 버려 앞부분만 같은 비밀번호가 통과하는 것을 막는다(SEC-01)
         if (!PasswordRule.fitsBcrypt(rawPassword)) {
-            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "비밀번호가 72바이트를 넘음");
+            throw invalidCredentials(clientIp, username, "비밀번호가 72바이트를 넘음");
         }
 
         // 2. 계정을 찾는다. 없어도 해시 비교는 한 번 한다
         Optional<User> found = userRepository.findByUsername(username);
         if (found.isEmpty()) {
             passwordEncoder.matches(rawPassword, dummyHash);
-            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "없는 아이디");
+            throw invalidCredentials(clientIp, username, "없는 아이디");
         }
         User user = found.get();
 
         // 3. 비밀번호를 비교한다. 데모는 비밀번호로 로그인하지 않는다(임의 값이라 맞을 일도 없다)
         if (!passwordEncoder.matches(rawPassword, user.getPasswordHash()) || user.getRole() == UserRole.DEMO) {
-            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "비밀번호 불일치");
+            throw invalidCredentials(clientIp, username, "비밀번호 불일치");
         }
 
         // 4. 비밀번호가 맞았으니 계정 상태를 알려 준다(PRD 2장)
@@ -88,6 +90,12 @@ public class AuthService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED, "세션의 사용자가 없음"));
         return MeResponse.from(user, dailySaveLimitProperties.limitOf(user.getRole()));
+    }
+
+    // 실패를 센 뒤 INVALID_CREDENTIALS 예외를 만든다
+    private BusinessException invalidCredentials(String clientIp, String username, String reason) {
+        loginLimitService.recordFailure(clientIp, username);
+        return new BusinessException(ErrorCode.INVALID_CREDENTIALS, reason);
     }
 
     private LoginUser toLoginUser(User user) {

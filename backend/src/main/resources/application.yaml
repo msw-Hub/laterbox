@@ -34,6 +34,17 @@ laterbox:
   security:
     # 변경 요청을 받아 줄 출처 (PRD SEC-04). 운영에서는 공개 주소를 환경 변수로 넣는다
     allowed-origins: ${ALLOWED_ORIGINS:http://localhost:8080,http://localhost:5173}
+    client-ip:
+      # CF-Connecting-IP를 믿을 출발지(cloudflared 컨테이너 주소). 비어 있으면 믿지 않는다. 실제 값은 배포 때 정한다(Task 081)
+      trusted-proxies: ${TRUSTED_PROXIES:}
+  # 로그인 실패 제한 (PRD SEC-02, 결정 2026-12-13)
+  login-limit:
+    account-max-failures: 5
+    ip-max-failures: 20
+    window: 5m
+    block: 5m
+    retention: 1d
+    cleanup-cron: "0 10 4 * * *" # 매일 04:10에 끝난 기록을 지운다
   # 역할별 하루 저장 한도 (PRD 6.2)
   daily-save-limit:
     admin: 50
