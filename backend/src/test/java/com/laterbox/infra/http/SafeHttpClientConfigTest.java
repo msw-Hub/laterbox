@@ -79,13 +79,14 @@ class SafeHttpClientConfigTest {
         TestServerClassifier classifier = new TestServerClassifier();
         FakeDns dns = new FakeDns(classifier).answer("ok.test", TestServerClassifier.SERVER_IP);
         TestSocketFactory sockets = new TestSocketFactory(classifier, server.getPort(), server.getPort());
-        OkHttpClient client = SafeHttpClientConfig.baseBuilder(dns, sockets).build();
+        // OkHttp는 build() 때 JVM 기본 프록시 설정을 읽어 고정하므로, 클라이언트를 만들기 전에 바꿔 둔다
         ProxySelector original = ProxySelector.getDefault();
         ProxySelector.setDefault(new FixedProxySelector(new InetSocketAddress(UNUSED_IP, 8080)));
 
         // when
         String body;
         try {
+            OkHttpClient client = SafeHttpClientConfig.baseBuilder(dns, sockets).build();
             body = bodyOf(client, "http://ok.test/");
         } finally {
             ProxySelector.setDefault(original);
