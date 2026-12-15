@@ -1,0 +1,55 @@
+# laterbox 실행 환경: DB, 백엔드(api), 로컬 LLM(ollama).
+# 개발 PC와 노트북 서버가 같은 파일을 쓴다. 비밀 값은 같은 폴더의 .env에만 둔다(.env.example 참고).
+#   실행: docker compose -f infra/docker-compose.yml up -d --build
+#   개발 PC에서 DB·API에 직접 접속할 때만: -f infra/docker-compose.dev.yml 을 덧붙인다
+# 이 파일의 어떤 서비스도 호스트 포트(ports)를 열지 않는다.
+# 외부 공개는 cloudflared가, 관리 접근은 Tailscale이 Docker 내부 네트워크로 연결한다(PRD 8장, SEC-06).
+# 두 통로 컨테이너는 노트북 배포 때(Task 081) 이 파일에 합친다(ROADMAP R-39).
+name: laterbox
+
+services:
+  db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: laterbox
+      POSTGRES_USER: ${DB_USERNAME:?.env에 DB_USERNAME을 설정한다}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?.env에 DB_PASSWORD를 설정한다}
+    volumes:
+      # PostgreSQL 18 이미지는 데이터를 /var/lib/postgresql/18/docker에 두므로 상위 폴더를 마운트한다
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d laterbox"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: "no"  # 서버로 쓸 때만 띄운다(IC-07)
+
+  api:
+    build: ../backend
+    image: laterbox-api:local  # 직접 빌드한 이미지라 저장소에서 받지 않는다
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/laterbox
+      DB_USERNAME: ${DB_USERNAME:?.env에 DB_USERNAME을 설정한다}
+      DB_PASSWORD: ${DB_PASSWORD:?.env에 DB_PASSWORD를 설정한다}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    # 관리 포트는 Task 027에서 추가한다. 그때도 호스트에 매핑하지 않는다(SEC-06)
+
+  ollama:
+    image: ollama/ollama:0.40.21
+    environment:
+      OLLAMA_HOST: "0.0.0.0:11434"  # 컨테이너 안에서만 듣는다. 포트 매핑이 없어 호스트에는 보이지 않는다
+      OLLAMA_NUM_PARALLEL: "1"      # 요청을 하나씩 처리한다(IC-03)
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-10m}
+    # 메모리·CPU 상한은 PRD에 수치가 없다. 0단계 측정(Task 012) 때 쓴 값을 기본으로 둔다
+    mem_limit: ${OLLAMA_MEM_LIMIT:-10g}
+    cpus: ${OLLAMA_CPUS:-6}
+    volumes:
+      - ollama-models:/root/.ollama  # 바인드 마운트는 모델 로딩이 느려 named volume을 쓴다(IC-03)
+    restart: "no"
+
+volumes:
+  db-data:
+  ollama-models:
