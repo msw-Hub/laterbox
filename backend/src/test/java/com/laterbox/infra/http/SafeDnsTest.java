@@ -6,10 +6,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -21,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class SafeDnsTest {
 
-    private final FakeDns dns = new FakeDns();
+    private final FakeDns dns = new FakeDns(new AddressClassifier());
 
     @Test
     void 공인_주소만_받으면_그대로_돌려준다() throws Exception { // secret-scan:allow 아래 주소는 모두 예시
@@ -78,38 +75,5 @@ class SafeDnsTest {
     // IP 글자를 DNS 조회 없이 주소로 만든다
     private static InetAddress address(String ip) throws UnknownHostException {
         return InetAddress.getByName(ip);
-    }
-
-    /** 조회 함수만 바꾼 SafeDns. 이름마다 정해 둔 응답을 돌려주고, 물어본 이름을 기록한다. */
-    private static class FakeDns extends SafeDns {
-
-        private final Map<String, InetAddress[]> answers = new HashMap<>();
-        private final List<String> asked = new ArrayList<>();
-
-        FakeDns() {
-            super(new AddressClassifier());
-        }
-
-        void answer(String host, String... ips) {
-            InetAddress[] addresses = new InetAddress[ips.length];
-            for (int i = 0; i < ips.length; i++) {
-                try {
-                    addresses[i] = InetAddress.getByName(ips[i]);
-                } catch (UnknownHostException e) {
-                    throw new IllegalArgumentException(e);
-                }
-            }
-            answers.put(host, addresses);
-        }
-
-        @Override
-        protected InetAddress[] resolve(String hostname) throws UnknownHostException {
-            asked.add(hostname);
-            InetAddress[] found = answers.get(hostname);
-            if (found == null) {
-                throw new UnknownHostException("가짜 DNS에 없는 이름: " + hostname);
-            }
-            return found;
-        }
     }
 }
