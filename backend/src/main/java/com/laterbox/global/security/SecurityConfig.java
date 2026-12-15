@@ -1,6 +1,10 @@
 package com.laterbox.global.security;
 
+import com.laterbox.global.error.BusinessException;
+import com.laterbox.global.error.ErrorCode;
 import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,15 +16,19 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.session.web.http.CookieSerializer;
 import org.springframework.session.web.http.SessionRepositoryFilter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
  * 공개 포트의 보안 설정: 서버 세션 로그인, CSRF, 로그인하지 않은 요청의 401 (PRD SEC-03, SEC-04, docs/API.md 1.5).
  */
 @Configuration
+@EnableConfigurationProperties(OriginProperties.class)
 public class SecurityConfig {
 
     /**
@@ -29,8 +37,13 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    SecurityContextRepository securityContextRepository,
-                                                   CsrfTokenRepository csrfTokenRepository) throws Exception {
+                                                   CsrfTokenRepository csrfTokenRepository,
+                                                   OriginProperties originProperties,
+                                                   @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver)
+            throws Exception {
         http
+                // Origin 검사를 CSRF 토큰 검사 앞에 둔다(SEC-04). 빈으로 만들지 않아 서블릿 필터로 한 번 더 등록되지 않는다
+                .addFilterBefore(new OriginCheckFilter(originProperties, exceptionResolver), CsrfFilter.class)
                 // CSRF: SPA용 기본값(XSRF-TOKEN 쿠키, X-XSRF-TOKEN 헤더). 로그인·로그아웃에서 같은 저장소를 쓰려고 빈으로 넘긴다
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))
                 // 로그인은 컨트롤러에서 직접 하므로 기본 로그인 화면·Basic 인증·기본 로그아웃을 끈다
@@ -48,8 +61,17 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/demo").permitAll()
                         .anyRequest().authenticated())
                 // 로그인하지 않은 요청은 /error로 넘겨 401 UNAUTHORIZED 형식으로 응답한다(ApiErrorController)
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(
-                        (request, response, authException) -> response.sendError(401)));
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((request, response, authException) -> response.sendError(401))
+                        // CSRF 토큰 거절은 상태만으로 이유를 알 수 없으므로 CSRF_INVALID를 직접 정한다(docs/API.md 1.5)
+                        .accessDeniedHandler((request, response, deniedException) -> {
+                            if (deniedException instanceof CsrfException) {
+                                exceptionResolver.resolveException(request, response, null,
+                                        new BusinessException(ErrorCode.CSRF_INVALID, "CSRF 토큰 없음 또는 불일치"));
+                                return;
+                            }
+                            response.sendError(403);
+                        }));
         return http.build();
     }
 
@@ -67,7 +89,10 @@ public class SecurityConfig {
      */
     @Bean
     public CsrfTokenRepository csrfTokenRepository() {
-        return CookieCsrfTokenRepository.withHttpOnlyFalse();
+        CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        // TLS는 Cloudflare에서 끝나 서버가 http로 받으므로 Secure를 직접 붙인다
+        repository.setCookieCustomizer(cookie -> cookie.secure(true).sameSite("Lax"));
+        return repository;
     }
 
     /**

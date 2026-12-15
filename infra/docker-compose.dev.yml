@@ -8,3 +8,6 @@ services:
   api:
     ports:
       - "127.0.0.1:8080:8080"
+    environment:
+      # 개발 때는 Vite 개발 서버(5173)에서 오는 변경 요청도 받는다(Task 024)
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080,http://localhost:5173}

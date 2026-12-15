@@ -136,7 +136,7 @@
 
 1. **화면만 고쳐도 백엔드 이미지를 다시 만들어야 한다.** 정적 리소스 방식의 단점으로 받아들인다.
 2. **새로고침 처리**: `/admin` 같은 화면 주소에서 새로고침하면 백엔드가 `index.html`을 돌려줘야 한다. `/api`로 시작하는 주소는 여기서 빼야 없는 API가 화면으로 응답하지 않는다. 확장자가 있는 정적 파일 요청(없는 JS·CSS 등)도 `index.html`로 돌리지 않고 404로 둔다.
-3. **개발할 때 주소**: Vite 개발 서버의 `server.proxy`로 `/api` 요청을 백엔드에 넘긴다(context7 `/websites/vite_dev`). `Origin` 검사(SEC-04)와 부딪히지 않는지 확인이 필요하다.
+3. **개발할 때 주소**: Vite 개발 서버의 `server.proxy`로 `/api` 요청을 백엔드에 넘긴다(context7 `/websites/vite_dev`). `Origin` 검사(SEC-04)와 부딪히지 않는지 확인이 필요하다. 프록시는 브라우저가 붙인 `Origin`(`http://localhost:5173`)을 그대로 넘기므로, 개발 기본 허용 출처에 5173을 넣어 두었다(Task 024). 화면 연결 때 실제로 확인한다.
 4. **CSRF**: Spring Security 7의 `csrf.spa()`는 `XSRF-TOKEN` 쿠키와 `X-XSRF-TOKEN` 헤더를 쓴다. 로그인과 로그아웃 뒤에는 토큰을 새로 받아야 한다(context7 `/websites/spring_io_spring-security_reference`).
 5. **MSW 3은 이전 버전과 사용법이 다르다.** 설치한 버전의 문서를 확인하고 쓴다(context7 `/websites/mswjs_io`).
 

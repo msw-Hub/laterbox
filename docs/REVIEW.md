@@ -8,6 +8,19 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-15 · Task 024 CSRF·Origin (로컬 브랜치, PR 전)
+
+- 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 대상 커밋 `68124fb`(기준 `feature/023-login-session`)
+- 판정: 병합 가능. 지적 2건(낮음 2), 모두 타당해 반영
+- 외부 유출 점검: 5항목 모두 없음. API 계약 대조: 2장, 1.5의 `CSRF_INVALID`·검사 순서 일치
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 낮음 | `infra/docker-compose.yml` | Compose 기본 허용 출처에 Vite 5173이 없어 문서와 다름 | 반영: 개발용 `docker-compose.dev.yml`에만 5173 추가(운영 파일은 그대로) |
+| 2 | 낮음 | `CsrfOriginIntegrationTest.java` | 로그인이 필요한 변경 요청에서 401보다 403이 먼저인지 확인이 없음 | 반영: 로그인 전 로그아웃 요청이 `403 CSRF_INVALID`인지 확인 추가 |
+
+---
+
 ## 2026-12-15 · Task 023 로그인·세션 (로컬 브랜치, PR 전)
 
 - 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 대상 커밋 `f69e759`(기준 `feature/022-users-schema`)
