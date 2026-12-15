@@ -9,6 +9,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authorization.AuthenticatedAuthorizationManager;
 import org.springframework.security.authorization.AuthorityAuthorizationManager;
@@ -20,6 +21,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.context.DelegatingSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -32,39 +34,61 @@ import org.springframework.session.web.http.CookieSerializer;
 import org.springframework.session.web.http.SessionRepositoryFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
+import java.util.List;
+
 /**
- * 공개 포트의 보안 설정: 서버 세션 로그인, CSRF, 로그인하지 않은 요청의 401 (PRD SEC-03, SEC-04, docs/API.md 1.5).
+ * 보안 설정: 서버 세션 로그인, CSRF, 로그인하지 않은 요청의 401 (PRD SEC-03, SEC-04, docs/API.md 1.5).
+ * 관리 포트와 공개 포트에 규칙을 따로 둔다(SEC-06).
  */
 @Configuration
 @EnableConfigurationProperties(OriginProperties.class)
 public class SecurityConfig {
 
     /**
+     * 관리 포트 요청에 적용할 보안 규칙. 관리 포트에서 로그인한 관리자만 통과한다(PRD SEC-06).
+     */
+    @Bean
+    @Order(1)
+    public SecurityFilterChain adminPortFilterChain(HttpSecurity http, AdminPort adminPort,
+                                                    SecurityContextRepository securityContextRepository,
+                                                    CsrfTokenRepository csrfTokenRepository,
+                                                    AdminPortProperties adminPortProperties,
+                                                    @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver)
+            throws Exception {
+        // 관리 포트로 들어온 요청만 이 규칙을 탄다. 공개 포트 요청은 아래 공개 규칙으로 간다
+        http.securityMatcher(adminPort::isAdminRequest);
+        applyCommon(http, securityContextRepository, csrfTokenRepository, adminPortProperties.allowedOrigins(), exceptionResolver);
+        http
+                // 공개 포트에서 만든 세션은 로그인하지 않은 것으로 본다
+                .addFilterAfter(new AdminSessionFilter(), SecurityContextHolderFilter.class)
+                .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/internal/auth/csrf").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/internal/auth/login").permitAll()
+                        // 관리 포트 로그인은 관리자만 성공하지만, 역할도 한 번 더 확인한다
+                        .anyRequest().hasRole("ADMIN"));
+        return http.build();
+    }
+
+    /**
      * 공개 포트 요청에 적용할 보안 규칙.
      */
     @Bean
+    @Order(2)
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    SecurityContextRepository securityContextRepository,
                                                    CsrfTokenRepository csrfTokenRepository,
                                                    OriginProperties originProperties,
                                                    @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver)
             throws Exception {
+        applyCommon(http, securityContextRepository, csrfTokenRepository, originProperties.allowedOrigins(), exceptionResolver);
         http
-                // Origin 검사를 CSRF 토큰 검사 앞에 둔다(SEC-04). 빈으로 만들지 않아 서블릿 필터로 한 번 더 등록되지 않는다
-                .addFilterBefore(new OriginCheckFilter(originProperties, exceptionResolver), CsrfFilter.class)
-                // CSRF: SPA용 기본값(XSRF-TOKEN 쿠키, X-XSRF-TOKEN 헤더). 로그인·로그아웃에서 같은 저장소를 쓰려고 빈으로 넘긴다
-                .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))
-                // 로그인은 컨트롤러에서 직접 하므로 기본 로그인 화면·Basic 인증·기본 로그아웃을 끈다
-                .formLogin(form -> form.disable())
-                .httpBasic(basic -> basic.disable())
-                .logout(logout -> logout.disable())
-                // 로그인하지 않은 요청을 세션에 저장해 두지 않는다. 저장하면 401마다 빈 세션이 DB에 생긴다
-                .requestCache(cache -> cache.requestCache(new NullRequestCache()))
-                .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 .authorizeHttpRequests(auth -> auth
                         // 컨테이너가 넘긴 오류 처리(/error)는 막지 않는다. 막으면 필터가 거절한 400 등이 내용 없는 401로 바뀐다(Task 019 확인).
                         // 주소가 아니라 디스패치 종류로 열어, 밖에서 /error를 직접 부르는 요청은 막는다
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // 관리 경로는 공개 포트에서 무조건 거절한다. 앞의 PortRoutingFilter가 404로 끝내지만 한 겹 더 둔다(SEC-06)
+                        .requestMatchers("/internal/**").denyAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/demo").permitAll()
                         // 로그아웃은 데모도 할 수 있다(docs/API.md 1.5). 회원가입도 Task 101에서 이 위에 둔다
@@ -74,7 +98,27 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT).access(notDemo())
                         .requestMatchers(HttpMethod.PATCH).access(notDemo())
                         .requestMatchers(HttpMethod.DELETE).access(notDemo())
-                        .anyRequest().authenticated())
+                        .anyRequest().authenticated());
+        return http.build();
+    }
+
+    // 두 포트가 함께 쓰는 규칙: Origin·CSRF 검사, 컨트롤러 로그인, 401·403 응답 형식
+    private static void applyCommon(HttpSecurity http, SecurityContextRepository securityContextRepository,
+                                    CsrfTokenRepository csrfTokenRepository, List<String> allowedOrigins,
+                                    HandlerExceptionResolver exceptionResolver) throws Exception {
+        http
+                // Origin 검사를 CSRF 토큰 검사 앞에 둔다(SEC-04). 허용 출처는 포트마다 다르다(docs/API.md 2장).
+                // 빈으로 만들지 않아 서블릿 필터로 한 번 더 등록되지 않는다
+                .addFilterBefore(new OriginCheckFilter(allowedOrigins, exceptionResolver), CsrfFilter.class)
+                // CSRF: SPA용 기본값(XSRF-TOKEN 쿠키, X-XSRF-TOKEN 헤더). 로그인·로그아웃에서 같은 저장소를 쓰려고 빈으로 넘긴다
+                .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))
+                // 로그인은 컨트롤러에서 직접 하므로 기본 로그인 화면·Basic 인증·기본 로그아웃을 끈다
+                .formLogin(form -> form.disable())
+                .httpBasic(basic -> basic.disable())
+                .logout(logout -> logout.disable())
+                // 로그인하지 않은 요청을 세션에 저장해 두지 않는다. 저장하면 401마다 빈 세션이 DB에 생긴다
+                .requestCache(cache -> cache.requestCache(new NullRequestCache()))
+                .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 // 로그인하지 않은 요청은 /error로 넘겨 401 UNAUTHORIZED 형식으로 응답한다(ApiErrorController)
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, authException) -> response.sendError(401))
@@ -93,7 +137,6 @@ public class SecurityConfig {
                             }
                             response.sendError(403);
                         }));
-        return http.build();
     }
 
     // 로그인했고 데모가 아닐 때만 통과. 로그인하지 않았으면 401, 데모면 403이 된다

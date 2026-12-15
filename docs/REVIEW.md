@@ -8,6 +8,20 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-15 · PR #49 Task 027 관리 포트 분리
+
+- 리뷰어: Antigravity CLI(gemini-4-neon-high). 처리: Claude 메인 세션. 대상 커밋 `bed64c3`
+- 판정: 병합 보류. 지적 2건(높음 1, 중간 1), 모두 타당해 반영
+- 외부 유출 점검: 5항목 모두 없음. API 계약 대조: 어긋남 2건(아래 1·2)
+- 재검수(반영분 `8c06a2c`, 같은 모델): 병합 가능, 지적 없음, 유출 점검 5항목 없음
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 높음 | `PortRoutingFilter`, 공개 보안 규칙 | 원문 경로를 `startsWith("/internal/")`로만 비교해 `/%69nternal/ping`, `/internal`이 공개 포트에서 필터를 지나 공개 세션으로 관리 API에 닿을 수 있음 | 반영: 테스트로 재현(401) 뒤, Spring MVC와 같은 방식(`ServletRequestPathUtils` + `PathPattern "/internal/**"`)으로 비교하고 깨진 인코딩은 400. 공개 규칙에 `/internal/**` `denyAll` 추가. 재현 테스트 4가지(로그인 없이·회원 세션) 404 |
+| 2 | 중간 | `AdminPortIntegrationTest` | 관리 포트 로그아웃(API 19) 테스트 없음 | 반영: 로그인 흐름 끝에 로그아웃 200과 그 뒤 401 확인 |
+
+---
+
 ## 2026-12-15 · PR #48 데모 안내 투어와 빠른 저장 요구사항
 
 - 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 대상 커밋 `1ff8d27`

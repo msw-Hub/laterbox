@@ -39,11 +39,15 @@ services:
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
       # CF-Connecting-IP를 믿을 cloudflared 주소. 통로 컨테이너를 붙이는 Task 081에서 정한다(Task 025)
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # 관리 포트에서 변경 요청을 받아 줄 출처. Tailscale Serve 주소를 붙이는 Task 081에서 정한다(Task 027)
+      ADMIN_ALLOWED_ORIGINS: ${ADMIN_ALLOWED_ORIGINS:-http://localhost:8081}
     depends_on:
       db:
         condition: service_healthy
     restart: "no"
-    # 관리 포트는 Task 027에서 추가한다. 그때도 호스트에 매핑하지 않는다(SEC-06)
+    # 관리 포트(8081)는 ports로 노트북 호스트에 매핑하지 않는다. Docker 내부 네트워크에서 Tailscale 컨테이너만 연결한다(SEC-06, Task 081)
+    expose:
+      - "8081"
 
   ollama:
     image: ollama/ollama:0.40.21

@@ -2,6 +2,7 @@ package com.laterbox.user.controller;
 
 import com.laterbox.global.common.CommonResponse;
 import com.laterbox.global.security.ClientIpResolver;
+import com.laterbox.global.security.LoginPort;
 import com.laterbox.global.security.LoginSessionManager;
 import com.laterbox.global.security.LoginUser;
 import com.laterbox.user.dto.request.LoginRequest;
@@ -74,7 +75,7 @@ public class AuthController {
         LoginUser loginUser = authService.authenticate(request.username(), request.password(), clientIp);
 
         // 4. 세션 ID를 새로 발급하고 로그인 정보를 담는다
-        loginSessionManager.login(loginUser, httpRequest, httpResponse);
+        loginSessionManager.login(loginUser, LoginPort.PUBLIC, httpRequest, httpResponse);
 
         // 5. 화면이 쓸 사용자 정보를 돌려준다
         return CommonResponse.of(authService.findMe(loginUser.userId()));
@@ -84,7 +85,7 @@ public class AuthController {
     @PostMapping("/demo")
     public CommonResponse<MeResponse> demo(HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         LoginUser loginUser = authService.demoUser();
-        loginSessionManager.login(loginUser, httpRequest, httpResponse);
+        loginSessionManager.login(loginUser, LoginPort.PUBLIC, httpRequest, httpResponse);
         return CommonResponse.of(authService.findMe(loginUser.userId()));
     }
 
