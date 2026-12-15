@@ -36,9 +36,15 @@ public final class LogMasking {
         }
 
         // 4. scheme://사용자:비밀번호@주소 의 인증 정보를 가린다 secret-scan:allow
-        int authorityStart = masked.indexOf("://");
+        //    스킴이 없는 //사용자:비밀번호@주소(리다이렉트 Location 등)도 같은 방식으로 가린다
+        int authorityStart = -1;
+        int schemeEnd = masked.indexOf("://");
+        if (schemeEnd >= 0) {
+            authorityStart = schemeEnd + 3;
+        } else if (masked.startsWith("//")) {
+            authorityStart = 2;
+        }
         if (authorityStart >= 0) {
-            authorityStart = authorityStart + 3;
             int authorityEnd = masked.indexOf('/', authorityStart);
             if (authorityEnd < 0) {
                 authorityEnd = masked.length();

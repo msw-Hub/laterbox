@@ -18,6 +18,7 @@ class LogMaskingTest {
             "https://user:pw@example.com/a,                https://***@example.com/a",
             "https://user:pw@example.com,                  https://***@example.com",
             "https://user:p@ss@example.com/a?x=1,          https://***@example.com/a?***", // secret-scan:allow
+            "//user:pw@example.com/a,                      //***@example.com/a", // secret-scan:allow
             "https://example.com/a/b@c,                    https://example.com/a/b@c",
             "/api/auth/login?password=secret,              /api/auth/login?***",
             "https://example.com/plain,                    https://example.com/plain"
