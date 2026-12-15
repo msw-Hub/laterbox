@@ -70,6 +70,11 @@ laterbox:
     max-pending: 20
     retention: 1d
   # 역할별 하루 저장 한도 (PRD 6.2)
+  # 외부 URL 수집 제한(PRD 5.2 SSRF-08·09)
+  fetch:
+    total-timeout: 15s      # 리다이렉트를 포함한 요청 하나의 전체 마감 시간
+    max-redirects: 3        # 따라갈 리다이렉트 최대 횟수
+    max-body-bytes: 5242880 # 압축을 푼 본문 최대 크기(5MB)
   daily-save-limit:
     admin: 50
     member: 20
