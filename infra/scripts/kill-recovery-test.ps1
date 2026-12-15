@@ -8,19 +8,20 @@
   시나리오 A: 한 번 죽인 뒤 다시 켜면 복구되어 완료된다
   시나리오 B: 처리 중 강제 종료를 4번 되풀이하면 4회째 복구에서 FAILED로 멈춘다
 재시도 간격(1분 → 10분 → 1시간)은 기다리지 않고 DB에서 재시도 시각을 지금으로 당긴다. 점유 시간 만료와 복구는 실제로 기다린다.
-infra/.env(DB 계정, 관리자 계정)가 있어야 한다. 끝나면 -Cleanup으로 컨테이너와 볼륨을 지운다.
+infra/.env(DB 계정, 관리자 계정)가 있어야 한다. 끝나면 -Cleanup으로 이 확인 전용 프로젝트(laterbox-killtest)의 컨테이너와 볼륨만 지운다. 중간에 실패해도 지운다.
 
 .EXAMPLE
 .\infra\scripts\kill-recovery-test.ps1 -Cleanup
 #>
 param(
-    [switch]$Cleanup # 끝난 뒤 컨테이너와 DB 볼륨을 지운다
+    [switch]$Cleanup # 끝난 뒤(실패해도) 확인 전용 컨테이너와 볼륨을 지운다
 )
 
 # docker는 진행 메시지를 표준 오류로 내보낸다. 'Stop'이면 PowerShell 5.1이 그걸 오류로 보고 멈추므로, 성공 여부는 종료 코드로만 판단한다
 $ErrorActionPreference = 'Continue'
 $infra = Split-Path $PSScriptRoot -Parent
-$composeArgs = @('compose', '-f', "$infra\docker-compose.yml", '-f', "$infra\docker-compose.killtest.yml")
+# 프로젝트 이름을 따로 둔다. 기본 이름(laterbox)을 쓰면 down -v가 개발용 DB·Ollama 모델 볼륨까지 지운다
+$composeArgs = @('compose', '-p', 'laterbox-killtest', '-f', "$infra\docker-compose.yml", '-f', "$infra\docker-compose.killtest.yml")
 
 # docker compose를 실행하고 실패하면 멈춘다
 function Invoke-Compose {
@@ -87,38 +88,47 @@ function Invoke-KillAndRecover {
     return $state
 }
 
-# 1. 확인용 처리기를 켠 api와 db를 띄운다
-Write-Step '확인용 처리기를 켠 api 기동'
-Invoke-Compose @('up', '-d', '--build', 'db', 'api')
-$deadline = (Get-Date).AddMinutes(3)
-while ((Get-Date) -lt $deadline) {
-    try { if ((Invoke-Sql "SELECT count(*) FROM users WHERE role = 'ADMIN';") -eq '1') { break } } catch { }
-    Start-Sleep -Seconds 2
-}
-
-# 2. 시나리오 A: 한 번 강제 종료 → 복구 → 완료
-$a = New-TestJob 'a'
-Write-Step "시나리오 A 시작: jobId=$($a.JobId)"
-Invoke-KillAndRecover $a.JobId 1 | Out-Null
-Invoke-Sql "UPDATE jobs SET next_retry_at = now() WHERE id = $($a.JobId);" | Out-Null
-$final = Wait-JobStatus $a.JobId @('COMPLETED', 'FAILED') 180
-$article = Invoke-Sql "SELECT extract_status || '/' || summary_status || ' ' || coalesce(title, '') FROM articles WHERE id = $($a.ArticleId);"
-Write-Step "시나리오 A 결과: 작업 $final, 글 $article"
-
-# 3. 시나리오 B: 강제 종료 4번 → 4회째 복구에서 FAILED
-$b = New-TestJob 'b'
-Write-Step "시나리오 B 시작: jobId=$($b.JobId)"
-for ($round = 1; $round -le 4; $round++) {
-    $state = Invoke-KillAndRecover $b.JobId $round
-    if (($state -split '\|')[0] -eq 'PENDING') {
-        Invoke-Sql "UPDATE jobs SET next_retry_at = now() WHERE id = $($b.JobId);" | Out-Null
+try {
+    # 1. 확인용 처리기를 켠 api와 db를 띄운다
+    Write-Step '확인용 처리기를 켠 api 기동'
+    Invoke-Compose @('up', '-d', '--build', 'db', 'api')
+    $ready = $false
+    $deadline = (Get-Date).AddMinutes(3)
+    while ((Get-Date) -lt $deadline) {
+        try { if ((Invoke-Sql "SELECT count(*) FROM users WHERE role = 'ADMIN';") -eq '1') { $ready = $true; break } } catch { }
+        Start-Sleep -Seconds 2
     }
-}
-$article = Invoke-Sql "SELECT extract_status || '/' || summary_status FROM articles WHERE id = $($b.ArticleId);"
-Write-Step "시나리오 B 결과: 작업 $(Get-JobState $b.JobId), 글 $article"
+    if (-not $ready) { throw '3분 안에 api 기동과 관리자 계정 생성이 끝나지 않았다. infra/.env의 ADMIN_* 설정과 api 로그를 확인한다' }
 
-# 4. 정리
-if ($Cleanup) {
-    Invoke-Compose @('down', '-v')
-    Write-Step '컨테이너와 볼륨을 지웠다'
+    # 2. 시나리오 A: 한 번 강제 종료 → 복구 → 완료
+    $a = New-TestJob 'a'
+    Write-Step "시나리오 A 시작: jobId=$($a.JobId)"
+    Invoke-KillAndRecover $a.JobId 1 | Out-Null
+    Invoke-Sql "UPDATE jobs SET next_retry_at = now() WHERE id = $($a.JobId);" | Out-Null
+    $finalA = Wait-JobStatus $a.JobId @('COMPLETED', 'FAILED') 180
+    $article = Invoke-Sql "SELECT extract_status || '/' || summary_status || ' ' || coalesce(title, '') FROM articles WHERE id = $($a.ArticleId);"
+    Write-Step "시나리오 A 결과: 작업 $finalA, 글 $article"
+    if ($finalA -ne 'COMPLETED|2') { throw "시나리오 A 실패: 기대 COMPLETED|2, 실제 $finalA" }
+
+    # 3. 시나리오 B: 강제 종료 4번 → 4회째 복구에서 FAILED
+    $b = New-TestJob 'b'
+    Write-Step "시나리오 B 시작: jobId=$($b.JobId)"
+    for ($round = 1; $round -le 4; $round++) {
+        $state = Invoke-KillAndRecover $b.JobId $round
+        if (($state -split '\|')[0] -eq 'PENDING') {
+            Invoke-Sql "UPDATE jobs SET next_retry_at = now() WHERE id = $($b.JobId);" | Out-Null
+        }
+    }
+    $finalB = Get-JobState $b.JobId
+    $article = Invoke-Sql "SELECT extract_status || '/' || summary_status FROM articles WHERE id = $($b.ArticleId);"
+    Write-Step "시나리오 B 결과: 작업 $finalB, 글 $article"
+    if ($finalB -ne 'FAILED|4') { throw "시나리오 B 실패: 기대 FAILED|4, 실제 $finalB" }
+
+    Write-Step '두 시나리오 모두 통과'
+} finally {
+    # 4. 정리: 실패해도 확인 전용 프로젝트의 컨테이너와 볼륨만 지운다
+    if ($Cleanup) {
+        & docker @composeArgs down -v
+        Write-Step '확인 전용 컨테이너와 볼륨을 지웠다'
+    }
 }
