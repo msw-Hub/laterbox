@@ -58,12 +58,17 @@ public class AccountInitializer implements ApplicationRunner {
             return;
         }
 
-        // 3. 잘라 쓰면 안 되는 길이는 설정 오류로 보고 기동을 멈춘다(SEC-01)
+        // 3. 데모 아이디를 관리자가 차지하면 데모 계정을 만들 수 없으므로 설정 오류로 본다
+        if (DEMO_USERNAME.equals(adminProperties.username())) {
+            throw new IllegalStateException("관리자 아이디로 데모 계정 아이디(demo)를 쓸 수 없습니다");
+        }
+
+        // 4. 잘라 쓰면 안 되는 길이는 설정 오류로 보고 기동을 멈춘다(SEC-01)
         if (!PasswordRule.fitsBcrypt(adminProperties.password())) {
             throw new IllegalStateException("관리자 비밀번호가 UTF-8 72바이트를 넘습니다");
         }
 
-        // 4. 해시해서 저장한다
+        // 5. 해시해서 저장한다
         String hash = passwordEncoder.encode(adminProperties.password());
         userRepository.save(User.create(adminProperties.username(), hash, adminProperties.name(),
                 UserRole.ADMIN, UserStatus.APPROVED, Instant.now(clock)));
@@ -75,7 +80,7 @@ public class AccountInitializer implements ApplicationRunner {
      */
     private void createDemoIfMissing() {
         // 1. 이미 있으면 그대로 둔다
-        if (userRepository.findByUsername(DEMO_USERNAME).isPresent()) {
+        if (userRepository.existsByRole(UserRole.DEMO)) {
             return;
         }
 
