@@ -21,10 +21,10 @@
 | git 저장소 | 생성됨(2026-12-11 재확인). `git log --oneline`: `86efec8 docs: 요구사항 명세서·로드맵·에이전트 규칙 초기 구성`(`main` 첫 커밋). 브랜치 `main`, `develop`, `feature/docs-review-fixes`. 원격 저장소 연결됨(2026-12-11 확인): GitHub 비공개 저장소 `msw-Hub/laterbox`(`origin`), `main`·`develop`이 `origin/main`·`origin/develop`을 추적. 이후 병합은 PR(`gh pr create --base develop`, Squash merge)로 한다(`.claude/rules/git.md`) |
 | `backend/**/build.gradle*` | 생성됨(2026-12-15, Task 020). Spring Boot 4.2.0, Gradle 9.9.4, Java 17. `docs/TECH.md` 1.2·1.3절의 라이브러리가 들어 있다 |
 | `frontend/package.json` | 생성됨(2026-12-15). 개발자가 미리 만든 기본 프로젝트(React, TypeScript, Vite). 별도 PR(`feature/076-frontend-setup`)로 올린다. 화면 구현은 4단계 이후 (Task 076) |
-| `infra/**`, `docker-compose*.yml` | `docker-compose*.yml` 미생성 (Task 021). `infra/scripts/roadmap-view.ps1`(이 로드맵의 진행 현황을 HTML로 만드는 스크립트)는 있음(2026-12-11 확인). 폴더 구조 확정됨(2026-12-11, Task 017·A-01) |
+| `infra/**`, `docker-compose*.yml` | `infra/docker-compose.yml`·`docker-compose.dev.yml` 생성됨(2026-12-15, Task 021). `infra/scripts/roadmap-view.ps1`(이 로드맵의 진행 현황을 HTML로 만드는 스크립트)는 있음(2026-12-11 확인). 폴더 구조 확정됨(2026-12-11, Task 017·A-01) |
 | `AGENTS.md`, `CLAUDE.md` | 작성됨(2026-12-11). `CLAUDE.md`는 `@AGENTS.md`를 가져온다. Antigravity CLI의 `AGENTS.md` 자동 로드 확인됨(2026-12-11): 검수 때 Antigravity가 세션 시작 시 `AGENTS.md` 전문이 자동 주입된다고 보고(`docs/REVIEW.md`, `AGENTS.md` 7절). `GEMINI.md`는 두지 않는다 |
 | `REVIEW.md` | 2026-12-11 Antigravity 읽기 검수 기록으로 Claude가 생성 (파일 존재 확인, 병합 완료: PR #1 `787e053`. 내용은 이 갱신에서 확인하지 않았다) |
-| `DEVLOG.md` | 생성됨(2026-12-11). 0단계 완료 판정과 1단계 Task 017·018·019·020·074·095·097·099·106 완료 기록, ERD 확정과 DB 저장 결정 기록까지 있음(2026-12-15) |
+| `DEVLOG.md` | 생성됨(2026-12-11). 0단계 완료 판정과 1단계 Task 017·018·019·020·021·074·095·097·099·106 완료 기록, ERD 확정과 DB 저장 결정 기록까지 있음(2026-12-15) |
 | `HANDOFF.md` | 생성됨(2026-12-11). 2026-12-12 개발자 결정으로 git에 올리지 않는 로컬 파일로 바뀌었다(`.gitignore`, `AGENTS.md` 6절, `.claude/rules/docs.md`). 메인 worktree에 하나만 두고 지금 상태만 담으며, Claude 메인 세션이 커밋·PR 없이 직접 고친다(인수인계 중에는 Antigravity) |
 | `ANTIGRAVITY-NOTES.md` | 작성됨·병합 완료(2026-12-11, PR #4 `1a8458b`, Task 013 조사 결과 기록). 이 갱신에서 내용은 확인하지 않았다 |
 | `docs/guides/setup-*.md` | 5개 작성됨·병합 완료(2026-12-11, PR #4 `1a8458b`): Task 005·006·007·010·014의 "따라 할 가이드". 2026-12-12 확인: Task 008·009·012 가이드(`setup-008-cloudflare-tunnel.md`, `setup-009-tailscale.md`, `setup-012-ollama-models.md`)도 있다(`git log`의 `ab26b23`, PR #11). 근거 문서가 아니다(`.claude/rules/docs.md`) |
@@ -54,7 +54,7 @@
 | 단계 | 완료/전체 | 상태 | 끝났다는 기준 (명세서 10장) |
 | --- | --- | --- | --- |
 | 0단계 (사전 세팅) | 16/16 | ✅ 완료 (2026-12-13) | 외부에서 테스트 페이지가 열리고, tailnet에서만 관리 포트 테스트 응답이 온다 |
-| 1단계 | 9/22 | 🔄 진행 중 (Task 017·018·019·020·074·095·097·099·106 완료. 문서는 2026-12-13에 모두 병합(PR #23~#28). 지금 시작할 수 있는 것은 021과 028이다(2026-12-15). 2026-12-12 Task 074·099·097 추가, 2026-12-13 Task 101·102 추가, 2026-12-15 Task 106 추가) | 로그인과 데모 403이 동작하고, 승인 전 계정은 로그인되지 않고 승인 뒤에는 로그인되며, 회원 관리 API가 관리자 외에는 403이고 IDOR(SEC-07) 통합 테스트가 통과한다. 화면 필드표(`docs/SCREENS.md`)와 API 계약(`docs/API.md`)이 확정된다 |
+| 1단계 | 10/22 | 🔄 진행 중 (Task 017·018·019·020·021·074·095·097·099·106 완료. 문서는 2026-12-13에 모두 병합(PR #23~#28). 지금 시작할 수 있는 것은 021과 028이다(2026-12-15). 2026-12-12 Task 074·099·097 추가, 2026-12-13 Task 101·102 추가, 2026-12-15 Task 106 추가) | 로그인과 데모 403이 동작하고, 승인 전 계정은 로그인되지 않고 승인 뒤에는 로그인되며, 회원 관리 API가 관리자 외에는 403이고 IDOR(SEC-07) 통합 테스트가 통과한다. 화면 필드표(`docs/SCREENS.md`)와 API 계약(`docs/API.md`)이 확정된다 |
 | 2단계 | 0/13 | ⬜ 대기 | 동시 저장 테스트, 강제 종료 후 lease 복구 테스트, 이전 작업의 늦은 결과 반영 차단(fencing) 테스트가 통과한다. fencing 테스트는 이전 작업이 살아 있는 상태에서 lease가 만료되고 새 작업이 실행되는 상황을 가리킨다 |
 | 3단계 | 0/10 | ⬜ 대기 | 5.2의 SSRF 검증 시나리오가 모두 통과하고 연결 IP 기록이 남는다 |
 | 4단계 | 0/19 | ⬜ 대기 | 실제 기술 글 10개를 저장해 본문과 대체 요약이 채워진다 (19 = 백엔드 12 + 프론트엔드 구현 묶음 7. 묶음은 4단계 통과 판정 밖) |
@@ -62,7 +62,7 @@
 | 6단계 | 0/6 | ⬜ 대기 | 공개 도메인에서 데모로 둘러볼 수 있다 |
 | 7단계 | 0/8 | ⬜ 대기 | NAS 백업으로 복구한 기록이 README에 있다 |
 | 선택 기능 | 0/3 | ⬜ 대기 | 단계가 일찍 끝나 시간이 남을 때만 (10장) |
-| **합계 (필수)** | **25/103** | | 필수 = 0~7단계 103 (4단계의 프론트엔드 구현 묶음 7 포함. 묶음은 필수 작업이지만 4단계 통과 판정 밖이고, 6단계 Task 098 전에 끝낸다) |
+| **합계 (필수)** | **26/103** | | 필수 = 0~7단계 103 (4단계의 프론트엔드 구현 묶음 7 포함. 묶음은 필수 작업이지만 4단계 통과 판정 밖이고, 6단계 Task 098 전에 끝낸다) |
 
 상태 표시: `⬜ 대기` / `🔄 진행 중` / `✅ 완료` / `⏸ 보류`
 
@@ -315,7 +315,7 @@
 
 ---
 
-### 1단계: 초기 세팅, 인증·세션·CSRF, 회원가입·관리자 승인, 데모 차단, 화면 필드표·API 계약 확정 (9/22) 🔄
+### 1단계: 초기 세팅, 인증·세션·CSRF, 회원가입·관리자 승인, 데모 차단, 화면 필드표·API 계약 확정 (10/22) 🔄
 
 **목표**: 저장소와 프로젝트 골격을 만들고, 화면 필드표(`docs/SCREENS.md`)와 API 계약 문서(`docs/API.md`)를 확정하며, 로그인·세션·CSRF·회원가입과 관리자 승인 API·데모 차단·IDOR 방어를 갖춘다.
 **끝났다는 기준**: 로그인과 데모 403이 동작하고, 승인 전 계정은 로그인되지 않고 승인 뒤에는 로그인되며, 회원 관리 API가 관리자 외에는 403이고 IDOR(SEC-07) 통합 테스트가 통과한다. 화면 필드표(`docs/SCREENS.md`)와 API 계약(`docs/API.md`)이 확정된다. (명세서 10장, 2026-12-12 개발자 결정으로 뒷문장 추가, 6절 R-42. 2026-12-13 가입 승인과 회원 관리 API 조건 추가, 6절 R-49)
@@ -446,19 +446,19 @@
 - 한계: 비공개 저장소의 현재 요금제에서는 브랜치 보호를 쓸 수 없어(2026-12-15 API 403 확인) 검사가 실패해도 병합을 강제로 막지 못한다. 통과를 확인한 뒤 병합하는 규칙으로 대신한다
 - 완료 기준: 가짜 비밀 값이 든 커밋이 막히고, PR에서 검사 세 가지가 통과하며, 푸시 명령에 허락 창이 뜨는 것을 확인해 DEVLOG에 기록 — 결과(2026-12-15): 모두 확인했고 DEVLOG "Task 106"에 기록했다
 
-#### Task 021: Docker Compose 뼈대 작성으로 로컬·서버 공통 실행 환경 마련 ⬜
+#### Task 021: Docker Compose 뼈대 작성으로 로컬·서버 공통 실행 환경 마련 ✅
 - 태그: [O] · 담당: `infra-dev` · 요구사항: DP-11, IC-01, IC-03, SEC-06, 8장, `.claude/rules/versions.md` 2절 · 선행: Task 019, 020, 095
 - 담당 변경(2026-12-15, 개발자 결정, 명세서 DP-11): 이전 "[H] 개발자 (AI는 PowerShell 명령·구성 제안만)"에서 `infra-dev`가 작성하는 것으로 바꿨다
 - 진행(2026-12-15): 앞선 Task 019·020·095가 모두 끝나 바로 시작할 수 있다
-- [ ] `infra/docker-compose.yml`(신규, 가정 경로): `db`(PostgreSQL, 호스트 포트 미공개), `api`(공개 포트, 관리 포트는 노트북 호스트에 매핑하지 않고 Docker 내부 네트워크에서 Tailscale 컨테이너만 연결, SEC-06·8장), `ollama`(호스트 포트 미공개, named volume). cloudflared·Tailscale 컨테이너(Task 008·009 결과)를 이 파일에 언제 합칠지는 6절 R-39
-- [ ] 이미지 태그 고정: `db`·`ollama` 등 모든 이미지에 `latest`를 쓰지 않고 `docs/TECH.md` 버전 표의 태그를 적는다 (`api`의 기반 이미지(Java 17 실행 이미지)도 정해서 `docs/TECH.md` 3절에 먼저 넣는다)
-- [ ] `ollama`: `mem_limit`, `cpus`, `OLLAMA_KEEP_ALIVE`, `OLLAMA_NUM_PARALLEL=1` (IC-03)
-- [ ] 비밀 값은 `.env`로 분리하고 커밋하지 않음. 만든 뒤 `git check-ignore -v <.env 경로>`로 제외되는지 확인한다
-- [ ] `.env.example`(신규)에 환경 변수 **이름만** 적는다: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`와 Compose에서 쓰는 변수. 위치는 Compose 파일이 `.env`를 읽는 폴더로 한다 (2026-12-15 개발자 결정, PR #33 검수)
+- [x] `infra/docker-compose.yml`(신규, 가정 경로): `db`(PostgreSQL, 호스트 포트 미공개), `api`(공개 포트, 관리 포트는 노트북 호스트에 매핑하지 않고 Docker 내부 네트워크에서 Tailscale 컨테이너만 연결, SEC-06·8장), `ollama`(호스트 포트 미공개, named volume). cloudflared·Tailscale 컨테이너(Task 008·009 결과)를 이 파일에 언제 합칠지는 6절 R-39 — 2026-12-15: 관리 포트는 아직 없어 Task 027에서 넣는다. 통로 컨테이너는 Task 081에서 합친다(개발자 결정)
+- [x] 이미지 태그 고정: `db`·`ollama` 등 모든 이미지에 `latest`를 쓰지 않고 `docs/TECH.md` 버전 표의 태그를 적는다 (`api`의 기반 이미지(Java 17 실행 이미지)도 정해서 `docs/TECH.md` 3절에 먼저 넣는다) — 2026-12-15: `amazoncorretto:17.0.21-al2023`(빌드), `-headless`(실행)
+- [x] `ollama`: `mem_limit`, `cpus`, `OLLAMA_KEEP_ALIVE`, `OLLAMA_NUM_PARALLEL=1` (IC-03)
+- [x] 비밀 값은 `.env`로 분리하고 커밋하지 않음. 만든 뒤 `git check-ignore -v <.env 경로>`로 제외되는지 확인한다 — 2026-12-15: `infra/.env`가 `.gitignore`의 `*.env`로 제외됨
+- [x] `.env.example`(신규)에 환경 변수 **이름만** 적는다: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`와 Compose에서 쓰는 변수. 위치는 Compose 파일이 `.env`를 읽는 폴더로 한다 (2026-12-15 개발자 결정, PR #33 검수) — 2026-12-15: `infra/.env.example`. `DB_URL`은 `db` 서비스 주소로 정해져 있어 Compose 파일에 적고, `.env`에는 계정과 Ollama 상한만 둔다
 - [ ] 화면용 컨테이너는 따로 두지 않는다. 화면은 `api` 이미지에 함께 넣으며(명세서 8장, 2026-12-13) 화면이 생긴 뒤 Task 105에서 한다
 - [ ] `backup` 서비스 자리는 7단계(Task 085)에서 추가
-- [ ] 기본 `infra/docker-compose.yml`은 `db`·`ollama` 호스트 포트를 공개하지 않는다. 개발 PC에서 DB 직접 접속이 필요할 때만 개발용 오버라이드 `infra/docker-compose.dev.yml`(신규, 가정 경로)로 `127.0.0.1`에만 매핑한다(`.claude/rules/environment.md` Docker 절). 노트북 서버 배포에는 오버라이드를 쓰지 않는다
-- 완료 기준(개발 PC, 기본 파일 기준 — 오버라이드 없이 실행): `docker compose config` 성공, `docker compose up -d` 후 `docker compose ps`에서 db·api가 정상. `docker compose port db 5432`·`docker compose port ollama 11434`·`docker compose port api <관리 포트>`가 비어 있음을 확인하고, `docker compose config --images`에 `latest` 태그가 없음을 확인해 DEVLOG에 기록
+- [x] 기본 `infra/docker-compose.yml`은 `db`·`ollama` 호스트 포트를 공개하지 않는다. 개발 PC에서 DB 직접 접속이 필요할 때만 개발용 오버라이드 `infra/docker-compose.dev.yml`(신규, 가정 경로)로 `127.0.0.1`에만 매핑한다(`.claude/rules/environment.md` Docker 절). 노트북 서버 배포에는 오버라이드를 쓰지 않는다
+- 완료 기준(개발 PC, 기본 파일 기준 — 오버라이드 없이 실행): `docker compose config` 성공, `docker compose up -d` 후 `docker compose ps`에서 db·api가 정상. `docker compose port db 5432`·`docker compose port ollama 11434`·`docker compose port api <관리 포트>`가 비어 있음을 확인하고, `docker compose config --images`에 `latest` 태그가 없음을 확인해 DEVLOG에 기록 — 결과(2026-12-15): 모두 통과, DEVLOG "Task 021"
 
 #### Task 096: 버전 확인 스크립트 작성으로 TECH.md 버전 표와 실제 환경 대조 ⬜
 - 태그: [O] · 담당: `infra-dev` · 요구사항: `.claude/rules/versions.md` 3절, DP-15, IC-11 · 선행: Task 095, 021
@@ -1567,3 +1567,4 @@
 | 2026-12-15 | 에이전트 운영 방식 변경(개발자 결정, 명세서 9.1, `docs/AGENT-RULES-LOG.md`) 반영: Claude 메인 세션을 유일한 리더로 명시, Claude 서브에이전트 7개 → 4개, API 계약 대조를 PR 검수에 합침. 1절, 3.4, 3.5, Task 097 메모, Task 089·090 담당, 추적표 수정. 새 Task와 진행 숫자 변화 없음 |
 | 2026-12-15 | 자동 검사(개발자 결정)로 1단계에 Task 106 추가: 커밋 전 비밀 값 검사, GitHub Actions, Claude Code 권한 설정. Task 030 선행에 106 추가. 진행 현황 1단계 8/21 → 8/22, 합계 24/102 → 24/103 |
 | 2026-12-15 | Task 106 🔄 → ✅: 비밀 값 검사(PR #37), GitHub Actions(PR #38), 권한 설정(PR #39). 새 Task 없음. 진행 현황 1단계 8/22 → 9/22, 합계 24/103 → 25/103 |
+| 2026-12-15 | Task 021 ⬜ → ✅: Compose(`db`, `api`, `ollama`), 개발용 오버라이드, 백엔드 Dockerfile. 통로 컨테이너는 Task 081에서 합친다(R-39, 개발자 결정). 새 Task 없음. 진행 현황 1단계 9/22 → 10/22, 합계 25/103 → 26/103 |

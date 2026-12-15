@@ -330,6 +330,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 018 | 에이전트 공통 규칙과 화면 검토 스킬 확인 | 완료 | 아래 Task 018 |
 | 020 | Spring Boot 프로젝트 생성 | 완료 | 아래 Task 020 |
 | 019 | 공통 응답·오류 처리 | 완료 | 아래 Task 019 |
+| 021 | Docker Compose 실행 환경 | PASS | 아래 Task 021 |
 | 106 | 자동 검사(비밀 값, GitHub Actions, 허락 창) | 완료 | 아래 Task 106 |
 
 ### Task 017 모노레포 구조와 git 저장소 — PASS
@@ -438,6 +439,19 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
   - 비밀 값 검사는 정한 패턴만 찾는다. 자바·타입스크립트 코드에 직접 적은 비밀번호와 커밋 메시지는 보지 않는다.
   - 허락 창은 명령 글자만 비교한다. `git -C <폴더> push`나 스크립트 안의 명령은 걸리지 않는다.
 
+### Task 021 Docker Compose 실행 환경 — PASS
+
+- 담당(2026-12-15, 개발 PC, Docker Compose 5.8.1): Claude 메인 세션.
+- 파일: `infra/docker-compose.yml`(`db`, `api`, `ollama`), `infra/docker-compose.dev.yml`(개발 PC 전용, `127.0.0.1`에만 연다), `infra/.env.example`, `backend/Dockerfile`.
+- 결과(기본 파일, 오버라이드 없이):
+  - `docker compose config` 성공. `config --images`는 `postgres:18.7`, `laterbox-api:local`(직접 빌드), `ollama/ollama:0.40.21`이고 `latest` 없음.
+  - `up -d --build` 후 `db` healthy, `api` 기동(3.6초), `ollama` 실행(0.40.21).
+  - `docker compose port`로 `db 5432`, `ollama 11434`, `api 8080` 모두 호스트에 매핑되지 않음. 관리 포트는 아직 없다(Task 027).
+  - `api`는 root가 아닌 사용자(65534)로 실행된다. 이미지 440MB.
+  - 개발용 오버라이드를 더하면 `db`와 `api`만 `127.0.0.1`에 열린다.
+  - 시험용 `infra/.env`는 `git check-ignore`로 제외되는 것을 확인하고 시험 뒤 지웠다.
+- 통로 컨테이너(cloudflared, Tailscale)는 노트북 배포(Task 081)에서 합친다(R-39, 개발자 결정).
+
 ### 1단계 측정값
 
 - 백엔드 빌드·기동(Task 020, 개발 PC, Docker 29.10.1): `gradlew build` 40초(통합 테스트 1개 통과, Testcontainers `postgres:18.7`), `bootTestRun` 기동 7.8초.
@@ -469,17 +483,21 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - 증상: 실제 서버에서 필터가 거절한 요청(`/api//none`, 400)과 CSRF 오류(403)가 내용 없는 401로 바뀌었다. MockMvc 테스트로는 드러나지 않았다.
 - 원인: Spring Security 기본 설정이 `/error`에도 로그인을 요구했다.
 - 해결: `/error`에 보안 필터를 적용하지 않으면 원래 상태와 정한 형식이 나오는 것을 확인했고, 해당 설정은 Task 023에서 넣기로 했다.
+- 증상: 백엔드 이미지 빌드에서 `./gradlew`가 `xargs is not available`로 실패했다.
+- 원인: `amazoncorretto:17.0.21-al2023` 이미지에 `findutils`가 없다.
+- 해결: 빌드 단계에만 `findutils`를 설치했다. 실행 이미지에는 넣지 않는다.
 - 증상: 비밀 값 검사의 첫 버전이 헤더가 짧은 JWT, `direct`가 없는 QuickConnect 주소, 대문자 도메인 메일을 그대로 통과시켰다.
 - 원인: 패턴을 한 가지 형식에만 맞췄고, 만든 쪽의 시험 사례에도 그 형식만 있었다.
 - 해결: PR #37 검수에서 찾았다. 임시 저장소에서 통과되는 것을 확인한 뒤 패턴을 고치고 시험 사례에 넣었다.
 
 ### 1단계 남은 문제
 
+- Compose로 띄운 `api`도 세션 테이블이 없어 요청에 500을 응답하고, Spring Security가 기본 비밀번호를 로그에 남긴다. 둘 다 로그인을 만드는 Task 023에서 없어진다.
 - 세션 테이블이 없어 `bootTestRun`에서 세션 정리 작업이 1분마다 오류 로그를 낸다. 앱은 계속 동작하며, Task 023에서 테이블을 만든 뒤 사라지는지 확인한다.
 - Spring Security 기본 설정이 `/error`에도 로그인을 요구해 필터 거절(`/api//none`, 400)과 CSRF 오류(403)가 내용 없는 401로 바뀐다. `/error`에 보안 필터를 적용하지 않는 설정은 Task 023에서 넣는다.
 - 남는 한계(Task 019): 주소에 허용되지 않는 글자를 그대로 보내면 Tomcat이 애플리케이션에 넘기기 전에 HTML로 400을 응답한다. 정상적인 화면 요청에서는 생기지 않아 그대로 둔다.
 - 화면 검토 스킬을 실제 화면 PR 검수에 쓰는 것은 아직 확인하지 않았다. Task 076에서 확인한다.
-- 1단계 나머지 Task 진행 전(ROADMAP 1단계 9/22, 필수 합계 25/103).
+- 1단계 나머지 Task 진행 전(ROADMAP 1단계 10/22, 필수 합계 26/103).
 
 ---
 
