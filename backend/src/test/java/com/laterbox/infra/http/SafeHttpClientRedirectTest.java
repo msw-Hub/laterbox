@@ -76,13 +76,49 @@ class SafeHttpClientRedirectTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"ftp://ok.test/", "http://ok.test:8080/", "https://ok.test:80/", "http://user@ok.test/",
-            "http://@ok.test/", "http://user:pass@ok.test/"})
+            "http://@ok.test/", "http://user:pass@ok.test/", "/\\@ok.test/", "\\/@ok.test/", "http:/\\@ok.test/",
+            "http:///@ok.test/"})
     void 형식을_어긴_리다이렉트는_INVALID_URL이다(String location) {
         // given: 41
         server.enqueue(redirect(302, location));
 
         // when, then
         assertFetchFails(client(PROPERTIES), "http://ok.test/", FetchError.INVALID_URL);
+    }
+
+    @Test
+    void 첫_주소의_빈_사용자_정보도_INVALID_URL이고_쿼리_안의_주소는_사용자_정보로_보지_않는다() throws Exception {
+        // given: 41. 쿼리 안의 //…@는 정상 상대 경로다
+        server.enqueue(redirect(302, "/login?next=https://user@example.com/"));
+        server.enqueue(new MockResponse.Builder().setHeader("Content-Type", "text/html").body("로그인").build());
+        SafeHttpClient client = client(PROPERTIES);
+
+        // when, then
+        assertFetchFails(client, "http://@ok.test/", FetchError.INVALID_URL);
+        assertThat(client.fetch("http://ok.test/").body()).isEqualTo("로그인");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"404, HTTP_4XX", "304, HTTP_4XX", "408, HTTP_408", "500, HTTP_5XX", "503, HTTP_5XX"})
+    void 성공이_아닌_상태_코드는_PRD_4_6의_실패_유형으로_바꾼다(int code, FetchError expected) {
+        // given: 재시도 대상(408·5xx)과 즉시 실패(4xx, 리다이렉트가 아닌 3xx, N9)를 구분한다
+        server.enqueue(new MockResponse.Builder().code(code).build());
+
+        // when, then
+        assertFetchFails(client(PROPERTIES), "http://ok.test/", expected);
+    }
+
+    @Test
+    void 응답_429는_Retry_After_값을_함께_넘긴다() {
+        // given
+        server.enqueue(new MockResponse.Builder().code(429).setHeader("Retry-After", "120").build());
+
+        // when, then
+        assertThatThrownBy(() -> client(PROPERTIES).fetch("http://ok.test/"))
+                .isInstanceOfSatisfying(FetchException.class, e -> {
+                    assertThat(e.getError()).isEqualTo(FetchError.HTTP_429);
+                    assertThat(e.getRetryAfter()).isEqualTo("120");
+                });
     }
 
     @Test

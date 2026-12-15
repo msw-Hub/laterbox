@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 /**
  * 외부 웹 페이지를 안전하게 가져오는 유일한 입구(PRD 5.2, Task 050). 외부 URL 요청은 모두 이 클래스를 거친다.
@@ -33,6 +34,8 @@ public class SafeHttpClient {
     private final AddressClassifier classifier;
     private final FetchProperties properties;
 
+    private static final Pattern SCHEME = Pattern.compile("[a-zA-Z][a-zA-Z0-9+.-]*"); // 주소 앞 스킴 이름
+
     public SafeHttpClient(OkHttpClient safeOkHttpClient, AddressClassifier classifier, FetchProperties properties) {
         this.client = safeOkHttpClient;
         this.classifier = classifier;
@@ -43,7 +46,10 @@ public class SafeHttpClient {
      * 주소의 HTML을 가져온다. 리다이렉트는 최대 횟수까지 따라간다.
      */
     public FetchResult fetch(String url) throws FetchException {
-        // 1. 처음 주소를 실제 요청에 쓰는 형태(HttpUrl)로 푼다
+        // 1. 처음 주소를 실제 요청에 쓰는 형태(HttpUrl)로 푼다. 빈 사용자 정보는 풀기 전에 막는다
+        if (hasUserInfoMark(url)) {
+            throw new FetchException(FetchError.INVALID_URL, "주소에 사용자 정보 표시");
+        }
         HttpUrl current = HttpUrl.parse(url);
         if (current == null) {
             throw new FetchException(FetchError.INVALID_URL, "주소 형식 오류");
@@ -145,17 +151,28 @@ public class SafeHttpClient {
         return next;
     }
 
-    // 주소의 호스트 부분(// 뒤 첫 / ? # 앞)에 @가 있는지 본다. 역슬래시도 경로 구분자로 본다
-    private static boolean hasUserInfoMark(String location) {
-        int start = location.indexOf("//");
-        if (start < 0) {
-            start = location.indexOf("\\\\");
+    // 주소의 호스트 부분에 @(사용자 정보 표시)가 있는지 본다. 빈 사용자 정보는 HttpUrl이 지워 버려 뒤에서 알 수 없다
+    // 예: "http://@ok.test/", "/\\@ok.test/", "http:///@ok.test/" → true, "/login?next=https://a@b.test" → false
+    static boolean hasUserInfoMark(String location) {
+        // 1. 앞 공백을 건너뛰고, 스킴(http:)이 있으면 그 뒤부터 본다
+        String text = location.strip();
+        int position = 0;
+        int colon = text.indexOf(':');
+        if (colon > 0 && SCHEME.matcher(text.substring(0, colon)).matches()) {
+            position = colon + 1;
         }
-        if (start < 0) {
+        // 2. 바로 뒤에 / 또는 \가 두 개 이상 이어질 때만 호스트 부분이 시작된다. 이어진 구분자는 모두 건너뛴다
+        int slashes = 0;
+        while (position < text.length() && (text.charAt(position) == '/' || text.charAt(position) == '\\')) {
+            slashes++;
+            position++;
+        }
+        if (slashes < 2) {
             return false;
         }
-        for (int i = start + 2; i < location.length(); i++) {
-            char c = location.charAt(i);
+        // 3. 호스트 부분이 끝나기 전(/ \ ? #)에 @가 있으면 사용자 정보다
+        for (int i = position; i < text.length(); i++) {
+            char c = text.charAt(i);
             if (c == '/' || c == '\\' || c == '?' || c == '#') {
                 return false;
             }
