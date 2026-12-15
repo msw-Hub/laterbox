@@ -703,6 +703,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 037 | 작업 가져오기(claim) | PASS | 아래 Task 037 |
 | 038 | 결과 반영과 늦은 결과 차단(fencing) | PASS | 아래 Task 038 |
 | 039 | 실패 처리와 재시도 예약 | PASS | 아래 Task 039 |
+| 040 | lease 만료 복구 | PASS | 아래 Task 040 |
 
 ### Task 031 저장·일일 한도 테스트 시나리오 — 확정(2026-12-16, 개발자)
 
@@ -793,6 +794,13 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - `JobFailureService.fail(job, errorType, errorMessage)`(한 트랜잭션): ① 038과 같은 번호표 잠금, 아니면 `STALE` ② 글이 삭제됐으면 `CANCELLED_BY_DELETE` ③ `attempt_count >= 최대 시도 횟수`면 `FAILED`, 글은 수집 `FAILED/NOT_AVAILABLE` 또는 요약 `COMPLETED/FAILED`(대체 요약 유지) ④ 아니면 `PENDING` + `next_retry_at`(1분 → 10분 → 1시간), 점유 정보를 비우고 글은 대기 행(수집 `PENDING/WAITING`, 요약 `COMPLETED/PENDING`, R-29 해석).
 - `JobRetryPolicy`: 재시도 간격과 최종 실패 판정. lease 만료 복구(040)가 같이 쓴다. 오류 유형별 최대 시도 횟수는 `maxAttempts(errorType)` 한 곳에 열어 두고 지금은 4회다(Task 058에서 채움). `last_error`는 1,000자로 자른다. 요약 재시도 시각의 일괄 처리 시간대 조정은 Task 068.
 - 테스트: `gradlew test` 188건 통과. 새 `JobFailureIntegrationTest`(메서드 5개): 수집 실패 1분·10분·1시간 예약과 재시도 시각 전후 가져오기, 4번째 실패 `FAILED/NOT_AVAILABLE`, 요약 실패 대기 행과 최종 실패 시 대체 요약 유지, 실행 중 삭제 → 취소, 다른 번호표의 늦은 실패 보고 무시, 요약 도중 이용 중지 후 실패 → 시도 1회·다시 허용 전 미claim, 4번째는 중지 중이어도 `FAILED`(시나리오 E5·E6).
+
+### Task 040 lease 만료 복구 — PASS
+
+- 담당(2026-12-16, 개발 PC): Claude 메인 세션. 039 검수 중에 Orca 워크트리(`laterbox-040`)에서 진행했다.
+- `LeaseRecoveryService.recoverExpired()`(한 트랜잭션, 한 번에 최대 100건): ① `lease_until`이 지난 `PROCESSING` 작업과 글을 `FOR UPDATE OF j, a SKIP LOCKED`로 잠금(결과 반영 중인 작업은 건너뜀) ② 글이 삭제됐으면 `CANCELLED_BY_DELETE` ③ 시도 4회면 `FAILED`, 글은 039와 같은 실패 행 ④ 아니면 `PENDING` + 재시도와 같은 간격, 점유 정보 비움, 글은 대기 행. 모든 갱신은 만료된 실행의 번호표를 조건으로 걸어, 그 실행이 늦게 반영하려 하면 `STALE`이 된다. 오류 유형은 바꾸지 않고 `last_error`에 "점유 시간 만료"를 남긴다.
+- 주기적 호출은 워커 루프(Task 041)에서 붙인다.
+- 테스트: `gradlew test` 192건 통과. 새 `LeaseRecoveryIntegrationTest`(메서드 4개): 점유 시간 안에는 복구 안 함, 만료 뒤 `PENDING`·1분 뒤 재시도·글 대기 행·예전 실행 결과 `STALE`, 강제 종료 4번 반복 → `FAILED/NOT_AVAILABLE`, 실행 중 삭제 → 취소, 요약 3회 뒤 만료 → `COMPLETED/FAILED`, 요약 도중 이용 중지 + 만료 → 대기로 돌아가지만 다시 허용 전 미claim(시나리오 C·D·E7).
 
 ---
 
