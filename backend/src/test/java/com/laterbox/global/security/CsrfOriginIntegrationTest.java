@@ -59,6 +59,16 @@ class CsrfOriginIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void 로그인이_필요한_변경_요청도_로그인_전에는_401보다_CSRF_INVALID가_먼저다() throws Exception {
+        // given: 로그인하지 않았고 토큰도 Origin도 없다
+
+        // when, then
+        mockMvc.perform(post("/api/auth/logout"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("CSRF_INVALID"));
+    }
+
+    @Test
     void 화면처럼_쿠키의_토큰을_헤더에_담아_보내면_통과한다() throws Exception {
         // given: 첫 화면처럼 토큰 쿠키를 받는다
         MvcResult csrfResult = mockMvc.perform(get("/api/auth/csrf")).andExpect(status().isOk()).andReturn();

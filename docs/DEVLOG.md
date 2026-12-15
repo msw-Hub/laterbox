@@ -484,7 +484,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - 허용 출처는 설정값 `laterbox.security.allowed-origins`(환경 변수 `ALLOWED_ORIGINS`). 개발 기본값은 `http://localhost:8080`, `http://localhost:5173`(Vite).
 - 필터와 보안 예외의 거절 응답은 `handlerExceptionResolver`로 `GlobalExceptionHandler`에 넘겨 같은 형식으로 쓴다. Task 026의 `DEMO_READ_ONLY`도 같은 방법을 쓸 수 있다.
 - `XSRF-TOKEN` 쿠키에도 `Secure`, `SameSite=Lax`를 붙였다.
-- 테스트: `gradlew test` 42개 통과. 새 테스트 메서드 2개(토큰 없음·틀린 토큰·허용되지 않은 출처·Origin 없음을 묶은 매개변수 테스트 1개, 화면처럼 쿠키의 토큰을 헤더에 담아 보내면 통과 1개).
+- 테스트: `gradlew test` 42개 통과. 새 테스트 메서드 3개(토큰 없음·틀린 토큰·허용되지 않은 출처·Origin 없음을 묶은 매개변수 테스트 1개, 로그인이 필요한 변경 요청도 로그인 전에는 401보다 403 1개, 화면처럼 쿠키의 토큰을 헤더에 담아 보내면 통과 1개). 개발용 Compose(`docker-compose.dev.yml`)에는 Vite 출처 5173도 허용한다.
 
 ### 1단계 측정값
 
