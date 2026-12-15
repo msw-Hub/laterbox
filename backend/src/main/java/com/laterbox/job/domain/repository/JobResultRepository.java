@@ -36,13 +36,24 @@ public class JobResultRepository {
                 .optional();
     }
 
-    /** 번호표가 맞는 실행 중 작업을 끝난 상태로 바꾼다. 갱신 건수를 돌려준다. */
-    public int finish(Long jobId, UUID lockToken, String status, Instant now) {
+    /** 번호표가 맞는 실행 중 작업을 완료로 바꾼다. 갱신 건수를 돌려준다. */
+    public int complete(Long jobId, UUID lockToken, Instant now) {
         return jdbcClient.sql("""
-                        UPDATE jobs SET status = :status, updated_at = :now
+                        UPDATE jobs SET status = 'COMPLETED', updated_at = :now
                          WHERE id = :jobId AND status = 'PROCESSING' AND lock_token = :lockToken
                         """)
-                .param("status", status)
+                .param("now", Timestamp.from(now))
+                .param("jobId", jobId)
+                .param("lockToken", lockToken)
+                .update();
+    }
+
+    /** 번호표가 맞는 실행 중 작업을 글 삭제로 취소한다(오류 유형 CANCELLED_BY_DELETE, PRD 4.6). */
+    public int cancelByDelete(Long jobId, UUID lockToken, Instant now) {
+        return jdbcClient.sql("""
+                        UPDATE jobs SET status = 'CANCELLED', error_type = 'CANCELLED_BY_DELETE', updated_at = :now
+                         WHERE id = :jobId AND status = 'PROCESSING' AND lock_token = :lockToken
+                        """)
                 .param("now", Timestamp.from(now))
                 .param("jobId", jobId)
                 .param("lockToken", lockToken)

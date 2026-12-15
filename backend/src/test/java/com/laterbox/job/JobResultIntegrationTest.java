@@ -47,7 +47,14 @@ class JobResultIntegrationTest extends IntegrationTestSupport {
     TestClock testClock;
 
     private final List<Long> written = new ArrayList<>(); // 결과를 저장한 글 ID
-    private final ResultWriter writer = written::add;
+
+    // 결과를 저장하는 대신 글 ID만 적어 두는 처리기
+    private final ResultWriter writer = new ResultWriter() {
+        @Override
+        public void write(Long articleId) {
+            written.add(articleId);
+        }
+    };
 
     @BeforeEach
     void clearPendingJobs() {
@@ -99,6 +106,8 @@ class JobResultIntegrationTest extends IntegrationTestSupport {
         assertThat(jobResultService.complete(claimed, writer)).isEqualTo(CompletionOutcome.CANCELLED_DELETED);
         assertThat(written).isEmpty();
         assertThat(jobStatus(jobId)).isEqualTo("CANCELLED");
+        assertThat(jdbcClient.sql("SELECT error_type FROM jobs WHERE id = :id").param("id", jobId)
+                .query(String.class).single()).isEqualTo("CANCELLED_BY_DELETE");
     }
 
     @Test

@@ -43,14 +43,14 @@ public class JobResultService {
 
         // 2. 그사이 글이 삭제됐으면 결과를 버리고 작업을 취소한다
         if (deleted.get()) {
-            jobResultRepository.finish(job.id(), job.lockToken(), "CANCELLED", now);
+            jobResultRepository.cancelByDelete(job.id(), job.lockToken(), now);
             log.info("삭제된 글의 결과 버림: jobId={}, jobType={}", job.id(), job.jobType());
             return CompletionOutcome.CANCELLED_DELETED;
         }
 
         // 3. 결과를 글에 저장하고 작업을 끝낸다. 잠금을 쥐고 있어 갱신은 반드시 1건이다
         writer.write(job.articleId());
-        jobResultRepository.finish(job.id(), job.lockToken(), "COMPLETED", now);
+        jobResultRepository.complete(job.id(), job.lockToken(), now);
         log.info("작업 완료: jobId={}, jobType={}, attempt={}", job.id(), job.jobType(), job.attemptCount());
         return CompletionOutcome.COMPLETED;
     }
