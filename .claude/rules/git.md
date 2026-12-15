@@ -75,6 +75,7 @@
   - 생성: `gh api -X POST repos/msw-Hub/laterbox/pulls -f base=develop -f head=<브랜치> -f title=<제목> -F body=@<파일> --jq .number`
   - 병합: `gh api -X PUT repos/msw-Hub/laterbox/pulls/<번호>/merge -f merge_method=squash -f sha=<검수한 커밋> -f commit_title=<제목 (#번호)>`. 푸시 직후에는 405가 나므로 PR의 `mergeable_state`가 `clean`이 된 뒤 한다.
 - Claude Code에서는 푸시, PR 생성·병합 명령마다 허락 창이 뜬다(`.claude/settings.json`). 허락 창은 명령 글자를 보고 뜨므로 위 형태 그대로 쓰고, `git -C <폴더> push`처럼 창을 피해 가는 형태로 바꾸지 않는다. 창을 허락받아도 묶음안을 먼저 보이는 규칙은 그대로다.
+- 허락 창이 뜨는 명령은 다른 명령과 이어 붙이지 않고 따로 짧게 실행한다. 명령 설명에는 무슨 작업인지와 왜 허락이 필요한지를 쓴다(명령 글자는 개발자가 읽기 어렵다). PR은 번호만 쓰지 않고 뒤 괄호에 작업 이름을 붙인다(예: PR #61(작업 워커 실행 루프)).
 - PR 본문에는 관련 Task 번호, 바꾼 내용, 실행한 테스트와 결과를 적는다.
 - **GitHub Actions 검사 3개(백엔드, 프론트엔드, 비밀 값)가 모두 통과한 것을 확인한 뒤 병합한다.** 지금 요금제에서는 실패해도 병합이 막히지 않으므로 직접 확인한다: `gh api repos/msw-Hub/laterbox/commits/<커밋>/check-runs --jq ".check_runs[] | [.name, .status, .conclusion] | @tsv"`
 - **병합 전 리뷰와 지적 처리는 `AGENTS.md` 5절을 따른다.**
@@ -88,7 +89,7 @@ Claude Code와 Antigravity CLI 모두 지킨다(Antigravity가 Claude 작업을 
 - 새 작업을 시작할 때 현재 브랜치를 확인하고, `main`이나 `develop`이면 위 규칙대로 작업 브랜치를 먼저 만든다(브랜치 생성도 승인 후, `workflow.md`).
 - feature는 `develop`에서, hotfix는 `main`에서 만든다.
 - 커밋, 푸시, PR 생성, 병합, 브랜치 삭제, 태그는 사용자가 요청할 때만 한다.
-- 커밋·PR은 기능 단위로 나눈다. 성격이 다른 변경(예: 작업 가이드, 정책 반영, 에이전트 설정)을 한 커밋·한 PR에 섞지 않고 기능마다 브랜치·커밋·PR을 따로 만든다. 반대로 어떤 작업에 딸린 진행표·DEVLOG·TECH 수정은 그 작업 PR에 함께 넣고, 문서만 고치는 PR을 따로 만들지 않는다.
+- 커밋·PR은 기능 단위로 나눈다. 성격이 다른 변경(예: 작업 가이드, 정책 반영, 에이전트 설정)을 한 커밋·한 PR에 섞지 않고 기능마다 브랜치·커밋·PR을 따로 만든다. 작업 PR에는 코드와 테스트만 넣는다. 예외로 그 PR의 코드와 어긋나면 안 되는 문서는 함께 넣는다: PRD에 새로 정한 결정 줄(모든 작업의 기준), Flyway 마이그레이션과 맞추는 `docs/ERD.md`(`docs.md`), 개발자가 확정한 `docs/API.md` 계약 변경(`AGENTS.md` 3절). 진행표·DEVLOG·REVIEW·TECH처럼 바로 고치지 않아도 되는 문서는 로컬 `docs/PENDING-DOCS.md`에 그때그때 적어 두고, 세션을 바꾸거나 개발자가 그날 작업을 마칠 때 문서 PR 하나로 반영한다(`.claude/rules/docs.md`). 문서 PR도 평소처럼 검수한다.
 - 커밋·PR·병합은 실행 직전에 묶음안(브랜치, 파일 목록, 커밋 메시지)을 보이고 사용자 허락을 받는다. 작업 계획 승인에 커밋이 포함돼 있어도 실행 직전에 다시 묻는다.
 - hotfix를 `main`에 병합했다면 `develop` 반영이 남아 있는지 사용자에게 알린다.
 - `.env`, 개인키, 백업 파일(`*.age`), 덤프 파일은 커밋하지 않는다. 발견하면 커밋 전에 사용자에게 알린다.
