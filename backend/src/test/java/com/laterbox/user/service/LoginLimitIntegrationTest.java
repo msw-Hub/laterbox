@@ -60,7 +60,7 @@ class LoginLimitIntegrationTest extends IntegrationTestSupport {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void 같은_계정으로_5회_실패하면_막히고_막힌_동안은_세지_않으며_15분_뒤_풀린다(boolean exists) throws Exception {
+    void 같은_계정으로_5회_실패하면_막히고_막힌_동안은_세지_않으며_5분_뒤_풀린다(boolean exists) throws Exception {
         // given: 있는 아이디와 없는 아이디가 같은 결과여야 한다
         String ip = newIp();
         String username = "m" + UUID.randomUUID().toString().substring(0, 12);
@@ -79,8 +79,8 @@ class LoginLimitIntegrationTest extends IntegrationTestSupport {
         login(username, WRONG, ip).andExpect(status().isTooManyRequests());
         assertThat(countOf("LOGIN_ACCOUNT", username)).isEqualTo(5);
 
-        // when, then: 15분이 지나면 풀린다
-        testClock.advance(Duration.ofMinutes(15).plusSeconds(1));
+        // when, then: 5분이 지나면 풀린다
+        testClock.advance(Duration.ofMinutes(5).plusSeconds(1));
         if (exists) {
             login(username, PASSWORD, ip).andExpect(status().isOk());
         } else {

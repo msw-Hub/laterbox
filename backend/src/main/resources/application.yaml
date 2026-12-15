@@ -41,8 +41,8 @@ laterbox:
   login-limit:
     account-max-failures: 5
     ip-max-failures: 20
-    window: 15m
-    block: 15m
+    window: 5m
+    block: 5m
     retention: 1d
     cleanup-cron: "0 10 4 * * *" # 매일 04:10에 끝난 기록을 지운다
   # 역할별 하루 저장 한도 (PRD 6.2)
