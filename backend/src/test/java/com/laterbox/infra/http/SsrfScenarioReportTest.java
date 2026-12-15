@@ -41,8 +41,10 @@ class SsrfScenarioReportTest {
     private static final List<String> REPORT = new ArrayList<>(); // 보고서 표의 줄
 
     private MockWebServer server;
-    private FakeDns dns;
+    private FakeDns dns;                 // 성공 흐름용: 테스트 서버 주소를 허용
     private TestSocketFactory sockets;
+    private FakeDns blockingDns;         // 차단 흐름용: 운영 분류기 그대로(D7 조건 4)
+    private TestSocketFactory blockingSockets;
 
     @BeforeEach
     void startServer() throws IOException {
@@ -51,10 +53,12 @@ class SsrfScenarioReportTest {
         TestServerClassifier classifier = new TestServerClassifier();
         dns = new FakeDns(classifier)
                 .answer("ok.test", TestServerClassifier.SERVER_IP)
-                .answer("mixed.test", TestServerClassifier.SERVER_IP, "10.0.0.5") // secret-scan:allow 예시 주소
                 .answer("dual.test", TestServerClassifier.SERVER_IP, "2606:4700::1111")
                 .answerThen("rebind.test", TestServerClassifier.SERVER_IP, "127.0.0.1");
         sockets = new TestSocketFactory(classifier, server.getPort(), server.getPort());
+        AddressClassifier production = new AddressClassifier();
+        blockingDns = new FakeDns(production).answer("mixed.test", "8.8.8.8", "10.0.0.5"); // secret-scan:allow 예시 주소
+        blockingSockets = new TestSocketFactory(production, server.getPort(), server.getPort());
     }
 
     @AfterEach
@@ -78,11 +82,11 @@ class SsrfScenarioReportTest {
         // 사설 IP, localhost, IPv6 루프백, 10진수·8진수 IP 표기
         String[] urls = {"http://10.0.0.5/", "http://localhost/", "http://[::1]/", "http://2130706433/", "http://0177.0.0.1/"}; // secret-scan:allow
         for (String url : urls) {
-            String result = run("내부 주소 직접 표기", url, PROPERTIES);
+            String result = runBlocked("내부 주소 직접 표기", url);
             assertThat(result).isEqualTo("SSRF_BLOCKED");
         }
-        assertThat(sockets.attempts).isEmpty();
-        assertThat(dns.asked).isEmpty();
+        assertThat(blockingSockets.attempts).isEmpty();
+        assertThat(blockingDns.asked).isEmpty();
     }
 
     @Test
@@ -90,7 +94,7 @@ class SsrfScenarioReportTest {
         // IP 직접 표기 요청(테스트 서버 주소를 공인 주소로 보고)
         server.enqueue(html("직접"));
         String result = run("IP 직접 표기", "http://" + TestServerClassifier.SERVER_IP + "/", PROPERTIES,
-                new TestServerClassifier());
+                new TestServerClassifier(), dns, sockets);
         assertThat(result).isEqualTo("성공");
         assertThat(dns.asked).isEmpty();
         assertThat(sockets.connected).hasSize(1);
@@ -102,9 +106,10 @@ class SsrfScenarioReportTest {
         server.enqueue(html("공인"));
         server.enqueue(html("이중"));
         assertThat(run("공인만", "http://ok.test/", PROPERTIES)).isEqualTo("성공");
-        assertThat(run("공인+사설", "http://mixed.test/", PROPERTIES)).isEqualTo("SSRF_BLOCKED");
+        assertThat(runBlocked("공인+사설", "http://mixed.test/")).isEqualTo("SSRF_BLOCKED");
         assertThat(run("IPv4+IPv6", "http://dual.test/", PROPERTIES)).isEqualTo("성공");
         // 사설이 섞인 응답에는 연결 시도가 없다
+        assertThat(blockingSockets.attempts).isEmpty();
         assertThat(sockets.attempts).hasSize(2);
     }
 
@@ -149,11 +154,17 @@ class SsrfScenarioReportTest {
 
     // 한 시나리오를 돌리고 결과 줄을 보고서에 더한다. 결과는 "성공" 또는 실패 유형 이름이다
     private String run(String name, String url, FetchProperties properties) {
-        return run(name, url, properties, new AddressClassifier());
+        return run(name, url, properties, new AddressClassifier(), dns, sockets);
+    }
+
+    // 차단 시나리오: 주소 검사·DNS·소켓 모두 운영 분류기만 쓴다(D7 조건 4)
+    private String runBlocked(String name, String url) {
+        return run(name, url, PROPERTIES, new AddressClassifier(), blockingDns, blockingSockets);
     }
 
     // 주소 검사에 쓸 분류기를 정해 돌린다. 차단 시나리오는 운영 분류기, 테스트 서버 IP 직접 표기 성공만 테스트 서버 허용 분류기다(D7 조건 4)
-    private String run(String name, String url, FetchProperties properties, AddressClassifier urlClassifier) {
+    private String run(String name, String url, FetchProperties properties, AddressClassifier urlClassifier,
+                       FakeDns dns, TestSocketFactory sockets) {
         // 1. 이번 시나리오 앞까지의 기록 위치를 기억한다
         int askedBefore = dns.asked.size();
         int attemptsBefore = sockets.attempts.size();
