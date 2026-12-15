@@ -704,6 +704,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 038 | 결과 반영과 늦은 결과 차단(fencing) | PASS | 아래 Task 038 |
 | 039 | 실패 처리와 재시도 예약 | PASS | 아래 Task 039 |
 | 040 | lease 만료 복구 | PASS | 아래 Task 040 |
+| 041 | 작업 워커 실행 루프 | PASS | 아래 Task 041 |
 
 ### Task 031 저장·일일 한도 테스트 시나리오 — 확정(2026-12-16, 개발자)
 
@@ -801,6 +802,15 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - `LeaseRecoveryService.recoverExpired()`(한 트랜잭션, 한 번에 최대 100건): ① `lease_until`이 지난 `PROCESSING` 작업과 글을 `FOR UPDATE OF j, a SKIP LOCKED`로 잠금(결과 반영 중인 작업은 건너뜀) ② 글이 삭제됐으면 `CANCELLED_BY_DELETE` ③ 시도 4회면 `FAILED`, 글은 039와 같은 실패 행 ④ 아니면 `PENDING` + 재시도와 같은 간격, 점유 정보 비움, 글은 대기 행. 모든 갱신은 만료된 실행의 번호표를 조건으로 걸어, 그 실행이 늦게 반영하려 하면 `STALE`이 된다. 오류 유형은 바꾸지 않고 `last_error`에 "점유 시간 만료"를 남긴다.
 - 주기적 호출은 워커 루프(Task 041)에서 붙인다.
 - 테스트: `gradlew test` 192건 통과. 새 `LeaseRecoveryIntegrationTest`(메서드 4개): 점유 시간 안에는 복구 안 함, 만료 뒤 `PENDING`·1분 뒤 재시도·글 대기 행·예전 실행 결과 `STALE`, 강제 종료 4번 반복 → `FAILED/NOT_AVAILABLE`, 실행 중 삭제 → 취소, 요약 3회 뒤 만료 → `COMPLETED/FAILED`, 요약 도중 이용 중지 + 만료 → 대기로 돌아가지만 다시 허용 전 미claim(시나리오 C·D·E7).
+
+### Task 041 작업 워커 실행 루프 — PASS
+
+- 담당(2026-12-16, 개발 PC): Claude 메인 세션. 040 검수 중에 Orca 워크트리(`laterbox-041`)에서 진행했다.
+- 개발자 결정(2026-12-16): 워커는 수집 1개·요약 1개, 대기열 확인 5초, 만료 복구 1분. TECH.md 2절 표에 기록.
+- `worker/JobWorker`: 종류마다 `@Scheduled(fixedDelay)` 메서드 하나(같은 종류는 한 번에 하나만 실행 → 요약 동시 1개). `runOnce`: ① 처리기가 없는 종류는 가져가지 않음 ② 가져오기(짧은 트랜잭션) ③ 처리기 실행(트랜잭션 없음) ④ 성공이면 결과 반영(038), `JobFailedException`이면 실패 처리(039), 예상 못한 예외면 작업을 실행 중으로 두어 만료 복구(040)에 맡김. 일감이 있으면 쉬지 않고 이어서 처리한다. 만료 복구도 1분마다 부른다.
+- `job/service/JobHandler`: 종류별 처리기(본문 수집은 Task 055, AI 요약은 5단계). `handle`은 트랜잭션 밖에서 돌고, DB에 쓸 결과는 돌려준 `ResultWriter`가 반영 트랜잭션 안에서 쓴다. 지금은 처리기가 없어 실제 서버의 워커는 아무것도 가져가지 않는다.
+- 작업 로그: 작업 ID, 종류, 시도 횟수, 처리 시간(ms), 오류 유형, 결과.
+- 테스트: `gradlew test` 195건 통과. 새 `JobWorkerIntegrationTest`(메서드 3개, 테스트용 처리기로 성공·예상한 실패·예상 못한 예외 조절): `PENDING → PROCESSING → COMPLETED`와 처리 중 트랜잭션 없음·결과는 반영 때 저장, 예상한 실패 → 재시도 예약, 예상 못한 예외 → 실행 중으로 남았다가 복구 루프가 대기로, 처리기 없는 종류는 가져가지 않고 일감이 있는 동안 이어서 처리.
 
 ---
 
