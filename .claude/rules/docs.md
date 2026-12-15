@@ -22,6 +22,7 @@
 | `docs/REVIEW-FORMAT.md` | PR 검수 보고의 고정 양식(심각도·판정 기준, 유출 점검 표). 절차의 원본은 `AGENTS.md` 5절 | Claude (승인 후) |
 | `docs/REVIEW.md` | 리뷰 기록 (DP-05). Antigravity의 검수 결과와 Claude가 Antigravity 구현분을 리뷰한 결과를 모두 남긴다 | Claude 메인 세션(예외는 `AGENTS.md` 5절 3항) |
 | `docs/DEVLOG.md` | 단계 기록 | Claude 메인 세션 |
+| `docs/PENDING-DOCS.md` | 미룬 문서 작업: 아직 진행표·DEVLOG·REVIEW·TECH에 옮기지 않은 상태와 결정. **git에 올리지 않는 로컬 파일**(`.git/info/exclude`). 진행 상태는 이 파일이 `ROADMAP.md`·`DEVLOG.md`보다 최신이므로, 진행표를 봐야 할 때 이 파일을 먼저 본다(Antigravity 포함) | Claude 메인 세션. 세션 전환·하루 마무리 때 문서 PR로 옮긴 뒤 비운다 |
 | `docs/HANDOFF.md` | 인수인계 메모(지금 상태만). **git에 올리지 않는 로컬 파일**(`.gitignore`) | Claude 메인 세션이 직접. 인수인계 중에는 Antigravity(`AGENTS.md` 6절) |
 | `docs/ANTIGRAVITY-NOTES.md`, `docs/RECOVERY_RUNBOOK.md`, `README.md` | 기록·복구 절차·소개 | Claude 메인 세션. 테스트 결과, 로그, 기존 문서에서 확인한 사실로만 쓴다 |
 | `docs/AGENT-RULES-LOG.md` | 에이전트 규칙을 바꾼 이유, 바꾼 내용, 효과 측정 | Claude 메인 세션 |
