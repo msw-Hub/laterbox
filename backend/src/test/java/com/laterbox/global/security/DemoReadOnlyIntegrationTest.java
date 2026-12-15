@@ -1,5 +1,6 @@
 package com.laterbox.global.security;
 
+import com.laterbox.support.CsrfSupport;
 import com.laterbox.support.IntegrationTestSupport;
 import com.laterbox.user.domain.entity.User;
 import com.laterbox.user.domain.enums.UserRole;
@@ -19,7 +20,6 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.time.Instant;
 import java.util.UUID;
 
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
@@ -57,7 +57,7 @@ class DemoReadOnlyIntegrationTest extends IntegrationTestSupport {
         Cookie demo = loginAsDemo();
 
         // when, then
-        mockMvc.perform(request(HttpMethod.valueOf(method), path).with(csrf()).header("Origin", ORIGIN).cookie(demo))
+        mockMvc.perform(request(HttpMethod.valueOf(method), path).with(CsrfSupport.validToken(mockMvc)).header("Origin", ORIGIN).cookie(demo))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("DEMO_READ_ONLY"));
     }
@@ -68,14 +68,14 @@ class DemoReadOnlyIntegrationTest extends IntegrationTestSupport {
         Cookie demo = loginAsDemo();
 
         // when, then: 로그인하지 않았으면 데모 검사 전에 401이다
-        mockMvc.perform(post("/api/articles").with(csrf()).header("Origin", ORIGIN))
+        mockMvc.perform(post("/api/articles").with(CsrfSupport.validToken(mockMvc)).header("Origin", ORIGIN))
                 .andExpect(status().isUnauthorized());
 
         // when, then: 데모라도 토큰이나 출처가 어긋나면 DEMO_READ_ONLY보다 CSRF_INVALID가 먼저다
         mockMvc.perform(post("/api/articles").header("Origin", ORIGIN).cookie(demo))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("CSRF_INVALID"));
-        mockMvc.perform(post("/api/articles").with(csrf()).header("Origin", "https://evil.example").cookie(demo))
+        mockMvc.perform(post("/api/articles").with(CsrfSupport.validToken(mockMvc)).header("Origin", "https://evil.example").cookie(demo))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("CSRF_INVALID"));
     }
@@ -88,16 +88,16 @@ class DemoReadOnlyIntegrationTest extends IntegrationTestSupport {
 
         // when, then: 데모의 읽기와 로그아웃
         mockMvc.perform(get("/api/auth/me").cookie(demo)).andExpect(status().isOk());
-        mockMvc.perform(post("/api/auth/logout").with(csrf()).header("Origin", ORIGIN).cookie(demo))
+        mockMvc.perform(post("/api/auth/logout").with(CsrfSupport.validToken(mockMvc)).header("Origin", ORIGIN).cookie(demo))
                 .andExpect(status().isOk());
 
         // when, then: 회원은 권한 검사를 지나 다음 단계(없는 주소라 404)까지 간다
-        mockMvc.perform(post("/api/articles").with(csrf()).header("Origin", ORIGIN).cookie(member))
+        mockMvc.perform(post("/api/articles").with(CsrfSupport.validToken(mockMvc)).header("Origin", ORIGIN).cookie(member))
                 .andExpect(status().isNotFound());
     }
 
     private Cookie loginAsDemo() throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/demo").with(csrf()).header("Origin", ORIGIN))
+        MvcResult result = mockMvc.perform(post("/api/auth/demo").with(CsrfSupport.validToken(mockMvc)).header("Origin", ORIGIN))
                 .andExpect(status().isOk())
                 .andReturn();
         return lastSessionCookie(result);
@@ -108,7 +108,7 @@ class DemoReadOnlyIntegrationTest extends IntegrationTestSupport {
         userRepository.save(User.create(username, passwordEncoder.encode(PASSWORD), "회원",
                 UserRole.MEMBER, UserStatus.APPROVED, Instant.now()));
         String body = "{\"username\":\"" + username + "\",\"password\":\"" + PASSWORD + "\"}";
-        MvcResult result = mockMvc.perform(post("/api/auth/login").with(csrf()).header("Origin", ORIGIN)
+        MvcResult result = mockMvc.perform(post("/api/auth/login").with(CsrfSupport.validToken(mockMvc)).header("Origin", ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
                 .andReturn();
