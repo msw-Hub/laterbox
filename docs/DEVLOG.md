@@ -339,6 +339,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 028 | 로그 가리기 | PASS | 아래 Task 028 |
 | 029 | 글 조회 골격과 IDOR | PASS | 아래 Task 029 |
 | 027 | 관리 포트 분리 | PASS | 아래 Task 027 |
+| 096 | 버전 확인 스크립트 | PASS | 아래 Task 096 |
 | 106 | 자동 검사(비밀 값, GitHub Actions, 허락 창) | 완료 | 아래 Task 106 |
 
 ### Task 017 모노레포 구조와 git 저장소 — PASS
@@ -536,6 +537,40 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - 테스트: `gradlew test` 89개 통과(23초). 새 테스트 메서드 10개(매개변수 1개 포함): 실제 포트의 404·401, 관리자 로그인 뒤 응답, 관리 포트 CSRF 발급, 관리자가 아닌 계정 401(표), 데모 401, CSRF·Origin 403, 실패 제한 429, 공개 포트 세션 401(관리자), 회원·데모 세션 401, 30분 만료와 공개 세션 유지.
 - 알게 된 것: MockMvc는 `sendError(401)`를 `/error`로 넘기지 않아 본문이 비어 있다. 401 본문 형식은 실제 포트로 보내는 테스트에서 확인한다.
 - 실패 사례(검수에서 발견): 경로 필터가 원문 주소를 `startsWith("/internal/")`로 비교해, 공개 포트로 `/%69nternal/ping`(`%69`는 `i`)이나 `/internal`을 보내면 필터를 지나 공개 세션으로 관리 API에 닿을 수 있었다. 재현 테스트(404 기대, 실제 401)를 먼저 넣고, Spring MVC와 같은 경로 해석(`PathPattern`)으로 바꾸고 공개 규칙에 `/internal/**` 거절을 더했다. 교훈: 보안 경로 비교는 원문 문자열이 아니라 프레임워크가 컨트롤러를 찾는 방식과 같게 한다. 테스트는 93건 통과.
+
+### Task 096 버전 확인 스크립트 — PASS
+
+- 담당(2026-12-15, 개발 PC): Claude 메인 세션(스크립트 하나라 서브에이전트에 맡기지 않음).
+- `infra/scripts/check-versions.ps1`: `docs/TECH.md` 버전 표를 읽어 Java(주 버전), Gradle wrapper, Node.js, npm, Compose 파일·Dockerfile의 이미지 태그를 비교한다. Docker, Compose, Claude Code, Antigravity CLI, Orca는 버전 표에 없어 실제 버전만 적는다("표에 없음"). 명령이 없거나 실패하거나 15초를 넘기면 "확인 불가"로 적고 계속한다.
+- 불일치 표시 확인: 버전 표 복사본에서 Node.js 값만 바꿔 `-TechPath`로 넘기니 "불일치 1"이 나왔다. 실제 문서는 바꾸지 않았다.
+- 검수 반영(PR #50): 멈춘 명령에서 15초 제한이 걸리지 않던 문제와 설치되지 않은 도구가 "표에 없음"으로 나오던 문제를 고쳤다. PATH를 비워 실행하니 멈추지 않고 "확인 불가 8"로 나왔다.
+- 실패 사례: 처음에는 Gradle 버전을 `gradle-9.9.4-bin.zip` 뒤까지 읽어 불일치로 나왔다. 파일 이름 모양에서 버전만 꺼내게 고쳤다.
+- 개발 PC 실행 결과(1단계 기록, versions.md 3절):
+
+버전 확인 (2026-12-15 23:06, 기준: TECH.md)
+
+| 항목 | 버전 표 | 실제 | 결과 |
+|---|---|---|---|
+| Java | 17 (LTS) | 17.0.21.1 | 일치 | <!-- 버전 번호라 IP가 아님. secret-scan:allow -->
+| Gradle (wrapper) | 9.9.4 | 9.9.4 | 일치 |
+| Node.js | 24.19.0 | 24.19.0 | 일치 |
+| npm | 11.17.0 | 11.17.0 | 일치 |
+| Docker | - | 29.10.1 | 표에 없음 |
+| Docker Compose | - | 5.8.1 | 표에 없음 |
+| Claude Code | - | 2.1.347 | 표에 없음 |
+| Antigravity CLI | - | 1.5.30 | 표에 없음 |
+| Orca | - | 1.4.310 | 표에 없음 |
+| 이미지 postgres (infra\docker-compose.yml) | 18.7 | 18.7 | 일치 |
+| 이미지 ollama/ollama (infra\docker-compose.yml) | 0.40.21 | 0.40.21 | 일치 |
+| 이미지 nginx (infra\stage0\compose.yaml) | - | 1.30.9-alpine | 표에 없음 |
+| 이미지 cloudflare/cloudflared (infra\stage0\compose.yaml) | 2026.12.0 | 2026.12.0 | 일치 |
+| 이미지 busybox (infra\stage0\compose.yaml) | - | 1.38.0 | 표에 없음 |
+| 이미지 tailscale/tailscale (infra\stage0\compose.yaml) | v1.104.7 | v1.104.7 | 일치 |
+| 이미지 amazoncorretto (backend\Dockerfile) | 17.0.21-al2023 | 17.0.21-al2023 | 일치 |
+| 이미지 amazoncorretto (backend\Dockerfile) | 17.0.21-al2023-headless | 17.0.21-al2023-headless | 일치 |
+
+- 실행 중인 컨테이너 없음 또는 Docker 확인 불가
+- 불일치 0, 확인 불가 0
 
 ### 1단계 측정값
 
