@@ -1,0 +1,6 @@
+# 강제 종료 복구 확인 전용 오버라이드(Task 042). 개발 PC에서 infra/scripts/kill-recovery-test.ps1만 쓴다.
+# 노트북 서버에서는 쓰지 않는다. 외부 요청 없이 기다리기만 하는 확인용 수집 처리기를 켠다.
+services:
+  api:
+    environment:
+      SPRING_APPLICATION_JSON: '{"laterbox":{"worker":{"diagnostic-handler":{"enabled":true,"delay":"40s"}}}}'
