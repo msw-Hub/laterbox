@@ -41,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AuthIntegrationTest extends IntegrationTestSupport {
 
     private static final String PASSWORD = "member-pass-1234";
+    private static final String ORIGIN = "http://localhost:8080"; // application.yaml 기본 허용 출처
     private static final long DAY_MILLIS = Duration.ofDays(1).toMillis();
 
     @Autowired
@@ -144,7 +145,7 @@ class AuthIntegrationTest extends IntegrationTestSupport {
     @Test
     void 로그인하면_세션_ID가_바뀌고_로그아웃한_세션은_거부된다() throws Exception {
         // given: 데모로 로그인해 세션이 하나 있다
-        MvcResult demo = mockMvc.perform(post("/api/auth/demo").with(csrf()))
+        MvcResult demo = mockMvc.perform(post("/api/auth/demo").with(csrf()).header("Origin", ORIGIN))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.role").value("DEMO"))
                 .andReturn();
@@ -159,7 +160,7 @@ class AuthIntegrationTest extends IntegrationTestSupport {
         mockMvc.perform(get("/api/auth/me").cookie(before)).andExpect(status().isUnauthorized());
 
         // when: 로그아웃한다
-        mockMvc.perform(post("/api/auth/logout").with(csrf()).cookie(after)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/auth/logout").with(csrf()).header("Origin", ORIGIN).cookie(after)).andExpect(status().isOk());
 
         // then: 로그아웃한 세션은 더 쓸 수 없다
         mockMvc.perform(get("/api/auth/me").cookie(after)).andExpect(status().isUnauthorized());
@@ -215,7 +216,7 @@ class AuthIntegrationTest extends IntegrationTestSupport {
     private org.springframework.test.web.servlet.ResultActions login(String username, String password, Cookie cookie)
             throws Exception {
         String body = "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}";
-        var request = post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body);
+        var request = post("/api/auth/login").with(csrf()).header("Origin", ORIGIN).contentType(MediaType.APPLICATION_JSON).content(body);
         if (cookie != null) {
             request.cookie(cookie);
         }

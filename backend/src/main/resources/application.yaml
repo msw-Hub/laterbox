@@ -31,6 +31,9 @@ laterbox:
     username: ${ADMIN_USERNAME:}
     password: ${ADMIN_PASSWORD:}
     name: ${ADMIN_NAME:}
+  security:
+    # 변경 요청을 받아 줄 출처 (PRD SEC-04). 운영에서는 공개 주소를 환경 변수로 넣는다
+    allowed-origins: ${ALLOWED_ORIGINS:http://localhost:8080,http://localhost:5173}
   # 역할별 하루 저장 한도 (PRD 6.2)
   daily-save-limit:
     admin: 50

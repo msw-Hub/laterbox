@@ -333,6 +333,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 021 | Docker Compose 실행 환경 | PASS | 아래 Task 021 |
 | 022 | 사용자 테이블과 관리자·데모 계정 | PASS | 아래 Task 022 |
 | 023 | 로그인·세션 | PASS | 아래 Task 023 |
+| 024 | CSRF·Origin | PASS | 아래 Task 024 |
 | 106 | 자동 검사(비밀 값, GitHub Actions, 허락 창) | 완료 | 아래 Task 106 |
 
 ### Task 017 모노레포 구조와 git 저장소 — PASS
@@ -475,6 +476,16 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - 테스트: `gradlew test` 37개 통과. 새 테스트 메서드 7개(매개변수 테스트 2개 포함). 유지 시간은 기다리지 않고 DB의 마지막 사용 시각을 과거로 옮겨 확인했다. 그래서 유지 시간을 짧게 바꾼 별도 컨텍스트를 띄우지 않았다.
 - 개발 PC Docker: 로그인 응답의 `Set-Cookie`에 세 속성과 `Max-Age=604800`이 있다. api 컨테이너를 다시 시작한 뒤 같은 쿠키로 `/api/auth/me`가 200이다. 기본 비밀번호 로그가 없다.
 
+### Task 024 CSRF·Origin — PASS
+
+- 담당(2026-12-15, 개발 PC): Claude 메인 세션.
+- 변경 요청(POST·PUT·PATCH·DELETE)은 `Origin` 검사(`OriginCheckFilter`, CSRF 검사 바로 앞) → CSRF 토큰 검사(`csrf.spa()`) 순서로 거른다. 둘 다 `403 CSRF_INVALID`이고, 로그인 전 요청도 같다.
+- `Origin`이 없는 변경 요청도 거절한다. 요즘 브라우저는 같은 주소로 보내는 POST에도 `Origin`을 붙인다. curl 같은 도구로 확인할 때는 `Origin` 헤더를 직접 넣어야 한다.
+- 허용 출처는 설정값 `laterbox.security.allowed-origins`(환경 변수 `ALLOWED_ORIGINS`). 개발 기본값은 `http://localhost:8080`, `http://localhost:5173`(Vite).
+- 필터와 보안 예외의 거절 응답은 `handlerExceptionResolver`로 `GlobalExceptionHandler`에 넘겨 같은 형식으로 쓴다. Task 026의 `DEMO_READ_ONLY`도 같은 방법을 쓸 수 있다.
+- `XSRF-TOKEN` 쿠키에도 `Secure`, `SameSite=Lax`를 붙였다.
+- 테스트: `gradlew test` 42개 통과. 새 테스트 메서드 2개(토큰 없음·틀린 토큰·허용되지 않은 출처·Origin 없음을 묶은 매개변수 테스트 1개, 화면처럼 쿠키의 토큰을 헤더에 담아 보내면 통과 1개).
+
 ### 1단계 측정값
 
 - 백엔드 빌드·기동(Task 020, 개발 PC, Docker 29.10.1): `gradlew build` 40초(통합 테스트 1개 통과, Testcontainers `postgres:18.7`), `bootTestRun` 기동 7.8초.
@@ -518,7 +529,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - 해결됨(Task 023): Compose `api`의 500 응답과 기본 비밀번호 로그, `/error`가 401로 바뀌던 문제. 세션 정리 오류 로그는 원인(세션 테이블 없음)이 없어졌고, `bootTestRun`으로 직접 다시 띄워 보지는 않았다.
 - 남는 한계(Task 019): 주소에 허용되지 않는 글자를 그대로 보내면 Tomcat이 애플리케이션에 넘기기 전에 HTML로 400을 응답한다. 정상적인 화면 요청에서는 생기지 않아 그대로 둔다.
 - 화면 검토 스킬을 실제 화면 PR 검수에 쓰는 것은 아직 확인하지 않았다. Task 076에서 확인한다.
-- 1단계 나머지 Task 진행 전(ROADMAP 1단계 12/22, 필수 합계 28/103).
+- 1단계 나머지 Task 진행 전(ROADMAP 1단계 13/22, 필수 합계 29/103).
 
 ---
 

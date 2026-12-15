@@ -35,6 +35,8 @@ services:
       ADMIN_USERNAME: ${ADMIN_USERNAME:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       ADMIN_NAME: ${ADMIN_NAME:-}
+      # 변경 요청을 받아 줄 출처(쉼표로 구분). 운영에서는 공개 주소를 넣는다(Task 024)
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
     depends_on:
       db:
         condition: service_healthy
