@@ -63,6 +63,24 @@ class DemoReadOnlyIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void 변경_요청의_검사_순서는_CSRF_Origin_다음_로그인_다음_데모다() throws Exception {
+        // given
+        Cookie demo = loginAsDemo();
+
+        // when, then: 로그인하지 않았으면 데모 검사 전에 401이다
+        mockMvc.perform(post("/api/articles").with(csrf()).header("Origin", ORIGIN))
+                .andExpect(status().isUnauthorized());
+
+        // when, then: 데모라도 토큰이나 출처가 어긋나면 DEMO_READ_ONLY보다 CSRF_INVALID가 먼저다
+        mockMvc.perform(post("/api/articles").header("Origin", ORIGIN).cookie(demo))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("CSRF_INVALID"));
+        mockMvc.perform(post("/api/articles").with(csrf()).header("Origin", "https://evil.example").cookie(demo))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("CSRF_INVALID"));
+    }
+
+    @Test
     void 데모도_읽기와_로그아웃은_되고_회원의_변경_요청은_막히지_않는다() throws Exception {
         // given
         Cookie demo = loginAsDemo();

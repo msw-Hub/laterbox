@@ -504,7 +504,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - 담당(2026-12-15, 개발 PC): Claude 메인 세션.
 - 보안 설정에서 POST·PUT·PATCH·DELETE 전체에 "로그인했고 데모가 아님"을 요구한다(`AuthorizationManagers.allOf(authenticated, not(hasRole DEMO))`). 경로가 아니라 메서드로 막으므로 앞으로 생길 변경 API에도 그대로 적용된다. 예외는 로그인·데모 로그인·로그아웃이다(가입은 Task 101에서 이 위에 둔다).
 - 데모가 막히면 `403 DEMO_READ_ONLY`, 로그인하지 않았으면 그대로 401이다. CSRF·Origin 검사가 먼저이므로 데모라도 토큰이 없으면 `CSRF_INVALID`다(`docs/API.md` 1.5).
-- 테스트: `gradlew test` 56개 통과. 새 테스트 메서드 2개(아직 없는 주소까지 넣은 변경 API 표 1개, 데모의 읽기·로그아웃과 회원의 변경 요청은 막히지 않음 1개).
+- 테스트: `gradlew test` 56개 통과. 새 테스트 메서드 3개(아직 없는 주소까지 넣은 변경 API 표 1개, 검사 순서 CSRF·Origin → 401 → 데모 1개, 데모의 읽기·로그아웃과 회원의 변경 요청은 막히지 않음 1개).
 
 ### 1단계 측정값
 
