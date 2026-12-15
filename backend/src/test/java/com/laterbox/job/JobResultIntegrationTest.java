@@ -112,7 +112,7 @@ class JobResultIntegrationTest extends IntegrationTestSupport {
 
     @Test
     void 요약_도중_이용이_중지돼도_결과는_한_번_반영되고_다시_허용해도_작업은_하나다() {
-        // given: 요약을 가져간 뒤 이용을 중지했다가 끝나기 전에 다시 허용했다
+        // given: 요약을 가져간 뒤 이용을 중지했다(시나리오 E4). 결과 반영 뒤 다시 허용해도 작업이 하나뿐인지 본다(E8)
         Long member = newMember();
         long articleId = insertArticle(member);
         long jobId = insertJob(articleId, "SUMMARIZE");
