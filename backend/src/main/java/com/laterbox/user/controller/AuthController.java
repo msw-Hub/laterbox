@@ -1,6 +1,7 @@
 package com.laterbox.user.controller;
 
 import com.laterbox.global.common.CommonResponse;
+import com.laterbox.global.error.BusinessException;
 import com.laterbox.global.security.ClientIpResolver;
 import com.laterbox.global.security.LoginPort;
 import com.laterbox.global.security.LoginSessionManager;
@@ -83,10 +84,18 @@ public class AuthController {
         // 3. 아이디·비밀번호·계정 상태를 확인한다. 실패하면 여기서 예외로 끝나 세션은 바뀌지 않는다
         LoginUser loginUser = authService.authenticate(request.username(), request.password(), clientIp);
 
-        // 4. 세션 ID를 새로 발급하고 로그인 정보를 담는다
+        // 4. 세션 ID를 새로 발급하고 로그인 정보를 담는다. 세션은 이때 바로 DB에 쓰인다(flush-mode: immediate)
         loginSessionManager.login(loginUser, LoginPort.PUBLIC, httpRequest, httpResponse);
 
-        // 5. 화면이 쓸 사용자 정보를 돌려준다
+        // 5. 그사이 이용이 중지됐으면 방금 만든 세션을 지우고 403으로 끝낸다. 데모·관리자도 같은 검사를 거친다
+        try {
+            authService.checkStillApproved(loginUser.userId());
+        } catch (BusinessException e) {
+            loginSessionManager.logout(httpRequest, httpResponse);
+            throw e;
+        }
+
+        // 6. 화면이 쓸 사용자 정보를 돌려준다
         return CommonResponse.of(authService.findMe(loginUser.userId()));
     }
 
