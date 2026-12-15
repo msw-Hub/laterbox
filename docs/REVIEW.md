@@ -8,6 +8,19 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-16 · PR #64(2단계 완료 판정과 밀린 문서 반영) Task 043
+
+- 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 판정: 병합 가능. 지적 4건(낮음), 모두 반영. 외부 유출 점검 5항목 없음
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 낮음 | `docs/ROADMAP.md` 1단계 행 | "다음은 042다"가 남아 2단계 완료 행과 어긋남 | 반영: "2단계 완료, 다음은 3단계 Task 044" |
+| 2 | 낮음 | `docs/guides/code-flow-stage2.md` 흐름 3 | 이용 중지 회원 작업을 거르는 단계를 흐름 6의 2번으로 적음(실제 4번) | 반영 |
+| 3 | 낮음 | 같은 문서 흐름 8 | `markArticleWaiting`의 클래스가 `LeaseRecoveryRepository`처럼 보임 | 반영: `JobFailureRepository` 명시 |
+| 4 | 낮음 | `docs/TECH.md` 2절 | 새 결정 행에 "고르지 않은 것" 열이 빠짐 | 반영 |
+
+---
+
 ## 2026-12-16 · PR #63(강제 종료 후 lease 복구와 fencing 증명) Task 042
 
 - 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 판정: 수정 후 병합. 지적 3건(중간 2, 낮음 1), 모두 반영. 외부 유출 점검 5항목 없음

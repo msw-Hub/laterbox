@@ -100,7 +100,7 @@
 
 순서가 "상태 저장 → 세션 삭제"인 이유: 반대로 하면 세션을 지운 직후 상태가 아직 APPROVED라 새 로그인이 생길 수 있다. 그리고 상태 저장 직후에 끼어든 로그인은 흐름 1의 8번이 잡는다.
 
-이용 중지된 회원의 글 작업은 흐름 6의 2번에서 가져가지 않는다(`u.status = 'APPROVED'` 조건).
+이용 중지된 회원의 글 작업은 흐름 6의 4번에서 가져가지 않는다(`u.status = 'APPROVED'` 조건).
 
 ---
 
@@ -202,7 +202,7 @@ POST /api/articles
 | 2 | `LeaseRecoveryService.recoverExpired` `[TX 시작]` → `LeaseRecoveryRepository.lockExpired` `[DB]` | `PROCESSING AND lease_until < 지금`인 작업과 글을 최대 100건 `FOR UPDATE ... SKIP LOCKED`로 잠근다. 그 순간의 번호표(T1)도 같이 읽는다 | `ExpiredJob(100, token=T1, attempt=1)` |
 | 3 | `LeaseRecoveryService.recoverExpired` | 글이 삭제됐으면 `CANCELLED` | |
 | 4 | `JobRetryPolicy.isFinal` | attempt 4면 `markFailed`(오류 "점유 시간 만료") + 글 실패. 1이라 아님 | |
-| 5 | `LeaseRecoveryRepository.scheduleRetry`, `markArticleWaiting` `[DB][TX 끝]` | `WHERE lock_token = T1` 조건으로 `PENDING`, 재시도 10:04, 번호표·점유를 비운다. 글은 "수집 대기" | 복구 1건 |
+| 5 | `LeaseRecoveryRepository.scheduleRetry`, `JobFailureRepository.markArticleWaiting` `[DB][TX 끝]` | `WHERE lock_token = T1` 조건으로 `PENDING`, 재시도 10:04, 번호표·점유를 비운다. 글은 "수집 대기" | 복구 1건 |
 
 5번에 `lock_token = T1` 조건을 거는 이유: 2번과 5번 사이에 무슨 일이 있어도 "내가 본 그 실행"만 되돌린다.
 
