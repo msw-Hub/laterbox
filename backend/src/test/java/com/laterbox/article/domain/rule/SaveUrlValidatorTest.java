@@ -25,6 +25,7 @@ class SaveUrlValidatorTest {
             "https://example.com:80/",
             "http://10.0.0.5/",               // 호스트 검사 연결 확인(대역별 판정은 TargetUrlPolicyTest) secret-scan:allow 사설 예시
             "http://localhost/",
+            "http://127\u30020\u30020\u30021/",   // 전각 점(시나리오 17). java.net.URI가 호스트를 읽지 못해 막힌다
             "https://user@example.com/a",     // userinfo
             "https://user:pass@example.com/a",
             "example.com/a",                  // 스킴 없음

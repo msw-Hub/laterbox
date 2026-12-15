@@ -40,6 +40,16 @@ class TargetUrlPolicyTest {
             "127.0.0.1. | BLOCKED",
             "[fe80::1%25eth0] | MALFORMED",
             "[::1 | MALFORMED",
+            "[] | MALFORMED",
+            "[example.com] | MALFORMED",
+            "[foo:bar] | MALFORMED",
+            "::1] | MALFORMED",
+            // OkHttp HttpUrl.host()처럼 대괄호 없이 온 IPv6(리다이렉트 검사, Task 050)
+            "::1 | BLOCKED",
+            "fd00::1 | BLOCKED",
+            "::127.0.0.1 | BLOCKED",
+            "::ffff:8.8.8.8 | BLOCKED",
+            "2606:4700::1111 | PUBLIC_IP",
             "example.com.. | MALFORMED",
             // 18. localhost(D3)
             "localhost | BLOCKED",

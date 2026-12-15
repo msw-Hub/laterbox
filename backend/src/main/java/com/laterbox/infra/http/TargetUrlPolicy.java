@@ -23,6 +23,9 @@ public final class TargetUrlPolicy {
     // 숫자 IP처럼 보이는 글자만으로 된 호스트(10·8·16진수와 점)
     private static final Pattern NUMERIC_LIKE = Pattern.compile("[0-9a-fx.]+");
 
+    // IPv6 글자에 쓰이는 문자(16진수, 콜론, IPv4 끝부분의 점)
+    private static final Pattern IPV6_CHARS = Pattern.compile("[0-9a-f:.]+");
+
     private TargetUrlPolicy() {
     }
 
@@ -64,9 +67,12 @@ public final class TargetUrlPolicy {
         }
         String lower = host.toLowerCase(Locale.ROOT);
 
-        // 2. 대괄호로 감싼 IPv6
+        // 2. IPv6. java.net.URI는 대괄호를 붙여 주고, OkHttp HttpUrl.host()는 대괄호를 떼어 준다. 둘 다 같은 길로 판정한다
         if (lower.startsWith("[")) {
             return checkIpv6(lower, classifier);
+        }
+        if (lower.contains(":") || lower.contains("]")) {
+            return checkIpv6("[" + lower + "]", classifier);
         }
 
         // 3. 끝 점(FQDN 표기)은 떼고 본다. "127.0.0.1."이나 "localhost."로 피하지 못하게 한다
@@ -106,19 +112,23 @@ public final class TargetUrlPolicy {
         if (!bracketed.endsWith("]") || bracketed.contains("%")) {
             return HostVerdict.MALFORMED;
         }
+        // 2. 안쪽이 IPv6 글자(16진수, 콜론, IPv4 끝부분의 점)만으로 되어 있고 콜론이 있어야 한다. 그래야 DNS 조회로 새지 않는다
         String literal = bracketed.substring(1, bracketed.length() - 1);
-        // 2. IPv6 글자를 주소로 푼다. ':'가 있는 글자는 Java가 DNS를 묻지 않고 숫자로만 푼다
+        if (!literal.contains(":") || !IPV6_CHARS.matcher(literal).matches()) {
+            return HostVerdict.MALFORMED;
+        }
+        // 3. 대괄호를 붙인 채로 푼다. JDK는 대괄호로 감싼 글자를 IPv6 숫자로만 해석하고 DNS를 묻지 않는다
         InetAddress address;
         try {
-            address = InetAddress.getByName(literal);
+            address = InetAddress.getByName(bracketed);
         } catch (UnknownHostException e) {
             return HostVerdict.MALFORMED;
         }
-        // 3. Java가 IPv4로 바꿔 돌려줬다면 IPv4 매핑(::ffff:a.b.c.d)이다. 안의 주소와 상관없이 막는다(결정 D1)
+        // 4. Java가 IPv4로 바꿔 돌려줬다면 IPv4 매핑(::ffff:a.b.c.d)이다. 안의 주소와 상관없이 막는다(결정 D1)
         if (address instanceof Inet4Address) {
             return HostVerdict.BLOCKED;
         }
-        // 4. 나머지는 분류기로 판정한다
+        // 5. 나머지는 분류기로 판정한다
         if (classifier.isBlocked(address)) {
             return HostVerdict.BLOCKED;
         }
