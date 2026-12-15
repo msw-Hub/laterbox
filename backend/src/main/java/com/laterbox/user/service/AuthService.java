@@ -1,0 +1,96 @@
+package com.laterbox.user.service;
+
+import com.laterbox.global.config.DailySaveLimitProperties;
+import com.laterbox.global.error.BusinessException;
+import com.laterbox.global.error.ErrorCode;
+import com.laterbox.global.security.LoginUser;
+import com.laterbox.user.domain.entity.User;
+import com.laterbox.user.domain.enums.UserRole;
+import com.laterbox.user.domain.enums.UserStatus;
+import com.laterbox.user.domain.repository.UserRepository;
+import com.laterbox.user.domain.rule.PasswordRule;
+import com.laterbox.user.dto.response.MeResponse;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
+
+/**
+ * 로그인할 사용자를 확인하고, 로그인한 사용자 정보를 돌려준다.
+ */
+@Service
+@Transactional(readOnly = true)
+@EnableConfigurationProperties(DailySaveLimitProperties.class)
+public class AuthService {
+
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final DailySaveLimitProperties dailySaveLimitProperties;
+    private final String dummyHash; // 없는 아이디에도 해시 비교를 한 번 해서 응답 시간으로 아이디가 드러나지 않게 한다
+
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder,
+                       DailySaveLimitProperties dailySaveLimitProperties) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.dailySaveLimitProperties = dailySaveLimitProperties;
+        this.dummyHash = passwordEncoder.encode("laterbox-dummy-password");
+    }
+
+    /**
+     * 아이디와 비밀번호를 확인해 로그인할 사용자를 돌려준다.
+     * 비밀번호가 틀리면 계정이 있든 없든, 상태가 무엇이든 같은 INVALID_CREDENTIALS다(PRD SEC-10, 2장).
+     * 비밀번호가 맞을 때만 승인 대기·이용 중지를 알려 준다.
+     */
+    public LoginUser authenticate(String username, String rawPassword) {
+        // 1. 72바이트를 넘는 비밀번호는 비교하지 않고 실패로 본다. BCrypt가 뒤를 버려 앞부분만 같은 비밀번호가 통과하는 것을 막는다(SEC-01)
+        if (!PasswordRule.fitsBcrypt(rawPassword)) {
+            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "비밀번호가 72바이트를 넘음");
+        }
+
+        // 2. 계정을 찾는다. 없어도 해시 비교는 한 번 한다
+        Optional<User> found = userRepository.findByUsername(username);
+        if (found.isEmpty()) {
+            passwordEncoder.matches(rawPassword, dummyHash);
+            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "없는 아이디");
+        }
+        User user = found.get();
+
+        // 3. 비밀번호를 비교한다. 데모는 비밀번호로 로그인하지 않는다(임의 값이라 맞을 일도 없다)
+        if (!passwordEncoder.matches(rawPassword, user.getPasswordHash()) || user.getRole() == UserRole.DEMO) {
+            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS, "비밀번호 불일치");
+        }
+
+        // 4. 비밀번호가 맞았으니 계정 상태를 알려 준다(PRD 2장)
+        if (user.getStatus() == UserStatus.PENDING) {
+            throw new BusinessException(ErrorCode.ACCOUNT_PENDING);
+        }
+        if (user.getStatus() == UserStatus.SUSPENDED) {
+            throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
+        }
+        return toLoginUser(user);
+    }
+
+    /**
+     * 데모 계정을 로그인할 사용자로 돌려준다(FR-01 원클릭 로그인).
+     */
+    public LoginUser demoUser() {
+        User demo = userRepository.findByUsername(AccountInitializer.DEMO_USERNAME)
+                .orElseThrow(() -> new IllegalStateException("데모 계정이 없습니다"));
+        return toLoginUser(demo);
+    }
+
+    /**
+     * 로그인한 사용자의 정보를 돌려준다. 계정이 지워졌으면 로그인이 풀린 것으로 본다.
+     */
+    public MeResponse findMe(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED, "세션의 사용자가 없음"));
+        return MeResponse.from(user, dailySaveLimitProperties.limitOf(user.getRole()));
+    }
+
+    private LoginUser toLoginUser(User user) {
+        return new LoginUser(user.getId(), user.getUsername(), user.getRole());
+    }
+}

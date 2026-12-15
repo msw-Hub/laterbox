@@ -1,18 +1,21 @@
 package com.laterbox.support;
 
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 
 /**
  * 통합 테스트의 공통 부모. 같은 설정을 쓰는 테스트가 스프링 컨텍스트와 DB 컨테이너를 함께 쓰게 해 느려지지 않게 한다.
  * 테스트마다 @MockitoBean 등을 따로 붙이지 않는다(testing.md 4절).
  */
-// 관리자 계정 설정은 모든 통합 테스트가 같은 값을 써야 컨텍스트가 하나로 유지된다
-@SpringBootTest(properties = {
+// 관리자 계정 설정은 모든 통합 테스트가 같은 값을 써야 컨텍스트가 하나로 유지된다.
+// 실제 포트로 확인할 테스트(/error 처리)가 있어 처음부터 실제 포트로 띄우고, MockMvc도 같은 컨텍스트에서 쓴다
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "laterbox.admin.username=" + IntegrationTestSupport.ADMIN_USERNAME,
         "laterbox.admin.password=" + IntegrationTestSupport.ADMIN_PASSWORD,
         "laterbox.admin.name=관리자"
 })
+@AutoConfigureMockMvc
 @Import(TestcontainersConfig.class)
 public abstract class IntegrationTestSupport {
 
