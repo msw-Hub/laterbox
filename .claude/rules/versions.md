@@ -20,7 +20,7 @@
 ## 3. 확인하기
 
 - 실제로 쓰이는 버전과 선택 이유는 `.\gradlew.bat dependencyInsight --dependency <이름> --configuration runtimeClasspath`로 확인한다.
-- `infra/scripts/check-versions.ps1`(예정, Task 096에서 만든다)로 Java, Gradle, Docker·Compose, 컨테이너 이미지, Claude Code·Antigravity CLI·Orca 버전을 출력해 버전 표와 비교한다.
+- `infra/scripts/check-versions.ps1`(Task 096)로 Java, Gradle, Docker·Compose, 컨테이너 이미지, Claude Code·Antigravity CLI·Orca 버전을 출력해 버전 표와 비교한다.
 - 이 스크립트를 만든 뒤에는 단계를 마칠 때마다 결과를 `docs/DEVLOG.md`에 남긴다(DP-15). 노트북에 배포할 때도 실행해 개발 PC 결과와 비교한다(IC-11).
 
 ## 4. 에이전트가 지킬 것
