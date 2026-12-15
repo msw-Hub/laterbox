@@ -10,7 +10,7 @@ import java.util.List;
 
 /**
  * 글 읽기 상세 (docs/API.md 9). 1단계 골격이라 요약·태그·본문은 아직 없어 빈 값으로 둔다.
- * 요약은 Task 049 이후, 본문은 Task 033 이후 채운다.
+ * 본문과 대체 요약은 Task 057·061 이후, AI 요약과 태그는 Task 067 이후 채운다.
  */
 public record ArticleDetailResponse(
         Long id,

@@ -8,6 +8,19 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-15 · Task 029 글 조회 골격과 IDOR (로컬 브랜치, PR 전)
+
+- 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 대상 커밋 `2862ff6`(기준 `feature/028-log-masking`)
+- 판정: 병합 가능. 지적 2건(낮음 2), 모두 타당해 반영
+- 외부 유출 점검: 5항목 모두 없음. API 계약 대조: 3.2의 9) 응답 필드 16개 일치
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 낮음 | `ArticleDetailResponse.java` | 나중에 채울 Task 번호가 틀림(049·033) | 반영: 본문·대체 요약은 057·061, AI 요약·태그는 067 |
+| 2 | 낮음 | `docs/DEVLOG.md` | ERD 표 위치를 4절로 잘못 적음 | 반영: 2절 |
+
+---
+
 ## 2026-12-15 · Task 028 로그 가리기 (로컬 브랜치, PR 전)
 
 - 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 대상 커밋 `d9c1006`(기준 `feature/026-demo-read-only`)

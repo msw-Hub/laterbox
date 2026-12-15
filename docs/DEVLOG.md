@@ -520,7 +520,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 ### Task 029 글 조회 골격과 IDOR — PASS
 
 - 담당(2026-12-15, 개발 PC): Claude 메인 세션.
-- `V4__create_articles.sql`: ERD의 컬럼, `users` 외래 키(CASCADE 없음), 활성 글 주소 유니크, 상태 값 CHECK. 상태 조합 CHECK와 목록 인덱스는 Task 033에서 더한다(`docs/ERD.md` 4절 표에 적음).
+- `V4__create_articles.sql`: ERD의 컬럼, `users` 외래 키(CASCADE 없음), 활성 글 주소 유니크, 상태 값 CHECK. 상태 조합 CHECK와 목록 인덱스는 Task 033에서 더한다(`docs/ERD.md` 2절 표에 적음).
 - `GET /api/articles/{articleId}`: 조회 조건에 세션의 사용자 ID와 "삭제되지 않음"을 함께 넣어 찾는다. 없는 글, 남의 글, 삭제된 글이 모두 같은 `404 ARTICLE_NOT_FOUND`다. 응답은 계약의 필드를 모두 갖추고, 아직 없는 요약·태그·본문은 빈 값이다.
 - 테스트: `gradlew test` 77개 통과. 새 테스트 메서드 1개(관리자·회원 A·B·데모 사이의 교차 조회 9가지를 묶은 매개변수 테스트).
 
