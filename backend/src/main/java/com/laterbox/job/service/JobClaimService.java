@@ -43,11 +43,12 @@ public class JobClaimService {
         Optional<ClaimedJob> claimed = jobClaimRepository.claimOne(jobType, workerId, UUID.randomUUID(), now);
 
         // 3. 같은 트랜잭션에서 글 상태를 실행 중으로 맞춘다. 작업과 글 상태가 따로 보이는 순간이 없게 한다
-        claimed.ifPresent(job -> {
+        if (claimed.isPresent()) {
+            ClaimedJob job = claimed.get();
             jobClaimRepository.markArticleProcessing(job.articleId(), jobType, now);
             log.info("작업 가져감: jobId={}, jobType={}, attempt={}, workerId={}",
                     job.id(), jobType, job.attemptCount(), workerId);
-        });
+        }
         return claimed;
     }
 }

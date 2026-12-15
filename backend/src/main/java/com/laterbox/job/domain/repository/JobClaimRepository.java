@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /**
  * 작업 가져오기(claim) SQL(PRD 4.3). 글 상태도 같은 트랜잭션에서 SQL로 바꾼다.
- * job 패키지가 article 코드를 부르지 않는 규칙(backend.md 1절)을 지키려고 Java 호출 대신 테이블을 직접 갱신한다.
+ * job 패키지가 article 코드를 부르지 않는 규칙(backend.md 2절)을 지키려고 Java 호출 대신 테이블을 직접 갱신한다.
  */
 @Repository
 @RequiredArgsConstructor
@@ -26,7 +26,7 @@ public class JobClaimRepository {
      */
     public int cancelPendingOfDeletedArticles(JobType jobType, Instant now) {
         return jdbcClient.sql("""
-                        UPDATE jobs j SET status = 'CANCELLED', updated_at = :now
+                        UPDATE jobs j SET status = 'CANCELLED', error_type = 'CANCELLED_BY_DELETE', updated_at = :now
                           FROM articles a
                          WHERE a.id = j.article_id AND a.deleted_at IS NOT NULL
                            AND j.job_type = :jobType AND j.status = 'PENDING'

@@ -8,6 +8,19 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-16 · PR #57 Task 037 작업 가져오기(claim)
+
+- 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 판정: 병합 가능. 지적 4건(모두 낮음), 모두 반영. 외부 유출 점검 5항목 없음
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 낮음 | `JobClaimRepository` 삭제 글 취소 | `error_type`을 비워 둠(PRD 4.6 `CANCELLED_BY_DELETE`) | 반영, 테스트에 확인 추가 |
+| 2 | 낮음 | `JobClaimIntegrationTest` 동시 실행 도우미 | 스레드가 모두 출발선에 섰는지 기다리지 않아 순차 통과 여지 | 반영: `ready` 래치 추가 |
+| 3 | 낮음 | `JobClaimService`, 테스트 | 람다·`stream()` 사용(backend.md 1절) | 반영: `if`·`for`로 풀어 씀 |
+| 4 | 낮음 | 주석, DEVLOG | 패키지 규칙 출처를 backend.md 1절로 적음(실제 2절) | 반영 |
+
+---
+
 ## 2026-12-16 · PR #56 Task 035·036 URL 저장 API와 하루 저장 한도
 
 - 리뷰어: Antigravity CLI(`gemini-4-neon-high`, API 계약 대조 포함). 처리: Claude 메인 세션. 판정: 병합 가능. API 계약 대조 일치(`POST /api/articles`). 지적 1건(낮음), 반영. 외부 유출 점검 5항목 없음

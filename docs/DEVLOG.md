@@ -773,7 +773,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - 담당(2026-12-16, 개발 PC): Claude 메인 세션.
 - `JobClaimService.claim(jobType, workerId)`(짧은 트랜잭션 하나): ① 삭제된 글의 대기 작업을 `CANCELLED` ② `FOR UPDATE OF j SKIP LOCKED`로 `PENDING`·재시도 시각 지남·글 미삭제·글 주인 `APPROVED`인 작업 하나를 골라 `PROCESSING`, 새 `lock_token`, `worker_id`, `lease_until`(수집 2분, 요약 30분), `attempt_count + 1` ③ 같은 트랜잭션에서 글을 4.2 표의 실행 중 행으로(수집 `PROCESSING/WAITING`, 요약 `COMPLETED/PROCESSING`).
 - 이용 중지 조건은 가져올 때만 본다. 작업은 취소하지 않고 그대로 두며, 실행 중 중지돼도 번호표가 그대로라 결과 반영(038)이 통과한다.
-- 글 상태 갱신은 `job` 패키지가 `article` 코드를 부르지 않도록(backend.md 1절) SQL로 테이블을 직접 바꾼다. 요약의 일괄 처리 시간대 조건은 Task 068에서 더한다.
+- 글 상태 갱신은 `job` 패키지가 `article` 코드를 부르지 않도록 SQL로 테이블을 직접 바꾼다(backend.md 2절). 삭제 글 작업 취소에는 오류 유형 `CANCELLED_BY_DELETE`(PRD 4.6)를 남긴다. 요약의 일괄 처리 시간대 조건은 Task 068에서 더한다.
 - 테스트: `gradlew test` 179건 통과. 새 `JobClaimIntegrationTest`(메서드 6개): 워커 2개 동시 가져가기 → 1개만, 다시 가져가면 시도 2회·새 번호표, 요약 30분 점유·재시도 시각 전 제외, 삭제 글 작업 취소(시도 0회), 중지된 회원의 수집·수동 요약 작업은 대기 그대로이고 다른 회원 작업은 처리 → 다시 허용하면 가져감, 실행 중 중지해도 번호표 유지.
 
 ---

@@ -65,8 +65,14 @@ class JobClaimIntegrationTest extends IntegrationTestSupport {
         List<Optional<ClaimedJob>> results = claimConcurrently(2, JobType.EXTRACT);
 
         // then: 하나만 가져가고, 작업은 실행 중(시도 1회, 번호표, 2분 점유), 글은 4.2 표의 수집 중 행
-        assertThat(results.stream().filter(Optional::isPresent)).hasSize(1);
-        ClaimedJob claimed = results.stream().flatMap(Optional::stream).findFirst().orElseThrow();
+        List<ClaimedJob> claimedJobs = new ArrayList<>();
+        for (Optional<ClaimedJob> result : results) {
+            if (result.isPresent()) {
+                claimedJobs.add(result.get());
+            }
+        }
+        assertThat(claimedJobs).hasSize(1);
+        ClaimedJob claimed = claimedJobs.get(0);
         assertThat(claimed.id()).isEqualTo(jobId);
         Map<String, Object> job = job(jobId);
         assertThat(job.get("status")).isEqualTo("PROCESSING");
@@ -120,6 +126,7 @@ class JobClaimIntegrationTest extends IntegrationTestSupport {
 
         assertThat(jobClaimService.claim(JobType.EXTRACT, "worker-1")).isEmpty();
         assertThat(job(jobId).get("status")).isEqualTo("CANCELLED");
+        assertThat(job(jobId).get("error_type")).isEqualTo("CANCELLED_BY_DELETE");
         assertThat(job(jobId).get("attempt_count")).isEqualTo(0);
     }
 
@@ -163,18 +170,21 @@ class JobClaimIntegrationTest extends IntegrationTestSupport {
     // 워커 count개가 CountDownLatch로 한꺼번에 가져간다
     private List<Optional<ClaimedJob>> claimConcurrently(int count, JobType jobType) throws Exception {
         ExecutorService executor = Executors.newFixedThreadPool(count);
+        CountDownLatch ready = new CountDownLatch(count); // 모든 워커가 출발선에 섰는지
         CountDownLatch start = new CountDownLatch(1);
         try {
-            // 1. 모든 워커가 출발 신호를 기다리게 한다
+            // 1. 모든 워커가 출발선에 서서 출발 신호를 기다리게 한다
             List<Future<Optional<ClaimedJob>>> futures = new ArrayList<>();
             for (int i = 0; i < count; i++) {
                 String workerId = "worker-" + i;
                 futures.add(executor.submit(() -> {
+                    ready.countDown();
                     start.await();
                     return jobClaimService.claim(jobType, workerId);
                 }));
             }
-            // 2. 동시에 출발시키고 결과를 모은다
+            // 2. 모두 선 뒤에 동시에 출발시키고 결과를 모은다
+            ready.await(30, TimeUnit.SECONDS);
             start.countDown();
             List<Optional<ClaimedJob>> results = new ArrayList<>();
             for (Future<Optional<ClaimedJob>> future : futures) {
@@ -224,7 +234,7 @@ class JobClaimIntegrationTest extends IntegrationTestSupport {
     }
 
     private Map<String, Object> job(long jobId) {
-        return jdbcClient.sql("SELECT status, attempt_count, lock_token, lease_until FROM jobs WHERE id = :id")
+        return jdbcClient.sql("SELECT status, attempt_count, lock_token, lease_until, error_type FROM jobs WHERE id = :id")
                 .param("id", jobId).query().singleRow();
     }
 
