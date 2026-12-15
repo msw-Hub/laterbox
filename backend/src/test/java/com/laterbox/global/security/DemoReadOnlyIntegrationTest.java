@@ -91,9 +91,9 @@ class DemoReadOnlyIntegrationTest extends IntegrationTestSupport {
         mockMvc.perform(post("/api/auth/logout").with(CsrfSupport.validToken(mockMvc)).header("Origin", ORIGIN).cookie(demo))
                 .andExpect(status().isOk());
 
-        // when, then: 회원은 권한 검사를 지나 다음 단계(없는 주소라 404)까지 간다
+        // when, then: 회원은 권한 검사를 지나 다음 단계(본문이 없어 400)까지 간다. 403이 아니어야 한다
         mockMvc.perform(post("/api/articles").with(CsrfSupport.validToken(mockMvc)).header("Origin", ORIGIN).cookie(member))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isBadRequest());
     }
 
     private Cookie loginAsDemo() throws Exception {
