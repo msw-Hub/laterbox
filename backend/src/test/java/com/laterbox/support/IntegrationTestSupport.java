@@ -13,10 +13,11 @@ import org.springframework.context.annotation.Import;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "laterbox.admin.username=" + IntegrationTestSupport.ADMIN_USERNAME,
         "laterbox.admin.password=" + IntegrationTestSupport.ADMIN_PASSWORD,
-        "laterbox.admin.name=관리자"
+        "laterbox.admin.name=관리자",
+        "laterbox.scheduling.enabled=false" // 정해진 시각 작업은 끄고 테스트에서 직접 부른다
 })
 @AutoConfigureMockMvc
-@Import(TestcontainersConfig.class)
+@Import({TestcontainersConfig.class, TestClockConfig.class})
 public abstract class IntegrationTestSupport {
 
     public static final String ADMIN_USERNAME = "owner";            // 테스트용 관리자 아이디
