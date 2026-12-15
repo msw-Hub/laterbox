@@ -687,7 +687,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 
 ---
 
-## 2단계 (진행 중)
+## 2단계 (완료)
 
 - 시작: 2026-12-16. 단계: 2단계(URL 저장과 작업 큐). Task별 기록을 아래에 쌓는다.
 
@@ -705,6 +705,8 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 039 | 실패 처리와 재시도 예약 | PASS | 아래 Task 039 |
 | 040 | lease 만료 복구 | PASS | 아래 Task 040 |
 | 041 | 작업 워커 실행 루프 | PASS | 아래 Task 041 |
+| 042 | 강제 종료 후 lease 복구·fencing 증명 | PASS | 아래 Task 042 |
+| 043 | 2단계 완료 판정 | PASS | 아래 Task 043 |
 
 ### Task 031 저장·일일 한도 테스트 시나리오 — 확정(2026-12-16, 개발자)
 
@@ -812,6 +814,38 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - 작업 로그: 작업 ID, 종류, 시도 횟수, 처리 시간(ms), 오류 유형, 결과.
 - 테스트: `gradlew test` 195건 통과. 새 `JobWorkerIntegrationTest`(메서드 3개, 테스트용 처리기로 성공·예상한 실패·예상 못한 예외 조절): `PENDING → PROCESSING → COMPLETED`와 처리 중 트랜잭션 없음·결과는 반영 때 저장, 예상한 실패 → 재시도 예약, 예상 못한 예외 → 실행 중으로 남았다가 복구 루프가 대기로, 처리기 없는 종류는 가져가지 않고 일감이 있는 동안 이어서 처리.
 
+
+### Task 042 강제 종료 후 lease 복구·fencing 증명 — PASS
+
+- 담당(2026-12-16, 개발 PC): Claude 메인 세션. 041 검수 중에 Orca 워크트리(`laterbox-042`)에서 진행했다. PR #63.
+- 개발자 결정(2026-12-16): 실제 수집 처리기(Task 055)가 없어 확인용 처리기(정한 시간만 기다렸다 끝남)를 본 코드에 두고 설정으로만 켠다. TECH.md 2절 표에 기록.
+- `infra/scripts/kill-recovery-test.ps1 -Cleanup`(개발 PC Docker, 확인 전용 프로젝트 `laterbox-killtest`, 확인용 처리기 40초). 재시도 대기(1분·10분·1시간)는 스크립트가 `next_retry_at`을 당겨 건너뛰고, lease 만료(2분)와 복구 주기(1분)는 실제로 기다렸다.
+
+| 확인 | 작업 상태 변화 | 결과 |
+|---|---|---|
+| 처리 중 한 번 강제 종료(`docker compose kill api`) → 다시 켬 | PROCESSING(시도 1) → 약 2분 뒤 PENDING(1) → 재처리 COMPLETED(2), 글 수집 COMPLETED | PASS |
+| 처리 중 강제 종료 4번 반복 | PENDING(1) → PENDING(2) → PENDING(3) → 4회째 복구에서 FAILED(4), 글 수집 FAILED / 요약 NOT_AVAILABLE | PASS |
+| fencing(`FencingWorkerIntegrationTest`): 이전 실행이 처리 중에 멈춘 채 lease 만료·복구 → 새 실행이 가져가 완료 → 이전 실행이 늦게 끝남 | 새 실행 결과만 남음(제목 new-result), 작업 COMPLETED, 시도 2, 이전 실행 반영 0건 | PASS |
+
+- 테스트: `gradlew test` 196건 통과.
+- 검수에서 드러난 문제(교차 검수): 첫 스크립트는 정리(`down -v`)가 기본 프로젝트 이름을 써서 개발 PC의 laterbox 볼륨(개발용 DB, Ollama 모델)까지 지웠고, 결과를 판정하지 않아 실패해도 성공으로 끝났다. 전용 프로젝트 이름, 실패해도 정리(`try/finally`), 결과 판정을 넣고 다시 실행해 통과했다. 다른 프로젝트의 볼륨은 건드리지 않았다. Ollama 모델은 5단계에서 다시 받는다.
+- 스크립트 함정 2건: PowerShell 5.1은 docker의 진행 메시지(표준 오류)를 `$ErrorActionPreference = 'Stop'`에서 오류로 보고 멈춘다 → 종료 코드로만 판단. `psql`은 `RETURNING` 뒤에 `INSERT 0 1`을 한 줄 더 찍는다 → `-q`.
+
+### Task 043 2단계 완료 판정 — PASS
+
+- 판정일: 2026-12-16(개발자). 2단계 Task 13개 모두 완료. 판정 시점 develop `bff545a`.
+- 전체 테스트(개발 PC): `gradlew test` 196건 통과, 실패 0. GitHub Actions 검사 3개(백엔드, 프론트엔드, 비밀 값)도 같은 커밋에서 성공.
+- PRD 10장 2단계 끝났다는 기준:
+
+| 기준 | 결과 | 근거 |
+|---|---|---|
+| 동시 저장 테스트 | PASS | `ArticleSaveIntegrationTest`(같은 주소 동시 저장 1건, 하루 한도 동시 저장에서 한도 초과 없음), Task 036 |
+| 강제 종료 후 lease 복구 | PASS | 위 Task 042 표 1·2행(`kill-recovery-test.ps1`) |
+| 늦은 결과 반영 차단(fencing), 이전 작업이 살아 있는 상태 | PASS | 위 Task 042 표 3행(`FencingWorkerIntegrationTest`), `JobResultIntegrationTest` |
+
+- 버전 확인(`check-versions.ps1`, 개발 PC, 2026-12-16): 버전 표 대비 불일치 0, 확인 불가 0. Java 17.0.21.1, Gradle 9.9.4, Node.js 24.19.0, npm 11.17.0, 이미지 postgres 18.7·ollama 0.40.21·amazoncorretto 17.0.21-al2023이 표와 일치. 표에 없는 도구 버전: Docker 29.10.1, Docker Compose 5.8.1, Claude Code 2.1.347, Antigravity CLI 1.5.30, Orca 1.4.310. <!-- secret-scan:allow 버전 번호 -->
+- 단계 리뷰: 2단계 PR(#54~#63)은 모두 병합 전에 Antigravity 읽기 검수를 받았고 결과는 `docs/REVIEW.md`에 있다. 1단계처럼 단계 전체 재리뷰는 하지 않았다(`AGENTS.md` 5절).
+- 개발자 설명 확인: 저장 트랜잭션, claim, fencing, lease 복구를 요청 흐름 순서로 풀어 쓴 `docs/guides/code-flow-stage2.md`를 만들었다. 개발자는 이 문서를 보며 작업 중에 단계 번호로 질문하는 방식으로 확인한다(개발자 결정, 2026-12-16).
 ---
 
 ## 결정 기록
