@@ -18,7 +18,7 @@ laterbox(나중에 읽기 서비스)에서 일하는 모든 AI 에이전트(Clau
 
 ## 2. 공통 작업 원칙
 
-- **승인 후 행동**: 파일 생성·수정·삭제, 상태를 바꾸는 명령, 다른 에이전트 시작은 사용자 승인을 받은 뒤에 한다. 먼저 무엇을, 누가, 어디에 할지 계획을 보이고 멈춘다. Orca로 위임받은 작업은 위임된 범위가 곧 승인 범위이며, 그 밖은 하지 않는다. 범위 안의 일은 다시 승인을 묻지 않고 끝까지 한다. 예외: 병합 전 검수 맡기기, 리뷰의 소규모 지적 반영(5절), 로컬 `docs/HANDOFF.md` 갱신(6절).
+- **승인 후 행동**: 파일 생성·수정·삭제, 상태를 바꾸는 명령, 다른 에이전트 시작은 사용자 승인을 받은 뒤에 한다. 먼저 무엇을, 누가, 어디에 할지 계획을 보이고 멈춘다. Orca로 위임받은 작업은 위임된 범위가 곧 승인 범위이며, 그 밖은 하지 않는다. 범위 안의 일은 다시 승인을 묻지 않고 끝까지 한다. 예외: 병합 전 검수 맡기기, 리뷰의 소규모 지적 반영(5절), 로컬 `docs/HANDOFF.md` 갱신(6절), 로컬 `docs/PENDING-DOCS.md` 갱신(`.claude/rules/docs.md`).
 - **한국어로 답한다**: 사용자에게 하는 답변, 진행 설명, 질문, 작업 계획, 명령 실행 허락을 요청하는 이유, Orca 보고는 모두 한국어로 쓴다. 지시나 도구 출력이 영어여도 같다(Orca가 자동으로 넣는 영어 안내 포함). 파일 경로, 명령어, 코드 식별자, 오류 메시지 원문은 그대로 둔다.
 - **사실만 쓴다**: PRD에 없는 기능·수치·일정을 지어내지 않는다. 확인하지 못한 것은 "미확인"으로 쓴다. 라이브러리 API는 기억이 아니라 공식 문서로 확인한다(`.claude/rules/versions.md`).
 - **완료 기준**: 코드를 바꿨으면 해당 테스트와 빌드가 통과해야 완료다. 실제로 실행한 결과(실패 포함)를 있는 그대로 보고하고, 실행하지 못했으면 완료라고 쓰지 않는다.
@@ -116,7 +116,7 @@ Claude와 Antigravity가 같은 기준으로 쓰도록 여기에 둔다. 코드�
 
 할당량이 완전히 바닥나면 Claude는 문서를 쓸 수 없다. 그래서 **미리 써 두는 것**이 원칙이다.
 
-**`docs/HANDOFF.md`는 git에 올리지 않는 로컬 파일이다(`.gitignore`).** 커밋·PR·검수 없이 바로 고친다. 같은 PC의 메인 worktree(`laterbox`)에 하나만 두고, 인수인계(6절) 때도 메인 worktree에서 읽고 쓴다. 별도 worktree(`laterbox-ag`·`laterbox-fe`)에는 이 파일이 없고 Antigravity는 작업 폴더 밖을 읽지 못하므로, 필요한 상태는 지시문에 담아 넘긴다. 담는 것은 지금 상태(브랜치·worktree, 진행 중인 Task, 다음 할 일, 커밋 안 된 변경, 주의할 점)뿐이다. 결정·진행 숫자는 ROADMAP·PRD에, 남길 만한 인수인계 사례와 결과는 `docs/DEVLOG.md`에 적는다. 파일이 없으면 새로 만든다.
+**`docs/HANDOFF.md`는 git에 올리지 않는 로컬 파일이다(`.gitignore`).** 커밋·PR·검수 없이 바로 고친다. 같은 PC의 메인 worktree(`laterbox`)에 하나만 두고, 인수인계(6절) 때도 메인 worktree에서 읽고 쓴다. 별도 worktree(`laterbox-ag`·`laterbox-fe`·`laterbox-<Task번호>`)에는 이 파일과 `docs/PENDING-DOCS.md`가 없고 Antigravity는 작업 폴더 밖을 읽지 못하므로, 필요한 상태는 지시문에 담아 넘긴다. 담는 것은 지금 상태(브랜치·worktree, 진행 중인 Task, 다음 할 일, 커밋 안 된 변경, 주의할 점)뿐이다. 결정·진행 숫자는 ROADMAP·PRD에, 남길 만한 인수인계 사례와 결과는 `docs/DEVLOG.md`에 적는다. 파일이 없으면 새로 만든다.
 
 **Claude가 평소에 하는 것**
 1. Task를 하나 끝낼 때마다 `docs/HANDOFF.md`를 최신으로 유지한다(작업 중 브랜치·worktree, 진행 중인 Task 번호, 다음 할 일 순서, 주의할 점, 건드리면 안 되는 것).
@@ -125,11 +125,11 @@ Claude와 Antigravity가 같은 기준으로 쓰도록 여기에 둔다. 코드�
 
 **Antigravity가 이어받을 때**
 1. 사용자가 Antigravity에 "HANDOFF.md 읽고 이어가"라고 지시한다. Claude는 이때 작업하지 않으므로 Claude가 쓰던 worktree와 브랜치를 그대로 이어서 쓴다.
-2. 시작 전에 `AGENTS.md`(이 파일), `docs/HANDOFF.md`, `docs/ROADMAP.md`의 해당 Task, 관련 `docs/PRD.md` 절을 읽는다.
+2. 시작 전에 `AGENTS.md`(이 파일), `docs/HANDOFF.md`, `docs/PENDING-DOCS.md`(있으면. `ROADMAP.md`보다 최신 상태), `docs/ROADMAP.md`의 해당 Task, 관련 `docs/PRD.md` 절을 읽는다.
 3. 이어받는 범위와 판단 기준:
    - **영역**: PRD 9.1에 따라 백엔드 작업(`[B]` Task)을 이어받는다. 프론트·운영 Task는 사용자가 이어받으라고 직접 지시한 경우에만 한다.
    - **승인**: 사용자가 "HANDOFF.md 읽고 이어가"라고 지시하면 `HANDOFF.md`의 "다음 할 일"에 적힌 일은 승인된 것으로 본다. 그 밖의 일, 새 Task 시작, 범위 변경, 새 설계 결정은 멈추고 사용자에게 묻는다.
-   - **문서**: `docs/HANDOFF.md`의 "Antigravity 작업 기록" 절에만 쓴다. `ROADMAP.md`, `DEVLOG.md`, `TECH.md`, `REVIEW.md`는 고치지 않고 반영할 내용을 작업 기록에 적어 둔다. Claude가 돌아온 뒤 반영한다(평소의 문서 초안 예외는 4절이지만 인수인계 중에는 이 항이 우선한다).
+   - **문서**: `docs/HANDOFF.md`의 "Antigravity 작업 기록" 절에만 쓴다. `ROADMAP.md`, `DEVLOG.md`, `TECH.md`, `REVIEW.md`, `PENDING-DOCS.md`는 고치지 않고 반영할 내용을 작업 기록에 적어 둔다. Claude가 돌아온 뒤 반영한다(평소의 문서 초안 예외는 4절이지만 인수인계 중에는 이 항이 우선한다).
    - **브랜치**: Claude가 쓰던 브랜치를 그대로 쓴다. 다음 Task로 넘어가야 하면 새 브랜치를 만들지 말고 멈추고 사용자에게 묻는다(`.claude/rules/git.md` "에이전트 작업 규칙").
    - **문서 확인**: context7을 쓸 수 없으면 공식 문서 사이트에서 확인하고 출처를 적는다(`.claude/rules/versions.md` 4절).
 4. 이 파일의 2절(승인, 사실, 실행 확인, 보안, 커밋 규칙, 주석)을 Claude와 똑같이 지킨다. `.claude/rules/*.md`도 읽고 따른다.
