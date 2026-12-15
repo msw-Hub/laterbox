@@ -700,6 +700,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 033 | 글·일일 카운터·작업 테이블 스키마 | PASS | 아래 Task 033 |
 | 034 | 주소 정규화 | PASS | 아래 Task 034 |
 | 035·036 | 저장 주소 검사, 저장 트랜잭션(중복·하루 한도) | PASS | 아래 Task 035·036 |
+| 037 | 작업 가져오기(claim) | PASS | 아래 Task 037 |
 
 ### Task 031 저장·일일 한도 테스트 시나리오 — 확정(2026-12-16, 개발자)
 
@@ -766,6 +767,14 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - 기존 테스트 하나의 기대 값을 바꿨다: `DemoReadOnlyIntegrationTest`에서 회원의 `POST /api/articles`가 "없는 주소 404"였는데, API가 생겨 "본문 검사 400"이 됐다. 확인하려는 것(회원은 권한 검사를 지나 403이 아님)은 그대로다.
 - 테스트: `gradlew test` 173건 통과. 새 테스트 `SaveUrlValidatorTest`(메서드 3개)와 `ArticleSaveIntegrationTest`(메서드 6개): 202/200/429 응답과 `dailyLimit`, 400 `INVALID_URL`·`VALIDATION_ERROR`, 한도 1개 전 다른 주소 3개 동시 → 1개만 저장되고 나머지는 글·작업 없음, 같은 주소 2개 동시 → 글 1개·차감 1번, 사용자별 카운터, 삭제한 글 주소는 새 글, 역할별 한도, 서울 23:59 → 00:01 경계.
 - 개발 PC Docker(임시 `.env`): `ftp://`, `:8080`, `user@host` 저장이 400 `INVALID_URL`, 새 주소 202, 정규화가 같은 주소 200(같은 id), `jobs`에 `EXTRACT|PENDING` 1건, 카운터를 50으로 맞춘 뒤 429 `DAILY_SAVE_LIMIT_EXCEEDED`. 확인 뒤 `down -v`, 임시 `.env` 삭제.
+
+### Task 037 작업 가져오기(claim) — PASS
+
+- 담당(2026-12-16, 개발 PC): Claude 메인 세션.
+- `JobClaimService.claim(jobType, workerId)`(짧은 트랜잭션 하나): ① 삭제된 글의 대기 작업을 `CANCELLED` ② `FOR UPDATE OF j SKIP LOCKED`로 `PENDING`·재시도 시각 지남·글 미삭제·글 주인 `APPROVED`인 작업 하나를 골라 `PROCESSING`, 새 `lock_token`, `worker_id`, `lease_until`(수집 2분, 요약 30분), `attempt_count + 1` ③ 같은 트랜잭션에서 글을 4.2 표의 실행 중 행으로(수집 `PROCESSING/WAITING`, 요약 `COMPLETED/PROCESSING`).
+- 이용 중지 조건은 가져올 때만 본다. 작업은 취소하지 않고 그대로 두며, 실행 중 중지돼도 번호표가 그대로라 결과 반영(038)이 통과한다.
+- 글 상태 갱신은 `job` 패키지가 `article` 코드를 부르지 않도록 SQL로 테이블을 직접 바꾼다(backend.md 2절). 삭제 글 작업 취소에는 오류 유형 `CANCELLED_BY_DELETE`(PRD 4.6)를 남긴다. 요약의 일괄 처리 시간대 조건은 Task 068에서 더한다.
+- 테스트: `gradlew test` 179건 통과. 새 `JobClaimIntegrationTest`(메서드 6개): 워커 2개 동시 가져가기 → 1개만, 다시 가져가면 시도 2회·새 번호표, 요약 30분 점유·재시도 시각 전 제외, 삭제 글 작업 취소(시도 0회), 중지된 회원의 수집·수동 요약 작업은 대기 그대로이고 다른 회원 작업은 처리 → 다시 허용하면 가져감, 실행 중 중지해도 번호표 유지.
 
 ---
 
