@@ -70,7 +70,7 @@ public class LoginLimitService {
     }
 
     /**
-     * 세는 시간과 차단이 모두 끝나고 보관 시간이 지난 기록을 지운다(PRD 6.4, docs/ERD.md 6절).
+     * 세는 시간과 차단이 모두 끝나고 보관 시간이 지난 기록을 지운다(PRD 6.4, docs/ERD.md 4·5절).
      */
     @Transactional
     @Scheduled(cron = "${laterbox.login-limit.cleanup-cron}", zone = "Asia/Seoul")

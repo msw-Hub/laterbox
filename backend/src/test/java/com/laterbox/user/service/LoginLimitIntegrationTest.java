@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -88,11 +89,11 @@ class LoginLimitIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void 여러_계정에_걸쳐_같은_IP로_20회_실패하면_그_IP가_막힌다() throws Exception {
-        // given
+    void 여러_계정에_걸쳐_같은_IP로_20회_실패하면_그_IP가_막히고_꾸민_CF_Connecting_IP로_피할_수_없다() throws Exception {
+        // given: 매번 다른 CF-Connecting-IP를 붙여도, 믿는 출발지가 아니므로(기본 설정) 출발지 주소로 센다
         String ip = newIp();
         for (int i = 0; i < 20; i++) {
-            login("nobody" + i + UUID.randomUUID().toString().substring(0, 6), WRONG, ip)
+            login("nobody" + i + UUID.randomUUID().toString().substring(0, 6), WRONG, ip, newIp())
                     .andExpect(status().isUnauthorized());
         }
 
@@ -172,12 +173,21 @@ class LoginLimitIntegrationTest extends IntegrationTestSupport {
     }
 
     private ResultActions login(String username, String password, String ip) throws Exception {
+        return login(username, password, ip, null);
+    }
+
+    private ResultActions login(String username, String password, String ip, String cfConnectingIp)
+            throws Exception {
         String body = "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}";
-        return mockMvc.perform(post("/api/auth/login")
+        MockHttpServletRequestBuilder request = post("/api/auth/login");
+        if (cfConnectingIp != null) {
+            request.header("CF-Connecting-IP", cfConnectingIp);
+        }
+        return mockMvc.perform(request
                 .with(csrf())
-                .with(request -> {
-                    request.setRemoteAddr(ip);
-                    return request;
+                .with(mockRequest -> {
+                    mockRequest.setRemoteAddr(ip);
+                    return mockRequest;
                 })
                 .header("Origin", "http://localhost:8080")
                 .contentType(MediaType.APPLICATION_JSON)
