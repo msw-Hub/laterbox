@@ -32,7 +32,15 @@ class UrlNormalizerTest {
             "https://example.com/a?b=2&b=1 | https://example.com/a?b=2&b=1",
             // 인코딩은 그대로 둔다. 풀면 다른 글이 같은 주소가 될 수 있다
             "https://example.com/a%2Fb?q=%ED%95%9C | https://example.com/a%2Fb?q=%ED%95%9C",
-            "  https://example.com/a  | https://example.com/a"
+            "  https://example.com/a  | https://example.com/a",
+            // 웹 표준이 같은 주소로 보는 변환(개발자 결정 2026-12-16, PR #55 검수)
+            "https://example.com/a?a=1& | https://example.com/a?a=1",
+            "https://example.com/a?a=1&&b=2 | https://example.com/a?a=1&b=2",
+            "https://example.com/a?utm_source=x&& | https://example.com/a",
+            "https://example.com | https://example.com/",
+            "https://example.com?a=1 | https://example.com/?a=1",
+            "https://example.com/a/ | https://example.com/a/",
+            "https://example.com/%ed%95%9c?q=%ed%95%9c | https://example.com/%ED%95%9C?q=%ED%95%9C"
     })
     void 같은_글을_가리키는_주소를_한_모양으로_맞춘다(String input, String expected) {
         assertThat(UrlNormalizer.normalize(input)).isEqualTo(expected);

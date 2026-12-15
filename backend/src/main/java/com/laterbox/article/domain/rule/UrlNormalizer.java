@@ -10,7 +10,9 @@ import java.util.Locale;
  * 중복 판정용 주소를 만든다(PRD 6.1). 같은 글을 가리키는 주소가 같은 문자열이 되게 한다.
  * 예: HTTPS://Example.COM:443/a?utm_source=x&b=2&a=1#top → https://example.com/a?b=2&a=1
  *
- * <p>경로와 쿼리는 받은 그대로(인코딩도 그대로) 둔다. 디코딩하면 다른 글이 같은 주소로 합쳐질 수 있다.
+ * <p>경로와 쿼리는 디코딩하지 않는다. 디코딩하면 다른 글이 같은 주소로 합쳐질 수 있다.
+ * 웹 표준(RFC 3986 6.2)이 같은 주소로 보는 변환만 더 한다: 빈 경로는 "/", 퍼센트 인코딩의 16진수는 대문자, 쿼리의 빈 조각 제거
+ * (개발자 결정 2026-12-16, PR #55 검수).
  * 스킴·포트·userinfo가 허용되는지는 여기서 보지 않는다(저장 요청 검사, Task 035).
  */
 public final class UrlNormalizer {
@@ -41,12 +43,16 @@ public final class UrlNormalizer {
         if (port != -1 && !isDefaultPort(scheme, port)) {
             result.append(':').append(port);
         }
-        if (uri.getRawPath() != null) {
-            result.append(uri.getRawPath());
+        // 4. 빈 경로와 "/"는 같은 페이지다. "/a"와 "/a/"는 다를 수 있으므로 그 밖의 경로는 그대로 둔다
+        String rawPath = uri.getRawPath();
+        if (rawPath == null || rawPath.isEmpty()) {
+            result.append('/');
+        } else {
+            result.append(uppercasePercentEncoding(rawPath));
         }
 
-        // 4. 추적용 값만 빼고 나머지 쿼리는 순서 그대로 둔다. 프래그먼트(#...)는 서버로 가지 않으므로 버린다
-        String query = removeTrackingParameters(uri.getRawQuery());
+        // 5. 추적용 값만 빼고 나머지 쿼리는 순서 그대로 둔다. 프래그먼트(#...)는 서버로 가지 않으므로 버린다
+        String query = uppercasePercentEncoding(removeTrackingParameters(uri.getRawQuery()));
         if (!query.isEmpty()) {
             result.append('?').append(query);
         }
@@ -60,6 +66,10 @@ public final class UrlNormalizer {
         }
         List<String> kept = new ArrayList<>();
         for (String parameter : rawQuery.split("&", -1)) {
+            // 끝이나 사이의 빈 조각(a=1& , a=1&&b=2)은 값이 아니다
+            if (parameter.isEmpty()) {
+                continue;
+            }
             String name = parameter;
             int equals = parameter.indexOf('=');
             if (equals >= 0) {
@@ -71,6 +81,21 @@ public final class UrlNormalizer {
             kept.add(parameter);
         }
         return String.join("&", kept);
+    }
+
+    // %ed → %ED 처럼 퍼센트 인코딩의 16진수만 대문자로 맞춘다. 디코딩은 하지 않는다
+    private static String uppercasePercentEncoding(String raw) {
+        StringBuilder result = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            result.append(c);
+            if (c == '%' && i + 2 < raw.length()) {
+                result.append(Character.toUpperCase(raw.charAt(i + 1)));
+                result.append(Character.toUpperCase(raw.charAt(i + 2)));
+                i += 2;
+            }
+        }
+        return result.toString();
     }
 
     private static boolean isDefaultPort(String scheme, int port) {
