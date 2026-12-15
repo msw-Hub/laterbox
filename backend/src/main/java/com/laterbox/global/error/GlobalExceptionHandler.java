@@ -54,6 +54,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<Object> handleBusinessException(BusinessException ex, WebRequest request) {
         ErrorCode errorCode = ex.getErrorCode();
         ProblemDetail problem = ProblemDetailFactory.create(errorCode);
+        // 입력칸을 짚을 수 있는 오류(예: 아이디 중복)는 fieldErrors를 함께 담는다
+        if (ex instanceof FieldBusinessException fieldException && !fieldException.getFieldErrors().isEmpty()) {
+            problem.setProperty("fieldErrors", fieldException.getFieldErrors());
+        }
         return respond(ex, errorCode, problem, new HttpHeaders(), errorCode.getStatus(), request);
     }
 

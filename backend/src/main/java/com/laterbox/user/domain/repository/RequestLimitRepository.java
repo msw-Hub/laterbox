@@ -64,6 +64,36 @@ public class RequestLimitRepository {
     }
 
     /**
+     * 막혀 있지 않을 때만 하나 센다. 센 행 수(1)를 돌려주고, 이미 막혀 있으면 쓰지 않고 0을 돌려준다.
+     * 같은 키로 동시에 들어온 요청은 행 잠금 뒤 WHERE를 다시 보므로, 앞 요청이 차단을 걸면 뒤 요청은 0이 된다.
+     * 예: 허용 5회에서 동시 요청 8개 → 5개만 1, 3개는 0 (PR #51 검수)
+     */
+    public int increaseUnlessBlocked(String limitType, String limitKey, Instant now, Instant windowStart,
+                                     int maxCount, Instant blockUntil) {
+        return jdbcClient.sql("""
+                        INSERT INTO request_limits (limit_type, limit_key, count, window_started_at, blocked_until, updated_at)
+                        VALUES (:type, :key, 1, :now, CASE WHEN 1 >= :max THEN :blockUntil END, :now)
+                        ON CONFLICT (limit_type, limit_key) DO UPDATE SET
+                            count = CASE WHEN request_limits.window_started_at <= :windowStart
+                                         THEN 1 ELSE request_limits.count + 1 END,
+                            window_started_at = CASE WHEN request_limits.window_started_at <= :windowStart
+                                                     THEN :now ELSE request_limits.window_started_at END,
+                            blocked_until = CASE WHEN (CASE WHEN request_limits.window_started_at <= :windowStart
+                                                            THEN 1 ELSE request_limits.count + 1 END) >= :max
+                                                 THEN :blockUntil ELSE request_limits.blocked_until END,
+                            updated_at = :now
+                        WHERE request_limits.blocked_until IS NULL OR request_limits.blocked_until <= :now
+                        """)
+                .param("type", limitType)
+                .param("key", limitKey)
+                .param("now", toTimestamp(now))
+                .param("windowStart", toTimestamp(windowStart))
+                .param("max", maxCount)
+                .param("blockUntil", toTimestamp(blockUntil))
+                .update();
+    }
+
+    /**
      * 세는 시간과 차단이 모두 끝난 지 오래된 기록을 지우고 지운 수를 돌려준다(PRD 6.4).
      * windowCutoff 이전에 세기 시작했고, 차단이 없거나 blockCutoff 이전에 풀린 행이 대상이다.
      */
