@@ -112,7 +112,7 @@ erDiagram
 |---|---|---|
 | `users` | 관리자, 회원, 데모 계정. 거절한 신청은 행을 지운다 | 022 |
 | 세션 테이블 2개 | 로그인 세션 | 023 |
-| `articles` | 글의 기본 정보와 상태. 목록에 필요한 값 | 029에서 최소로, 033에서 확장. 읽음 표시(`is_read`)는 100 |
+| `articles` | 글의 기본 정보와 상태. 목록에 필요한 값 | 029에서 최소로, 033에서 확장. 읽음 표시(`is_read`)는 100. 029의 `V4`는 컬럼, 외래 키, `ux_articles_user_url_active`, 값 CHECK까지 만들었고 `ck_articles_status_pair`와 `ix_articles_user_latest`는 033에서 더한다 |
 | `article_contents` | 정제한 본문과 대체 요약. 본문 수집이 끝난 글에만 있다 | 057 |
 | `article_summaries` | AI 요약 3줄과 실행 기록. AI 요약이 끝난 글에만 있다 | 067 |
 | `article_tags` | AI 요약의 키워드 | 067 |
