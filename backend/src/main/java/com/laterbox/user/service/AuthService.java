@@ -61,6 +61,22 @@ public class AuthService {
     }
 
     /**
+     * 세션을 만든 직후 계정이 아직 승인 상태인지 DB에서 다시 본다. 아니면 이용 중지·승인 대기 403이다.
+     * 로그인이 상태를 읽은 뒤 비밀번호를 비교하는 사이 이용이 중지되면, 중지 쪽의 세션 삭제가 새 세션보다 먼저 끝날 수 있다.
+     * 세션을 DB에 쓴 뒤 상태를 다시 읽으면, 두 순서가 어떻게 겹쳐도 한쪽이 상대의 변경을 본다(PR #52 검수).
+     */
+    @Transactional(readOnly = true)
+    public void checkStillApproved(Long userId) {
+        UserStatus status = userRepository.findStatusById(userId).orElse(UserStatus.SUSPENDED);
+        if (status == UserStatus.PENDING) {
+            throw new BusinessException(ErrorCode.ACCOUNT_PENDING, "로그인 직후 다시 본 상태가 승인 대기");
+        }
+        if (status != UserStatus.APPROVED) {
+            throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED, "로그인 직후 다시 본 상태가 승인 아님");
+        }
+    }
+
+    /**
      * 관리 포트 로그인: 관리자만 통과한다(PRD SEC-06).
      * 관리자가 아닌 계정은 비밀번호가 맞아도 로그인 실패와 같은 INVALID_CREDENTIALS이고 실패로 센다. 계정 상태도 알려 주지 않는다(docs/API.md 18).
      */

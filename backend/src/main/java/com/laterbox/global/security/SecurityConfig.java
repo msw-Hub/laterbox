@@ -19,6 +19,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.context.DelegatingSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
@@ -43,6 +44,9 @@ import java.util.List;
 @Configuration
 @EnableConfigurationProperties(OriginProperties.class)
 public class SecurityConfig {
+
+    // 회원 관리 API 경로. 권한 규칙과 403 응답 구분이 같은 매처를 쓴다
+    private static final PathPatternRequestMatcher ADMIN_API = PathPatternRequestMatcher.pathPattern("/api/admin/**");
 
     /**
      * 관리 포트 요청에 적용할 보안 규칙. 관리 포트에서 로그인한 관리자만 통과한다(PRD SEC-06).
@@ -93,6 +97,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/demo", "/api/auth/signup").permitAll()
                         // 로그아웃은 데모도 할 수 있다(docs/API.md 1.5). 회원가입도 Task 101에서 이 위에 둔다
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
+                        // 회원 관리는 관리자만. 데모 차단보다 앞에 두어 데모도 ADMIN_REQUIRED가 된다(SEC-09)
+                        .requestMatchers(ADMIN_API).hasRole("ADMIN")
                         // 데모는 모든 변경 요청이 403이다(SEC-05). 경로가 아니라 메서드로 막아 앞으로 생길 변경 API에도 그대로 적용된다
                         .requestMatchers(HttpMethod.POST).access(notDemo())
                         .requestMatchers(HttpMethod.PUT).access(notDemo())
@@ -127,6 +133,12 @@ public class SecurityConfig {
                             if (deniedException instanceof CsrfException) {
                                 exceptionResolver.resolveException(request, response, null,
                                         new BusinessException(ErrorCode.CSRF_INVALID, "CSRF 토큰 없음 또는 불일치"));
+                                return;
+                            }
+                            // 회원 관리 API의 역할 거절은 데모를 포함해 ADMIN_REQUIRED다(docs/API.md 1.5)
+                            if (ADMIN_API.matches(request)) {
+                                exceptionResolver.resolveException(request, response, null,
+                                        new BusinessException(ErrorCode.ADMIN_REQUIRED, "관리자가 아닌 회원 관리 요청"));
                                 return;
                             }
                             // 데모의 변경 요청도 상태만으로는 구분되지 않아 DEMO_READ_ONLY를 직접 정한다

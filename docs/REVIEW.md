@@ -8,6 +8,17 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-15 · PR #52 Task 102 회원 승인·관리 API
+
+- 리뷰어: Antigravity CLI(gemini-4-neon-high). 처리: Claude 메인 세션. 대상 커밋 `cedfe96`
+- 판정: 수정 후 병합. 지적 1건(중간), 반영. 외부 유출 점검 5항목 없음. API 계약 대조: 일치
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `MemberAdminService.suspend`, `AuthController.login` | 로그인이 "승인됨"을 읽고 비밀번호를 비교하는 사이 이용이 중지되면, 중지 쪽 세션 삭제가 먼저 끝나고 그 뒤 새 세션이 저장돼 살아남음 | 반영: 세션을 즉시 DB에 쓰고(`flush-mode: immediate`) 로그인 직후 상태를 다시 읽어 아니면 세션 삭제 후 403. 비밀번호 비교 중 다른 스레드로 중지하는 테스트가 수정 전 200(실패), 수정 뒤 403·세션 0건 |
+
+---
+
 ## 2026-12-15 · PR #51 Task 101 회원가입 API
 
 - 리뷰어: Antigravity CLI(gemini-4-neon-high). 처리: Claude 메인 세션. 대상 커밋 `f97fb6b`
