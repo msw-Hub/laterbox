@@ -19,16 +19,26 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import jakarta.servlet.http.Cookie;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -171,6 +181,51 @@ class SignupIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void 같은_IP의_동시_신청도_5번만_받는다() throws Exception {
+        // given: 같은 IP에서 8개를 한꺼번에 보낸다(PR #51 검수 지적 1)
+        String ip = newIp();
+        List<Integer> statuses = runConcurrently(8, i -> signup(body("회원", newUsername(), PASSWORD), ip));
+
+        // then: 5개만 201, 나머지는 429이고 횟수는 5에서 멈춘다
+        assertThat(statuses).filteredOn(s -> s == 201).hasSize(5);
+        assertThat(statuses).filteredOn(s -> s == 429).hasSize(3);
+        assertThat(countOf(ip)).isEqualTo(5);
+    }
+
+    @Test
+    void 같은_아이디로_동시에_신청해도_계정은_하나다() throws Exception {
+        // given: 서로 다른 IP에서 같은 아이디로 6개를 한꺼번에 보낸다(PR #51 검수 지적 2)
+        String username = newUsername();
+        List<Integer> statuses = runConcurrently(6, i -> signup(body("회원", username, PASSWORD), newIp()));
+
+        // then: 하나만 201, 나머지는 409이고 DB에도 한 행이다
+        assertThat(statuses).filteredOn(s -> s == 201).hasSize(1);
+        assertThat(statuses).filteredOn(s -> s == 409).hasSize(5);
+        assertThat(jdbcClient.sql("SELECT count(*) FROM users WHERE username = :u").param("u", username)
+                .query(Integer.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void 데모로_로그인한_상태에서도_가입을_받고_데모_세션은_그대로다() throws Exception {
+        // given: 데모 로그인 세션(PR #51 검수 지적 3, docs/API.md 1.5)
+        MvcResult demo = mockMvc.perform(post("/api/auth/demo").with(CsrfSupport.validToken(mockMvc))
+                        .header("Origin", "http://localhost:8080"))
+                .andExpect(status().isOk()).andReturn();
+        Cookie demoSession = demo.getResponse().getCookie("SESSION");
+
+        // when: 그 세션으로 가입을 신청한다
+        mockMvc.perform(post("/api/auth/signup").with(CsrfSupport.validToken(mockMvc)).with(remoteAddr(newIp()))
+                        .cookie(demoSession).header("Origin", "http://localhost:8080")
+                        .contentType(MediaType.APPLICATION_JSON).content(body("회원", newUsername(), PASSWORD)))
+                .andExpect(status().isCreated());
+
+        // then: 데모 세션은 그대로 데모다
+        mockMvc.perform(get("/api/auth/me").cookie(demoSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("DEMO"));
+    }
+
+    @Test
     void 꾸민_CF_Connecting_IP를_바꿔_보내도_가입_횟수를_피할_수_없다() throws Exception {
         String ip = newIp();
         for (int i = 0; i < 5; i++) {
@@ -225,6 +280,38 @@ class SignupIntegrationTest extends IntegrationTestSupport {
         assertThatThrownBy(() -> afterRestart.checkAvailable(ip))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.SIGNUP_TEMPORARILY_UNAVAILABLE);
+    }
+
+    // 요청 하나를 보내는 일. 순번을 받아 응답을 돌려준다
+    private interface Request {
+        ResultActions send(int index) throws Exception;
+    }
+
+    // 요청 count개를 CountDownLatch로 한꺼번에 출발시키고 상태 코드를 모은다
+    private List<Integer> runConcurrently(int count, Request request) throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(count);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            // 1. 모든 스레드가 출발 신호를 기다리게 한다
+            List<Future<Integer>> futures = new ArrayList<>();
+            for (int i = 0; i < count; i++) {
+                int index = i;
+                futures.add(executor.submit(() -> {
+                    start.await();
+                    return request.send(index).andReturn().getResponse().getStatus();
+                }));
+            }
+
+            // 2. 한꺼번에 출발시키고 결과를 모은다
+            start.countDown();
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> future : futures) {
+                statuses.add(future.get(30, TimeUnit.SECONDS));
+            }
+            return statuses;
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     // 승인 대기 상한 20, IP 허용 횟수만 바꾼 서비스. 새로 만들면 다시 켠 서버와 같다

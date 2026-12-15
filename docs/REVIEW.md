@@ -8,6 +8,19 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-15 · PR #51 Task 101 회원가입 API
+
+- 리뷰어: Antigravity CLI(gemini-4-neon-high). 처리: Claude 메인 세션. 대상 커밋 `f97fb6b`
+- 판정: 수정 후 병합. 지적 3건(중간 2, 낮음 1), 모두 반영. 외부 유출 점검 5항목 없음. API 계약 대조: 일치
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `SignupService.recordAttempt`, `RequestLimitRepository` | 차단 확인과 횟수 증가가 따로라 같은 IP 동시 요청이 모두 통과해 5회를 넘겨 가입 가능 | 반영: 막혀 있지 않을 때만 세는 조건부 증가(`increaseUnlessBlocked`), 0건이면 429. 동시 8건 테스트를 수정 전 코드로 돌려 8건 모두 201(실패) 확인, 수정 뒤 5건만 201 |
+| 2 | 중간 | `SignupIntegrationTest` | 같은 아이디 동시 가입 테스트 없음 | 반영: 다른 IP 6건 동시 → 201 하나, 409 다섯, DB 한 행 |
+| 3 | 낮음 | `SignupIntegrationTest` | 데모 세션의 가입 허용 테스트 없음 | 반영: 데모 세션으로 201, 세션은 데모 그대로 |
+
+---
+
 ## 2026-12-15 · PR #50 Task 096 버전 확인 스크립트
 
 - 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 대상 커밋 `9e28661`

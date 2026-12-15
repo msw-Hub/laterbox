@@ -64,12 +64,16 @@ public class SignupService {
 
     /**
      * 신청 한 번을 IP에 센다. 입력 오류·아이디 중복으로 실패해도 남아야 하므로 새 트랜잭션에서 바로 반영한다.
+     * 같은 IP의 동시 요청이 모두 checkAvailable을 지나도, 앞 요청이 차단을 걸었으면 여기서 세지 않고 429로 끝낸다.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordAttempt(String clientIp) {
         Instant now = Instant.now(clock);
-        requestLimitRepository.increase(SIGNUP_IP, clientIp, now, now.minus(properties.window()),
-                properties.ipMaxRequests(), now.plus(properties.block()));
+        int counted = requestLimitRepository.increaseUnlessBlocked(SIGNUP_IP, clientIp, now,
+                now.minus(properties.window()), properties.ipMaxRequests(), now.plus(properties.block()));
+        if (counted == 0) {
+            throw new BusinessException(ErrorCode.SIGNUP_TEMPORARILY_UNAVAILABLE, "가입 IP 차단 중(동시 요청)");
+        }
     }
 
     /**
