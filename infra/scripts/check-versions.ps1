@@ -50,11 +50,13 @@ function Get-CommandLine([string]$command) {
         $info.CreateNoWindow = $true
         $info.StandardOutputEncoding = [System.Text.Encoding]::UTF8
         $process = [System.Diagnostics.Process]::Start($info)
-        $output = $process.StandardOutput.ReadToEnd()
+        # 출력을 먼저 동기로 읽으면 멈춘 명령에서 15초 제한까지 가지 못하므로 비동기로 읽기 시작한다(PR #50 검수)
+        $readTask = $process.StandardOutput.ReadToEndAsync()
         if (-not $process.WaitForExit(15000)) {
-            $process.Kill()
+            try { $process.Kill() } catch {}
             return ""
         }
+        $output = $readTask.GetAwaiter().GetResult()
         if ($process.ExitCode -ne 0) { return "" }
         foreach ($line in $output.Split("`n")) {
             if ($line.Trim() -ne "") { return $line.Trim() }
@@ -72,13 +74,14 @@ function Get-VersionText([string]$text) {
     return ""
 }
 
-# 결과 한 줄을 더한다. 기대값이 비면 "표에 없음", 실제값이 비면 "확인 불가"
+# 결과 한 줄을 더한다. 실제값이 비면 "확인 불가", 기대값이 비면 "표에 없음"
 function Add-Result([string]$item, [string]$expected, [string]$actual, [string]$compareAs) {
     $status = "일치"
-    if ($expected -eq "") {
-        $status = "표에 없음"
-    } elseif ($actual -eq "") {
+    # 실제 값이 없으면 표에 있든 없든 "확인 불가"다(PR #50 검수)
+    if ($actual -eq "") {
         $status = "확인 불가"
+    } elseif ($expected -eq "") {
+        $status = "표에 없음"
     } elseif ($compareAs -eq "major") {
         # 표가 "17 (LTS)"처럼 주 버전만 정한 항목은 주 버전만 비교한다
         $expectedMajor = $expected.Split(" ")[0]

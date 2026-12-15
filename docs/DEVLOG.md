@@ -543,6 +543,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - 담당(2026-12-15, 개발 PC): Claude 메인 세션(스크립트 하나라 서브에이전트에 맡기지 않음).
 - `infra/scripts/check-versions.ps1`: `docs/TECH.md` 버전 표를 읽어 Java(주 버전), Gradle wrapper, Node.js, npm, Compose 파일·Dockerfile의 이미지 태그를 비교한다. Docker, Compose, Claude Code, Antigravity CLI, Orca는 버전 표에 없어 실제 버전만 적는다("표에 없음"). 명령이 없거나 실패하거나 15초를 넘기면 "확인 불가"로 적고 계속한다.
 - 불일치 표시 확인: 버전 표 복사본에서 Node.js 값만 바꿔 `-TechPath`로 넘기니 "불일치 1"이 나왔다. 실제 문서는 바꾸지 않았다.
+- 검수 반영(PR #50): 멈춘 명령에서 15초 제한이 걸리지 않던 문제와 설치되지 않은 도구가 "표에 없음"으로 나오던 문제를 고쳤다. PATH를 비워 실행하니 멈추지 않고 "확인 불가 8"로 나왔다.
 - 실패 사례: 처음에는 Gradle 버전을 `gradle-9.9.4-bin.zip` 뒤까지 읽어 불일치로 나왔다. 파일 이름 모양에서 버전만 꺼내게 고쳤다.
 - 개발 PC 실행 결과(1단계 기록, versions.md 3절):
 
