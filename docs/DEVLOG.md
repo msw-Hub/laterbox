@@ -313,7 +313,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 
 ---
 
-## 1단계 (진행 중)
+## 1단계 (완료)
 
 - 날짜: 2026-12-11
 - 단계: 1단계. Task별 기록을 아래에 쌓는다.
@@ -342,6 +342,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 096 | 버전 확인 스크립트 | PASS | 아래 Task 096 |
 | 101 | 회원가입 API | PASS | 아래 Task 101 |
 | 102 | 회원 승인·관리 API | PASS | 아래 Task 102 |
+| 030 | 1단계 완료 판정 | PASS | 아래 Task 030 |
 | 106 | 자동 검사(비밀 값, GitHub Actions, 허락 창) | 완료 | 아래 Task 106 |
 
 ### Task 017 모노레포 구조와 git 저장소 — PASS
@@ -594,6 +595,50 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - 테스트: `gradlew test` 128건 통과(26초). 새 테스트 메서드 7개(`MemberAdminIntegrationTest`): 회원·데모의 5개 API 403(상태 그대로), 미로그인 401과 CSRF·Origin 403, 승인 → 로그인 → 세션 두 개 연 뒤 중지 → 두 세션 401·새 로그인 403·다른 회원 세션 유지 → 다시 허용 → 로그인·글 유지, 목록 순서와 관리자·데모·비밀번호 미노출, 거절 삭제와 재거절 404, 맞지 않는 상태 변경 409(5가지), 관리자·데모 대상 400과 숫자가 아닌 번호 400.
 - 실패 사례(검수에서 발견): 로그인이 상태를 읽고 비밀번호를 비교하는 사이(수십~수백 ms) 이용이 중지되면, 중지 쪽은 아직 없는 세션을 찾지 못하고 끝나고 로그인 세션은 그 뒤 저장돼 살아남았다. 비밀번호 비교 안에서 다른 스레드로 중지를 실행하는 테스트로 재현(200). 세션을 즉시 DB에 쓰고 로그인 직후 상태를 다시 읽어 막았다(403, 세션 0건). 처음 만든 재현 테스트는 같은 스레드에서 중지해 로그인과 같은 트랜잭션에 묶여 재현되지 않았다. 동시성 재현은 실제처럼 다른 트랜잭션에서 해야 한다. 테스트 129건 통과.
 - 개발 PC Docker: 가입 → 관리자 승인 → 회원 로그인(`/me` 200) → 이용 중지 → 같은 세션 `/me` 401, 로그 "끝낸 세션=1". 확인 뒤 `down -v`, 임시 `.env` 삭제.
+
+### Task 030 1단계 완료 판정 — PASS
+
+- 판정일: 2026-12-15(개발자). 1단계 Task 22개 모두 완료. 판정 시점 develop `2e3b856`.
+- 전체 테스트(개발 PC): `gradlew test` 129건 통과, 실패 0. GitHub Actions 검사 3개(백엔드, 프론트엔드, 비밀 값)도 같은 커밋에서 성공.
+- PRD 10장 1단계 끝났다는 기준:
+
+| 기준 | 결과 | 근거 테스트 |
+|---|---|---|
+| 로그인이 동작한다 | PASS | `AuthIntegrationTest`(세션 쿠키 속성, 세션 ID 교체, 7일 만료) |
+| 데모의 변경 요청은 403 | PASS | `DemoReadOnlyIntegrationTest` |
+| 승인 전 로그인 거부, 승인 뒤 로그인 | PASS | `MemberAdminIntegrationTest` 승인·중지·다시 허용 흐름, `SignupIntegrationTest` 가입 직후 403 |
+| 회원 관리 API는 관리자 외 403 | PASS | `MemberAdminIntegrationTest`(회원·데모 × 5개 API, `ADMIN_REQUIRED`) |
+| IDOR(남의 글 번호로 조회 막기) | PASS | `ArticleIdorIntegrationTest`(역할끼리 9가지 조합: 본인 글 200, 남의 글·없는 글 8건 모두 404) |
+| `docs/SCREENS.md`·`docs/API.md` 개발자 확정 | PASS | 두 문서 상태 줄(2026-12-13 확정). 1단계 API(인증·가입·회원 관리·데모·IDOR·관리 포트)는 PR마다 `api-contract` 대조에서 일치 |
+
+- 함께 적는 결과(Task 030 항목): 이용 중지 즉시 세션 무효화(SEC-09) PASS — `MemberAdminIntegrationTest`, `SuspendDuringLoginIntegrationTest`(로그인 도중 중지). 가입 제한(SEC-10) PASS — `SignupIntegrationTest`(IP 1시간 5회, 동시 요청, 승인 대기 20명).
+- 단계 리뷰: 1단계 PR은 모두 병합 전에 Antigravity 읽기 검수를 받았고 결과는 `docs/REVIEW.md`에 있다. 같은 결과물을 다시 검토하지 않는다는 규칙(`AGENTS.md` 5절)에 따라 단계 전체 재리뷰는 하지 않았다(개발자 결정, 2026-12-15). 검수에서만 드러난 주요 구멍은 관리 포트 경로 인코딩 우회(#49), 동시 가입 횟수 우회(#51), 로그인 도중 이용 중지(#52)이고 모두 재현 테스트와 함께 고쳤다.
+- 버전 확인(개발 PC, `check-versions.ps1`, versions.md 3절):
+
+버전 확인 (2026-12-15 23:50, 기준: TECH.md)
+
+| 항목 | 버전 표 | 실제 | 결과 |
+|---|---|---|---|
+| Java | 17 (LTS) | 17.0.21.1 | 일치 | <!-- 버전 번호라 IP가 아님. secret-scan:allow -->
+| Gradle (wrapper) | 9.9.4 | 9.9.4 | 일치 |
+| Node.js | 24.19.0 | 24.19.0 | 일치 |
+| npm | 11.17.0 | 11.17.0 | 일치 |
+| Docker | - | 29.10.1 | 표에 없음 |
+| Docker Compose | - | 5.8.1 | 표에 없음 |
+| Claude Code | - | 2.1.347 | 표에 없음 |
+| Antigravity CLI | - | 1.5.30 | 표에 없음 |
+| Orca | - | 1.4.310 | 표에 없음 |
+| 이미지 postgres (infra\docker-compose.yml) | 18.7 | 18.7 | 일치 |
+| 이미지 ollama/ollama (infra\docker-compose.yml) | 0.40.21 | 0.40.21 | 일치 |
+| 이미지 nginx (infra\stage0\compose.yaml) | - | 1.30.9-alpine | 표에 없음 |
+| 이미지 cloudflare/cloudflared (infra\stage0\compose.yaml) | 2026.12.0 | 2026.12.0 | 일치 |
+| 이미지 busybox (infra\stage0\compose.yaml) | - | 1.38.0 | 표에 없음 |
+| 이미지 tailscale/tailscale (infra\stage0\compose.yaml) | v1.104.7 | v1.104.7 | 일치 |
+| 이미지 amazoncorretto (backend\Dockerfile) | 17.0.21-al2023 | 17.0.21-al2023 | 일치 |
+| 이미지 amazoncorretto (backend\Dockerfile) | 17.0.21-al2023-headless | 17.0.21-al2023-headless | 일치 |
+
+- 실행 중인 컨테이너 없음 또는 Docker 확인 불가
+- 불일치 0, 확인 불가 0
 
 ### 1단계 측정값
 
