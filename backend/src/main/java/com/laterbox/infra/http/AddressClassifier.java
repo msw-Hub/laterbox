@@ -69,9 +69,13 @@ public class AddressClassifier {
     }
 
     /**
-     * 4바이트(IPv4) 또는 16바이트(IPv6) 주소로 판정한다. 길이가 다르면 막는다.
+     * 4바이트(IPv4) 또는 16바이트(IPv6) 주소로 판정한다. 없거나 길이가 다르면 막는다.
      */
     public boolean isBlocked(byte[] address) {
+        // 0. 주소가 없으면 막는다(판정할 수 없으면 막는 쪽으로)
+        if (address == null) {
+            return true;
+        }
         // 1. IPv4는 막는 대역 중 하나에 들면 막는다
         if (address.length == 4) {
             return matchesAny(BLOCKED_V4, address);

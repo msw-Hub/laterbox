@@ -102,6 +102,7 @@ class AddressClassifierTest {
         // when, then
         assertThat(classifier.isBlocked((InetAddress) null)).isTrue();
         assertThat(classifier.isBlocked(new byte[5])).isTrue();
+        assertThat(classifier.isBlocked((byte[]) null)).isTrue();
     }
 
     // ::ffff:a.b.c.d 16바이트를 만든다
