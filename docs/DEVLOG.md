@@ -699,6 +699,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 032 | 작업 큐 테스트 시나리오 | 확정 | 아래 Task 032 |
 | 033 | 글·일일 카운터·작업 테이블 스키마 | PASS | 아래 Task 033 |
 | 034 | 주소 정규화 | PASS | 아래 Task 034 |
+| 035·036 | 저장 주소 검사, 저장 트랜잭션(중복·하루 한도) | PASS | 아래 Task 035·036 |
 
 ### Task 031 저장·일일 한도 테스트 시나리오 — 확정(2026-12-16, 개발자)
 
@@ -756,6 +757,15 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - `article/domain/rule/UrlNormalizer`: 스킴·호스트 소문자, 기본 포트(http 80, https 443) 제거, 프래그먼트 제거, `utm_*`·`fbclid`·`gclid`만 제거하고 나머지 쿼리 순서 유지. 경로와 쿼리의 인코딩은 풀지 않는다(풀면 다른 글이 같은 주소로 합쳐질 수 있음). 스킴·포트·userinfo 허용 여부와 2,000자 제한은 Task 035에서 본다.
 - 검수 반영(PR #55, 개발자 결정 2026-12-16): 웹 표준이 같은 주소로 보는 변환 3가지를 더했다. 빈 경로 → `/`, 퍼센트 인코딩 16진수 대문자(디코딩은 하지 않음), 쿼리의 빈 조각 제거. PRD 6.1에 한 줄 추가. 이것이 없으면 `https://example.com`과 `https://example.com/`, 끝에 `&`가 붙은 주소가 같은 글로 두 번 저장된다.
 - 테스트: `gradlew test --tests "*UrlNormalizerTest"` 25건 통과(031 정규화 시나리오 1~4와 위 변환, 다시 정규화해도 같은지, 주소 모양이 아닌 입력 거절).
+
+### Task 035·036 저장 주소 검사와 저장 트랜잭션 — PASS
+
+- 담당(2026-12-16, 개발 PC): Claude 메인 세션. 같은 API(`POST /api/articles`)의 검사와 저장이라 한 PR로 묶었다.
+- 035 `SaveUrlValidator`: http/https만, 포트 80/443만, userinfo 거부, 출처 호스트 255자 이하, 정규화한 주소 2,000자 이하. 어느 규칙에 걸렸는지는 로그에만 남기고 응답은 `400 INVALID_URL` 하나다. 차단 대역 IP 직접 표기 검사는 R-04 결정대로 Task 046에서 붙인다.
+- 036 `ArticleSaveService`(한 트랜잭션): ① `INSERT ... ON CONFLICT (user_id, normalized_url) WHERE deleted_at IS NULL DO NOTHING RETURNING`, 없으면 기존 글을 읽어 200 ② 새 글이면 그날 카운터 행을 `ON CONFLICT DO NOTHING`으로 만든 뒤 `UPDATE ... WHERE count < 한도` ③ 0건이면 `DailyLimitExceededException`(429, `dailyLimit`)으로 글까지 되돌림 ④ `EXTRACT` 작업(PENDING, AUTO) 생성 후 202. 날짜는 `Clock` 기준 Asia/Seoul.
+- 기존 테스트 하나의 기대 값을 바꿨다: `DemoReadOnlyIntegrationTest`에서 회원의 `POST /api/articles`가 "없는 주소 404"였는데, API가 생겨 "본문 검사 400"이 됐다. 확인하려는 것(회원은 권한 검사를 지나 403이 아님)은 그대로다.
+- 테스트: `gradlew test` 173건 통과. 새 테스트 `SaveUrlValidatorTest`(메서드 3개)와 `ArticleSaveIntegrationTest`(메서드 6개): 202/200/429 응답과 `dailyLimit`, 400 `INVALID_URL`·`VALIDATION_ERROR`, 한도 1개 전 다른 주소 3개 동시 → 1개만 저장되고 나머지는 글·작업 없음, 같은 주소 2개 동시 → 글 1개·차감 1번, 사용자별 카운터, 삭제한 글 주소는 새 글, 역할별 한도, 서울 23:59 → 00:01 경계.
+- 개발 PC Docker(임시 `.env`): `ftp://`, `:8080`, `user@host` 저장이 400 `INVALID_URL`, 새 주소 202, 정규화가 같은 주소 200(같은 id), `jobs`에 `EXTRACT|PENDING` 1건, 카운터를 50으로 맞춘 뒤 429 `DAILY_SAVE_LIMIT_EXCEEDED`. 확인 뒤 `down -v`, 임시 `.env` 삭제.
 
 ---
 

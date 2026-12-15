@@ -8,6 +8,16 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-16 · PR #56 Task 035·036 URL 저장 API와 하루 저장 한도
+
+- 리뷰어: Antigravity CLI(`gemini-4-neon-high`, API 계약 대조 포함). 처리: Claude 메인 세션. 판정: 병합 가능. API 계약 대조 일치(`POST /api/articles`). 지적 1건(낮음), 반영. 외부 유출 점검 5항목 없음
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 낮음 | `DailyLimitExceededException` 주석 | `dailyLimit` 근거를 API.md 2절(CSRF)로 적음 | 반영: 1.3절, 3.2절 7번 |
+
+---
+
 ## 2026-12-16 · PR #55 Task 034 주소 정규화
 
 - 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 대상 커밋 `9ac8924`. 판정: 수정 후 병합. 지적 3건(중간 2, 낮음 1), 모두 반영(PRD 6.1에 없는 규칙이라 개발자 결정). 외부 유출 점검 5항목 없음

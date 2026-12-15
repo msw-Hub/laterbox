@@ -1,5 +1,13 @@
 package com.laterbox.article.controller;
 
+import com.laterbox.article.dto.request.SaveArticleRequest;
+import com.laterbox.article.dto.response.ArticleSummaryResponse;
+import com.laterbox.article.service.ArticleSaveService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import com.laterbox.article.dto.response.ArticleDetailResponse;
 import com.laterbox.article.service.ArticleQueryService;
 import com.laterbox.global.common.CommonResponse;
@@ -12,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 글 API (docs/API.md 3.2). 1단계는 단건 조회 골격만 있다.
+ * 글 API (docs/API.md 3.2). 저장(Task 036)과 단건 조회 골격이 있다.
  */
 @RestController
 @RequestMapping("/api/articles")
@@ -20,6 +28,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class ArticleController {
 
     private final ArticleQueryService articleQueryService;
+    private final ArticleSaveService articleSaveService;
+
+    /** 주소를 저장한다. 새 글이면 202, 이미 저장한 주소면 기존 글과 200이다. */
+    @PostMapping
+    public ResponseEntity<CommonResponse<ArticleSummaryResponse>> saveArticle(
+            @AuthenticationPrincipal LoginUser loginUser, @Valid @RequestBody SaveArticleRequest request) {
+        ArticleSaveService.SaveResult result = articleSaveService.save(loginUser, request.url());
+        HttpStatus status = HttpStatus.OK;
+        if (result.created()) {
+            status = HttpStatus.ACCEPTED;
+        }
+        return ResponseEntity.status(status).body(CommonResponse.of(result.article()));
+    }
 
     /** 내 글 하나를 읽는다. 사용자 ID는 세션에서만 얻는다. */
     @GetMapping("/{articleId}")

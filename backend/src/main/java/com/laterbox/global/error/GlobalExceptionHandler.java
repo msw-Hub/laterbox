@@ -58,6 +58,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (ex instanceof FieldBusinessException fieldException && !fieldException.getFieldErrors().isEmpty()) {
             problem.setProperty("fieldErrors", fieldException.getFieldErrors());
         }
+        // 하루 한도 초과는 화면에 한도를 보여 주도록 dailyLimit을 함께 담는다
+        if (ex instanceof DailyLimitExceededException limitException) {
+            problem.setProperty("dailyLimit", limitException.getDailyLimit());
+        }
         return respond(ex, errorCode, problem, new HttpHeaders(), errorCode.getStatus(), request);
     }
 
