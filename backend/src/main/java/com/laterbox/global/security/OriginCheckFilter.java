@@ -10,6 +10,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -23,8 +24,8 @@ public class OriginCheckFilter extends OncePerRequestFilter {
     private final Set<String> allowedOrigins;
     private final HandlerExceptionResolver exceptionResolver; // 거절 응답을 GlobalExceptionHandler 형식으로 쓰기 위해
 
-    public OriginCheckFilter(OriginProperties properties, HandlerExceptionResolver exceptionResolver) {
-        this.allowedOrigins = Set.copyOf(properties.allowedOrigins());
+    public OriginCheckFilter(List<String> allowedOrigins, HandlerExceptionResolver exceptionResolver) {
+        this.allowedOrigins = Set.copyOf(allowedOrigins);
         this.exceptionResolver = exceptionResolver;
     }
 

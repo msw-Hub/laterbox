@@ -9,6 +9,7 @@ import com.laterbox.user.domain.enums.UserRole;
 import com.laterbox.user.domain.enums.UserStatus;
 import com.laterbox.user.domain.repository.UserRepository;
 import com.laterbox.user.domain.rule.PasswordRule;
+import com.laterbox.user.dto.response.AdminMeResponse;
 import com.laterbox.user.dto.response.MeResponse;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -46,30 +47,30 @@ public class AuthService {
      * 비밀번호가 맞을 때만 승인 대기·이용 중지를 알려 준다. INVALID_CREDENTIALS만 실패 횟수로 센다(docs/API.md 3.1).
      */
     public LoginUser authenticate(String username, String rawPassword, String clientIp) {
-        // 1. 72바이트를 넘는 비밀번호는 비교하지 않고 실패로 본다. BCrypt가 뒤를 버려 앞부분만 같은 비밀번호가 통과하는 것을 막는다(SEC-01)
-        if (!PasswordRule.fitsBcrypt(rawPassword)) {
-            throw invalidCredentials(clientIp, username, "비밀번호가 72바이트를 넘음");
-        }
+        // 1. 아이디와 비밀번호를 확인한다
+        User user = checkPassword(username, rawPassword, clientIp);
 
-        // 2. 계정을 찾는다. 없어도 해시 비교는 한 번 한다
-        Optional<User> found = userRepository.findByUsername(username);
-        if (found.isEmpty()) {
-            passwordEncoder.matches(rawPassword, dummyHash);
-            throw invalidCredentials(clientIp, username, "없는 아이디");
-        }
-        User user = found.get();
-
-        // 3. 비밀번호를 비교한다. 데모는 비밀번호로 로그인하지 않는다(임의 값이라 맞을 일도 없다)
-        if (!passwordEncoder.matches(rawPassword, user.getPasswordHash()) || user.getRole() == UserRole.DEMO) {
-            throw invalidCredentials(clientIp, username, "비밀번호 불일치");
-        }
-
-        // 4. 비밀번호가 맞았으니 계정 상태를 알려 준다(PRD 2장)
+        // 2. 비밀번호가 맞았으니 계정 상태를 알려 준다(PRD 2장)
         if (user.getStatus() == UserStatus.PENDING) {
             throw new BusinessException(ErrorCode.ACCOUNT_PENDING);
         }
         if (user.getStatus() == UserStatus.SUSPENDED) {
             throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
+        }
+        return toLoginUser(user);
+    }
+
+    /**
+     * 관리 포트 로그인: 관리자만 통과한다(PRD SEC-06).
+     * 관리자가 아닌 계정은 비밀번호가 맞아도 로그인 실패와 같은 INVALID_CREDENTIALS이고 실패로 센다. 계정 상태도 알려 주지 않는다(docs/API.md 18).
+     */
+    public LoginUser authenticateAdmin(String username, String rawPassword, String clientIp) {
+        // 1. 아이디와 비밀번호를 확인한다
+        User user = checkPassword(username, rawPassword, clientIp);
+
+        // 2. 관리자가 아니면 틀린 비밀번호와 똑같이 끝낸다
+        if (user.getRole() != UserRole.ADMIN) {
+            throw invalidCredentials(clientIp, username, "관리 포트에 관리자가 아닌 계정");
         }
         return toLoginUser(user);
     }
@@ -90,6 +91,37 @@ public class AuthService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED, "세션의 사용자가 없음"));
         return MeResponse.from(user, dailySaveLimitProperties.limitOf(user.getRole()));
+    }
+
+    /**
+     * 관리 포트에서 로그인한 관리자의 정보를 돌려준다.
+     */
+    public AdminMeResponse findAdminMe(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED, "세션의 사용자가 없음"));
+        return AdminMeResponse.from(user);
+    }
+
+    // 아이디와 비밀번호가 맞는 계정을 찾는다. 틀리면 계정이 있든 없든 같은 INVALID_CREDENTIALS다
+    private User checkPassword(String username, String rawPassword, String clientIp) {
+        // 1. 72바이트를 넘는 비밀번호는 비교하지 않고 실패로 본다. BCrypt가 뒤를 버려 앞부분만 같은 비밀번호가 통과하는 것을 막는다(SEC-01)
+        if (!PasswordRule.fitsBcrypt(rawPassword)) {
+            throw invalidCredentials(clientIp, username, "비밀번호가 72바이트를 넘음");
+        }
+
+        // 2. 계정을 찾는다. 없어도 해시 비교는 한 번 한다
+        Optional<User> found = userRepository.findByUsername(username);
+        if (found.isEmpty()) {
+            passwordEncoder.matches(rawPassword, dummyHash);
+            throw invalidCredentials(clientIp, username, "없는 아이디");
+        }
+        User user = found.get();
+
+        // 3. 비밀번호를 비교한다. 데모는 비밀번호로 로그인하지 않는다(임의 값이라 맞을 일도 없다)
+        if (!passwordEncoder.matches(rawPassword, user.getPasswordHash()) || user.getRole() == UserRole.DEMO) {
+            throw invalidCredentials(clientIp, username, "비밀번호 불일치");
+        }
+        return user;
     }
 
     // 실패를 센 뒤 INVALID_CREDENTIALS 예외를 만든다
