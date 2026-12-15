@@ -5,7 +5,11 @@ import com.laterbox.global.security.ClientIpResolver;
 import com.laterbox.global.security.LoginPort;
 import com.laterbox.global.security.LoginSessionManager;
 import com.laterbox.global.security.LoginUser;
+import com.laterbox.user.domain.rule.PasswordRule;
 import com.laterbox.user.dto.request.LoginRequest;
+import com.laterbox.user.dto.request.SignupRequest;
+import com.laterbox.user.dto.response.SignupResponse;
+import com.laterbox.user.service.SignupService;
 import com.laterbox.user.dto.response.MeResponse;
 import com.laterbox.user.service.AuthService;
 import com.laterbox.user.service.LoginLimitService;
@@ -23,6 +27,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.http.HttpStatus;
 
 /**
  * 로그인·데모 로그인·로그아웃·내 정보 API (docs/API.md 3.1).
@@ -32,10 +38,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AuthController {
 
+    private static final String PASSWORD_TOO_LONG_MESSAGE = "비밀번호는 72바이트 이하로 입력해 주세요. 한글은 한 글자가 3바이트입니다.";
+
     private final AuthService authService;
     private final LoginSessionManager loginSessionManager;
     private final LoginLimitService loginLimitService;
     private final ClientIpResolver clientIpResolver;
+    private final SignupService signupService;
 
     /**
      * CSRF 토큰을 꺼내 XSRF-TOKEN 쿠키가 내려가게 한다. 토큰은 쓰일 때까지 만들지 않기 때문이다.
@@ -79,6 +88,38 @@ public class AuthController {
 
         // 5. 화면이 쓸 사용자 정보를 돌려준다
         return CommonResponse.of(authService.findMe(loginUser.userId()));
+    }
+
+    /**
+     * 회원가입을 신청한다. 로그인 여부와 상관없이 받고, 신청해도 로그인되지 않는다(docs/API.md 6번).
+     * 검사 순서: 가입 제한(429) → 입력 형식(400) → 아이디 중복(409). 입력 오류와 중복으로 실패한 신청도 횟수에 넣는다.
+     */
+    @PostMapping("/signup")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CommonResponse<SignupResponse> signup(@Valid @RequestBody SignupRequest request, BindingResult bindingResult,
+                                                 HttpServletRequest httpRequest)
+            throws MethodArgumentNotValidException, NoSuchMethodException {
+        // 1. IP가 막혔거나 승인 대기 인원이 다 찼으면 세지 않고 429로 끝낸다(SEC-10)
+        String clientIp = clientIpResolver.resolve(httpRequest);
+        signupService.checkAvailable(clientIp);
+
+        // 2. 이번 신청을 센다. 뒤에서 실패해도 남는다
+        signupService.recordAttempt(clientIp);
+
+        // 3. 비밀번호가 BCrypt가 쓰는 72바이트를 넘으면 잘라 쓰지 않고 입력 오류로 돌려준다(SEC-01)
+        if (request.password() != null && !PasswordRule.fitsBcrypt(request.password())) {
+            bindingResult.rejectValue("password", "TooLong", PASSWORD_TOO_LONG_MESSAGE);
+        }
+
+        // 4. 입력 형식 오류는 @Valid가 바로 던지는 것과 같은 400 VALIDATION_ERROR로 응답한다
+        if (bindingResult.hasErrors()) {
+            MethodParameter parameter = new MethodParameter(AuthController.class.getMethod("signup",
+                    SignupRequest.class, BindingResult.class, HttpServletRequest.class), 0);
+            throw new MethodArgumentNotValidException(parameter, bindingResult);
+        }
+
+        // 5. 회원·승인 대기로 만든다. 세션은 만들지 않는다
+        return CommonResponse.of(signupService.signup(request));
     }
 
     /** 데모 계정으로 바로 로그인한다. */

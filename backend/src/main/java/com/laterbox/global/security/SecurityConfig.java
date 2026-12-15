@@ -90,7 +90,7 @@ public class SecurityConfig {
                         // 관리 경로는 공개 포트에서 무조건 거절한다. 앞의 PortRoutingFilter가 404로 끝내지만 한 겹 더 둔다(SEC-06)
                         .requestMatchers("/internal/**").denyAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/demo").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/demo", "/api/auth/signup").permitAll()
                         // 로그아웃은 데모도 할 수 있다(docs/API.md 1.5). 회원가입도 Task 101에서 이 위에 둔다
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
                         // 데모는 모든 변경 요청이 403이다(SEC-05). 경로가 아니라 메서드로 막아 앞으로 생길 변경 API에도 그대로 적용된다
