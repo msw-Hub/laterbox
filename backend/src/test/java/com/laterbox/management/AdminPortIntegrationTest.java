@@ -86,6 +86,33 @@ class AdminPortIntegrationTest extends IntegrationTestSupport {
         assertThat(adminPath.body()).contains("\"errorCode\":\"UNAUTHORIZED\"");
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "/%69nternal/ping",      // %69는 i. 글자를 인코딩해 경로 비교를 피하려는 요청
+            "/%69nternal/auth/csrf",
+            "/internal",             // 끝 슬래시 없음
+            "/internal/"             // 관리 경로의 맨 앞
+    })
+    void 공개_포트에서_인코딩하거나_모양을_바꾼_관리_경로도_404다(String path) throws Exception {
+        // given: 공개 포트에서 로그인한 회원 세션도 들고 간다(PR #49 검수 지적 1)
+        String username = saveUser(UserRole.MEMBER, UserStatus.APPROVED);
+        Cookie memberSession = lastSessionCookie(mockMvc.perform(post("/api/auth/login")
+                        .with(CsrfSupport.validToken(mockMvc)).header("Origin", PUBLIC_ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON).content(loginBody(username, MEMBER_PASSWORD)))
+                .andExpect(status().isOk()).andReturn());
+        HttpClient client = HttpClient.newHttpClient();
+
+        // when: 실제 공개 포트로 로그인 없이, 그리고 회원 세션으로 보낸다
+        HttpResponse<String> anonymous = send(client, publicPort, path);
+        HttpRequest withSession = HttpRequest.newBuilder(URI.create("http://localhost:" + publicPort + path))
+                .header("Cookie", "SESSION=" + memberSession.getValue()).GET().build();
+        HttpResponse<String> member = client.send(withSession, HttpResponse.BodyHandlers.ofString());
+
+        // then: 둘 다 관리 API에 닿지 않고 404다
+        assertThat(anonymous.statusCode()).isEqualTo(404);
+        assertThat(member.statusCode()).isEqualTo(404);
+    }
+
     @Test
     void 관리_포트에서_로그인한_관리자만_응답을_받는다() throws Exception {
         // given: 로그인하지 않은 요청은 401
@@ -100,9 +127,20 @@ class AdminPortIntegrationTest extends IntegrationTestSupport {
                 .andReturn();
 
         // then: 그 세션으로 관리 경로가 응답한다
-        mockMvc.perform(get("/internal/ping").with(onAdminPort()).cookie(lastSessionCookie(login)))
+        Cookie adminSession = lastSessionCookie(login);
+        mockMvc.perform(get("/internal/ping").with(onAdminPort()).cookie(adminSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("OK"));
+
+        // when: 관리 포트에서 로그아웃한다(PR #49 검수 지적 2)
+        mockMvc.perform(post("/internal/auth/logout").with(onAdminPort()).with(CsrfSupport.validToken(mockMvc))
+                        .header("Origin", ADMIN_ORIGIN).cookie(adminSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").doesNotExist());
+
+        // then: 로그아웃한 세션은 더 이상 통하지 않는다
+        mockMvc.perform(get("/internal/ping").with(onAdminPort()).cookie(adminSession))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

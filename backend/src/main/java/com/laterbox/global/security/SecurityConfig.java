@@ -87,6 +87,8 @@ public class SecurityConfig {
                         // 컨테이너가 넘긴 오류 처리(/error)는 막지 않는다. 막으면 필터가 거절한 400 등이 내용 없는 401로 바뀐다(Task 019 확인).
                         // 주소가 아니라 디스패치 종류로 열어, 밖에서 /error를 직접 부르는 요청은 막는다
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // 관리 경로는 공개 포트에서 무조건 거절한다. 앞의 PortRoutingFilter가 404로 끝내지만 한 겹 더 둔다(SEC-06)
+                        .requestMatchers("/internal/**").denyAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/demo").permitAll()
                         // 로그아웃은 데모도 할 수 있다(docs/API.md 1.5). 회원가입도 Task 101에서 이 위에 둔다
