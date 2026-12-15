@@ -61,4 +61,10 @@ public class User {
         user.updatedAt = now;
         return user;
     }
+
+    /** 계정 상태를 바꾼다. 어떤 상태에서 바꿀 수 있는지는 서비스가 정한다. */
+    public void changeStatus(UserStatus status, Instant now) {
+        this.status = status;
+        this.updatedAt = now;
+    }
 }
