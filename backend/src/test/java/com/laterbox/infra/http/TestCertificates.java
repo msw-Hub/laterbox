@@ -36,41 +36,49 @@ final class TestCertificates {
         File dir = Files.createTempDirectory("laterbox-tls").toFile();
         File store = new File(dir, "server.p12");
         char[] password = UUID.randomUUID().toString().toCharArray();
-        String keytool = System.getProperty("java.home") + File.separator + "bin" + File.separator + "keytool";
-        Process process = new ProcessBuilder(keytool, "-genkeypair", "-alias", "server", "-keyalg", "EC",
-                "-groupname", "secp256r1", "-dname", "CN=" + hostname, "-ext", "SAN=dns:" + hostname,
-                "-validity", "2", "-storetype", "PKCS12", "-keystore", store.getAbsolutePath(),
-                "-storepass", new String(password), "-keypass", new String(password))
-                .redirectErrorStream(true).start();
-        process.getInputStream().readAllBytes();
-        if (!process.waitFor(60, TimeUnit.SECONDS) || process.exitValue() != 0) {
-            throw new IllegalStateException("테스트 인증서를 만들지 못함");
+        // 성공하든 실패하든 끝에서 임시 파일을 지운다(finally)
+        SSLContext server;
+        SSLContext client;
+        X509TrustManager trustManager;
+        try {
+            String keytool = System.getProperty("java.home") + File.separator + "bin" + File.separator + "keytool";
+            Process process = new ProcessBuilder(keytool, "-genkeypair", "-alias", "server", "-keyalg", "EC",
+                    "-groupname", "secp256r1", "-dname", "CN=" + hostname, "-ext", "SAN=dns:" + hostname,
+                    "-validity", "2", "-storetype", "PKCS12", "-keystore", store.getAbsolutePath(),
+                    "-storepass", new String(password), "-keypass", new String(password))
+                    .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+            if (!process.waitFor(60, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                throw new IllegalStateException("테스트 인증서 만들기가 60초 안에 끝나지 않음");
+            }
+            if (process.exitValue() != 0) {
+                throw new IllegalStateException("테스트 인증서를 만들지 못함");
+            }
+
+            // 2. 서버 쪽: 개인키와 인증서
+            KeyStore keyStore = KeyStore.getInstance("PKCS12");
+            try (InputStream in = new FileInputStream(store)) {
+                keyStore.load(in, password);
+            }
+            KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+            kmf.init(keyStore, password);
+            server = SSLContext.getInstance("TLS");
+            server.init(kmf.getKeyManagers(), null, null);
+
+            // 3. 클라이언트 쪽: 이 인증서 하나만 믿는다
+            Certificate certificate = keyStore.getCertificate("server");
+            KeyStore trustStore = KeyStore.getInstance(KeyStore.getDefaultType());
+            trustStore.load(null, null);
+            trustStore.setCertificateEntry("server", certificate);
+            TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+            tmf.init(trustStore);
+            trustManager = (X509TrustManager) tmf.getTrustManagers()[0];
+            client = SSLContext.getInstance("TLS");
+            client.init(null, new TrustManager[]{trustManager}, null);
+        } finally {
+            store.delete();
+            dir.delete();
         }
-
-        // 2. 서버 쪽: 개인키와 인증서
-        KeyStore keyStore = KeyStore.getInstance("PKCS12");
-        try (InputStream in = new FileInputStream(store)) {
-            keyStore.load(in, password);
-        }
-        KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-        kmf.init(keyStore, password);
-        SSLContext server = SSLContext.getInstance("TLS");
-        server.init(kmf.getKeyManagers(), null, null);
-
-        // 3. 클라이언트 쪽: 이 인증서 하나만 믿는다
-        Certificate certificate = keyStore.getCertificate("server");
-        KeyStore trustStore = KeyStore.getInstance(KeyStore.getDefaultType());
-        trustStore.load(null, null);
-        trustStore.setCertificateEntry("server", certificate);
-        TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-        tmf.init(trustStore);
-        X509TrustManager trustManager = (X509TrustManager) tmf.getTrustManagers()[0];
-        SSLContext client = SSLContext.getInstance("TLS");
-        client.init(null, new TrustManager[]{trustManager}, null);
-
-        // 4. 임시 파일은 바로 지운다
-        store.delete();
-        dir.delete();
         return new TestCertificates(server, client, trustManager);
     }
 }
