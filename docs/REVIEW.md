@@ -8,6 +8,18 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-15 · Task 026 데모 변경 차단 (로컬 브랜치, PR 전)
+
+- 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 대상 커밋 `f9f1971`(기준 `feature/025-login-rate-limit`)
+- 판정: 수정 후 병합. 지적 1건(중간 1), 타당해 반영
+- 외부 유출 점검: 5항목 모두 없음. API 계약 대조: 1.5 데모 계정 항목과 `DEMO_READ_ONLY` 일치
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `DemoReadOnlyIntegrationTest.java` | 검사 순서(CSRF·Origin → 401 → 데모)를 확인하는 테스트가 없음 | 반영: 미로그인 401, 데모라도 토큰 없음·허용되지 않은 출처는 `CSRF_INVALID`인지 확인하는 테스트 추가 |
+
+---
+
 ## 2026-12-15 · Task 025 로그인 실패 제한 (로컬 브랜치, PR 전)
 
 - 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 대상 커밋 `72d9255`(기준 `feature/024-csrf-origin`)
