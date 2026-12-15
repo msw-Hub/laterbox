@@ -14,7 +14,8 @@ import org.springframework.context.annotation.Import;
         "laterbox.admin.username=" + IntegrationTestSupport.ADMIN_USERNAME,
         "laterbox.admin.password=" + IntegrationTestSupport.ADMIN_PASSWORD,
         "laterbox.admin.name=관리자",
-        "laterbox.scheduling.enabled=false" // 정해진 시각 작업은 끄고 테스트에서 직접 부른다
+        "laterbox.scheduling.enabled=false", // 정해진 시각 작업은 끄고 테스트에서 직접 부른다
+        "logging.level.com.laterbox.global.error=debug" // 401 로그(debug)까지 출력해 로그 가리기를 확인한다(Task 028)
 })
 @AutoConfigureMockMvc
 @Import({TestcontainersConfig.class, TestClockConfig.class})

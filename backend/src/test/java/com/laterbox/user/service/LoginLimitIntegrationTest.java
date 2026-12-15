@@ -2,6 +2,7 @@ package com.laterbox.user.service;
 
 import com.laterbox.global.error.BusinessException;
 import com.laterbox.global.error.ErrorCode;
+import com.laterbox.support.CsrfSupport;
 import com.laterbox.support.IntegrationTestSupport;
 import com.laterbox.support.TestClock;
 import com.laterbox.user.domain.entity.User;
@@ -26,7 +27,6 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -184,7 +184,7 @@ class LoginLimitIntegrationTest extends IntegrationTestSupport {
             request.header("CF-Connecting-IP", cfConnectingIp);
         }
         return mockMvc.perform(request
-                .with(csrf())
+                .with(CsrfSupport.validToken(mockMvc))
                 .with(mockRequest -> {
                     mockRequest.setRemoteAddr(ip);
                     return mockRequest;

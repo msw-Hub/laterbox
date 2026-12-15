@@ -1,5 +1,6 @@
 package com.laterbox.global.security;
 
+import com.laterbox.support.CsrfSupport;
 import com.laterbox.support.IntegrationTestSupport;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
@@ -11,7 +12,6 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -39,10 +39,10 @@ class CsrfOriginIntegrationTest extends IntegrationTestSupport {
         // given
         MockHttpServletRequestBuilder request = post("/api/auth/demo");
         if (token.equals("VALID")) {
-            request.with(csrf());
+            request.with(CsrfSupport.validToken(mockMvc));
         }
         if (token.equals("INVALID")) {
-            request.with(csrf().useInvalidToken());
+            request.with(CsrfSupport.invalidToken(mockMvc));
         }
         if (!origin.isEmpty()) {
             request.header("Origin", origin);
