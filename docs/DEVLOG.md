@@ -608,7 +608,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 데모의 변경 요청은 403 | PASS | `DemoReadOnlyIntegrationTest` |
 | 승인 전 로그인 거부, 승인 뒤 로그인 | PASS | `MemberAdminIntegrationTest` 승인·중지·다시 허용 흐름, `SignupIntegrationTest` 가입 직후 403 |
 | 회원 관리 API는 관리자 외 403 | PASS | `MemberAdminIntegrationTest`(회원·데모 × 5개 API, `ADMIN_REQUIRED`) |
-| IDOR(남의 글 번호로 조회 막기) | PASS | `ArticleIdorIntegrationTest`(역할끼리 9가지 조합, 모두 404) |
+| IDOR(남의 글 번호로 조회 막기) | PASS | `ArticleIdorIntegrationTest`(역할끼리 9가지 조합: 본인 글 200, 남의 글·없는 글 8건 모두 404) |
 | `docs/SCREENS.md`·`docs/API.md` 개발자 확정 | PASS | 두 문서 상태 줄(2026-12-13 확정). 1단계 API(인증·가입·회원 관리·데모·IDOR·관리 포트)는 PR마다 `api-contract` 대조에서 일치 |
 
 - 함께 적는 결과(Task 030 항목): 이용 중지 즉시 세션 무효화(SEC-09) PASS — `MemberAdminIntegrationTest`, `SuspendDuringLoginIntegrationTest`(로그인 도중 중지). 가입 제한(SEC-10) PASS — `SignupIntegrationTest`(IP 1시간 5회, 동시 요청, 승인 대기 20명).
