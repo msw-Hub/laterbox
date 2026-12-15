@@ -193,12 +193,15 @@ class AuthIntegrationTest extends IntegrationTestSupport {
                 HttpResponse.BodyHandlers.ofString());
         HttpResponse<String> anonymous = client.send(HttpRequest.newBuilder(URI.create(base + "/api/auth/me")).build(),
                 HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> directError = client.send(HttpRequest.newBuilder(URI.create(base + "/error")).build(),
+                HttpResponse.BodyHandlers.ofString());
 
         // then
         assertThat(doubleSlash.statusCode()).isEqualTo(400);
         assertThat(doubleSlash.body()).contains("\"errorCode\":\"INVALID_REQUEST\"");
         assertThat(anonymous.statusCode()).isEqualTo(401);
         assertThat(anonymous.body()).contains("\"errorCode\":\"UNAUTHORIZED\"");
+        assertThat(directError.statusCode()).isEqualTo(401);
     }
 
     // 테스트끼리 겹치지 않는 아이디로 회원을 만든다

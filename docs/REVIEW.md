@@ -8,6 +8,20 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-15 · Task 023 로그인·세션 (로컬 브랜치, PR 전)
+
+- 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 대상 커밋 `f69e759`(기준 `feature/022-users-schema`)
+- 판정: 병합 가능. 지적 3건(낮음 3), 모두 타당해 반영
+- 외부 유출 점검: 5항목 모두 없음. API 계약 대조: 3.1의 1)~5) 일치(Origin·CSRF_INVALID는 Task 024, 429는 Task 025 범위)
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 낮음 | `SecurityConfig.java` | `/error` 주소를 열어 밖에서 직접 부르면 500과 error 로그가 남음 | 반영: ERROR 디스패치만 열고, 직접 호출은 401임을 테스트에 추가 |
+| 2 | 낮음 | `docs/DEVLOG.md` | 새 테스트 메서드 수를 6개로 잘못 셈 | 반영: 7개 |
+| 3 | 낮음 | `docs/DEVLOG.md` | 1단계 남은 문제에 Task 023으로 해결된 항목이 남음 | 반영: 해결됨 한 줄로 정리 |
+
+---
+
 ## 2026-12-15 · Task 022 사용자 테이블과 관리자·데모 계정 (로컬 브랜치, PR 전)
 
 - 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 대상 커밋 `8d0fc9a`, 파일 18개
