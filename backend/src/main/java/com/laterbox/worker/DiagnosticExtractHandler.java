@@ -16,7 +16,7 @@ import java.time.Duration;
  * 강제 종료 복구 확인용 수집 처리기(Task 042, 개발자 결정 2026-12-16). 외부 요청 없이 정한 시간만큼 기다렸다가 끝난다.
  * 실제 본문 수집 처리기(Task 055)가 없을 때 "처리 중" 상태를 만들어 서버를 죽여 보려고 둔다.
  * 기본은 꺼져 있고 개발 PC 확인용 Compose 파일(infra/docker-compose.killtest.yml)에서만 켠다.
- * Task 055에서 실제 처리기가 생기면 종류마다 처리기가 하나여야 하므로 이 클래스는 주석 처리한다.
+ * 종류마다 처리기는 하나여야 하므로, 이 처리기를 켜면 실제 수집 처리기(ExtractJobHandler)는 같은 설정으로 꺼진다(Task 055).
  */
 @Slf4j
 @Component

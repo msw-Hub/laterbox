@@ -8,9 +8,20 @@ public class JobFailedException extends RuntimeException {
 
     private final String errorType; // PRD 4.6 오류 유형
 
+    private final String retryAfter; // HTTP_429의 Retry-After 헤더 값(Task 058이 쓴다). 없으면 null
+
     public JobFailedException(String errorType, String message) {
+        this(errorType, message, null);
+    }
+
+    public JobFailedException(String errorType, String message, String retryAfter) {
         super(message);
         this.errorType = errorType;
+        this.retryAfter = retryAfter;
+    }
+
+    public String getRetryAfter() {
+        return retryAfter;
     }
 
     public String getErrorType() {
