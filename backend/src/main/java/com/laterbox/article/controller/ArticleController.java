@@ -9,18 +9,20 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import com.laterbox.article.dto.response.ArticleDetailResponse;
+import com.laterbox.article.service.ArticleDeleteService;
 import com.laterbox.article.service.ArticleQueryService;
 import com.laterbox.global.common.CommonResponse;
 import com.laterbox.global.security.LoginUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 글 API (docs/API.md 3.2). 저장(Task 036)과 단건 조회 골격이 있다.
+ * 글 API (docs/API.md 3.2). 저장(Task 036), 단건 조회 골격, 삭제(Task 059)가 있다.
  */
 @RestController
 @RequestMapping("/api/articles")
@@ -29,6 +31,7 @@ public class ArticleController {
 
     private final ArticleQueryService articleQueryService;
     private final ArticleSaveService articleSaveService;
+    private final ArticleDeleteService articleDeleteService;
 
     /** 주소를 저장한다. 새 글이면 202, 이미 저장한 주소면 기존 글과 200이다. */
     @PostMapping
@@ -47,5 +50,13 @@ public class ArticleController {
     public CommonResponse<ArticleDetailResponse> findArticle(@AuthenticationPrincipal LoginUser loginUser,
                                                              @PathVariable Long articleId) {
         return CommonResponse.of(articleQueryService.findMyArticle(loginUser.userId(), articleId));
+    }
+
+    /** 내 글 하나를 지운다(소프트 삭제). 남의 글·없는 글·이미 지운 글은 404다. */
+    @DeleteMapping("/{articleId}")
+    public CommonResponse<Void> deleteArticle(@AuthenticationPrincipal LoginUser loginUser,
+                                              @PathVariable Long articleId) {
+        articleDeleteService.delete(loginUser.userId(), articleId);
+        return CommonResponse.empty();
     }
 }

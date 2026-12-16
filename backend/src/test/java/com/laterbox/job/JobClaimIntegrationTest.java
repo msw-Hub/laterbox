@@ -13,6 +13,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -48,6 +50,9 @@ class JobClaimIntegrationTest extends IntegrationTestSupport {
 
     @Autowired
     TestClock testClock;
+
+    @Autowired
+    PlatformTransactionManager transactionManager;
 
     @BeforeEach
     void clearPendingJobs() {
@@ -165,6 +170,47 @@ class JobClaimIntegrationTest extends IntegrationTestSupport {
 
         assertThat(job(jobId).get("status")).isEqualTo("PROCESSING");
         assertThat(job(jobId).get("lock_token")).isEqualTo(claimed.lockToken());
+    }
+
+    @Test
+    void 글을_먼저_잠근_삭제와_겹치면_가져오기는_기다리지_않고_건너뛰고_삭제가_대기_작업을_취소한다() throws Exception {
+        // given: 대기 작업 하나. 다른 트랜잭션이 삭제처럼 글 → 작업 순서로 잠근다
+        long articleId = insertArticle(newMember(), "PENDING", "WAITING");
+        long jobId = insertJob(articleId, "EXTRACT", "AUTO", Duration.ZERO);
+        CountDownLatch articleLocked = new CountDownLatch(1);
+        CountDownLatch claimDone = new CountDownLatch(1);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> deletion = executor.submit(() -> {
+                new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+                    // 1. 글을 지워 글 행을 잠근다(ArticleDeleteService의 1단계와 같은 순서)
+                    jdbcClient.sql("UPDATE articles SET deleted_at = now() WHERE id = :id").param("id", articleId).update();
+                    articleLocked.countDown();
+                    try {
+                        claimDone.await(30, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    // 2. 그다음 대기 작업을 취소한다(2단계)
+                    jdbcClient.sql("UPDATE jobs SET status = 'CANCELLED', error_type = 'CANCELLED_BY_DELETE' "
+                            + "WHERE article_id = :id AND status = 'PENDING'").param("id", articleId).update();
+                });
+            });
+            articleLocked.await(30, TimeUnit.SECONDS);
+
+            // when: 글이 잠긴 동안 가져간다. 작업만 잠갔다면 글 상태를 바꾸다 삭제와 서로 기다린다
+            Optional<ClaimedJob> claimed = jobClaimService.claim(JobType.EXTRACT, "worker-1");
+            claimDone.countDown();
+            deletion.get(30, TimeUnit.SECONDS);
+
+            // then: 가져오기는 건너뛰었고, 삭제는 끝까지 반영됐다
+            assertThat(claimed).isEmpty();
+            assertThat(job(jobId).get("status")).isEqualTo("CANCELLED");
+            assertThat(jobClaimService.claim(JobType.EXTRACT, "worker-1")).isEmpty();
+        } finally {
+            claimDone.countDown();
+            executor.shutdownNow();
+        }
     }
 
     // 워커 count개가 CountDownLatch로 한꺼번에 가져간다

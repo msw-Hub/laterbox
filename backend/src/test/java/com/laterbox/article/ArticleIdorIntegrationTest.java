@@ -23,13 +23,15 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 글 ID만 바꿔 다른 사용자의 글을 읽는 사고(IDOR)를 막는다(PRD SEC-07, 2장).
+ * 글 ID만 바꿔 다른 사용자의 글을 읽거나 지우는 사고(IDOR)를 막는다(PRD SEC-07, 2장, 삭제는 Task 059).
  * 관리자도 회원의 글을 볼 수 없고, 남의 글·없는 글은 같은 404여서 글이 있는지도 드러나지 않는다.
  */
 class ArticleIdorIntegrationTest extends IntegrationTestSupport {
@@ -83,6 +85,34 @@ class ArticleIdorIntegrationTest extends IntegrationTestSupport {
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.errorCode").value("ARTICLE_NOT_FOUND"))
                     .andExpect(jsonPath("$.detail").value("글을 찾을 수 없습니다."));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "MEMBER_A, MEMBER_B",
+            "MEMBER_A, ADMIN",   // 관리자도 회원의 글을 지울 수 없다
+            "ADMIN,    MEMBER_A",
+            "NONE,     MEMBER_A" // 없는 글 ID
+    })
+    void 다른_사용자의_글_삭제는_없는_글과_같은_404이고_글은_그대로다(String owner, String actor) throws Exception {
+        // given: 주인 쪽에 글이 하나 있다(데모의 삭제는 DemoReadOnlyIntegrationTest에서 403)
+        Map<String, Long> userIds = new HashMap<>();
+        Map<String, Cookie> sessions = new HashMap<>();
+        prepareUsers(userIds, sessions);
+        long articleId = Long.MAX_VALUE; // 없는 글
+        if (!owner.equals("NONE")) {
+            articleId = saveArticle(userIds.get(owner));
+        }
+
+        // when, then
+        mockMvc.perform(delete("/api/articles/" + articleId).with(CsrfSupport.validToken(mockMvc))
+                        .header("Origin", ORIGIN).cookie(sessions.get(actor)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("ARTICLE_NOT_FOUND"))
+                .andExpect(jsonPath("$.detail").value("글을 찾을 수 없습니다."));
+        if (!owner.equals("NONE")) {
+            assertThat(articleRepository.findById(articleId).orElseThrow().getDeletedAt()).isNull();
         }
     }
 

@@ -39,6 +39,8 @@ public class JobClaimRepository {
     /**
      * 가져갈 수 있는 작업 하나를 잠그고 실행 중으로 바꾼다. 없으면 빈 값이다.
      * 다른 워커가 잠근 행은 기다리지 않고 건너뛰므로(SKIP LOCKED) 같은 작업을 둘이 가져가지 않는다.
+     * 작업과 글을 함께 잠근다. 글 삭제처럼 글을 먼저 잠근 트랜잭션이 있으면 기다리지 않고 건너뛴다:
+     * 작업만 잠그고 나중에 글을 잠그면, 글 → 작업 순서로 잠그는 삭제와 서로 기다리는 교착 상태가 된다(Task 059 검수).
      * 이용 중지된 회원의 글은 후보에서 빼기만 하고 작업은 그대로 둔다(PRD 4.3, 결정 2026-12-13).
      */
     public Optional<ClaimedJob> claimOne(JobType jobType, String workerId, UUID lockToken, Instant now) {
@@ -56,7 +58,7 @@ public class JobClaimRepository {
                                AND u.status = 'APPROVED'
                              ORDER BY j.next_retry_at, j.id
                              LIMIT 1
-                               FOR UPDATE OF j SKIP LOCKED
+                               FOR UPDATE OF j, a SKIP LOCKED
                         )
                         UPDATE jobs
                            SET status = 'PROCESSING', worker_id = :workerId, lock_token = :lockToken,
