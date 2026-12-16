@@ -7,9 +7,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.Charset;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -66,6 +65,12 @@ class PageMetadataExtractorTest {
     }
 
     private static byte[] read(String file) throws IOException {
-        return Files.readAllBytes(Path.of("src/test/resources/html", file));
+        // 작업 폴더와 상관없이 읽히도록 클래스패스에서 읽는다
+        try (InputStream in = PageMetadataExtractorTest.class.getResourceAsStream("/html/" + file)) {
+            if (in == null) {
+                throw new IOException("테스트 HTML이 없다: " + file);
+            }
+            return in.readAllBytes();
+        }
     }
 }
