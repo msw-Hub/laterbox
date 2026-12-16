@@ -106,8 +106,9 @@ class ArticleSaveIntegrationTest extends IntegrationTestSupport {
         Cookie admin = adminSession();
         String tooLong = "https://example.com/" + "a".repeat(1981);
 
+        // 차단 대역 IP 직접 표기(Task 046 완료 기준): 루프백, 10진수 한 덩어리, IPv6 루프백
         for (String url : List.of("ftp://example.com/a", "https://example.com:8080/a", "https://user@example.com/a",
-                tooLong)) {
+                tooLong, "http://127.0.0.1/", "http://2130706433/", "http://[::1]/")) { // secret-scan:allow 루프백 예시
             save(admin, url)
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.errorCode").value("INVALID_URL"))

@@ -21,6 +21,11 @@ class SaveUrlValidatorTest {
             "javascript:alert(1)",
             "https://example.com:8080/a",     // 80/443이 아닌 포트
             "http://example.com:22/",
+            "http://example.com:443/",        // 스킴과 포트 짝이 어긋남(결정 D4)
+            "https://example.com:80/",
+            "http://10.0.0.5/",               // 호스트 검사 연결 확인(대역별 판정은 TargetUrlPolicyTest) secret-scan:allow 사설 예시
+            "http://localhost/",
+            "http://127\u30020\u30020\u30021/",   // 전각 점(시나리오 17). java.net.URI가 호스트를 읽지 못해 막힌다
             "https://user@example.com/a",     // userinfo
             "https://user:pass@example.com/a",
             "example.com/a",                  // 스킴 없음
