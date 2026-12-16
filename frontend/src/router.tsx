@@ -1,0 +1,58 @@
+import { createBrowserRouter, redirect } from 'react-router'
+import type { LoaderFunctionArgs, ShouldRevalidateFunctionArgs } from 'react-router'
+import { fetchCurrentUser, logout } from './api/auth'
+import { ensureCsrf } from './api/client'
+import { RootError, RootLayout, RootLoading } from './components/RootLayout'
+import { AdminPage } from './pages/admin/AdminPage'
+import { ListPage } from './pages/list/ListPage'
+import { LoginPage } from './pages/login/LoginPage'
+import { ReadPage } from './pages/read/ReadPage'
+import { SignupPage } from './pages/signup/SignupPage'
+
+// 로그인하지 않아도 볼 수 있는 화면
+const PUBLIC_PATHS = ['/login', '/signup']
+
+/** 최상위 loader: CSRF 토큰을 받고 /api/auth/me로 로그인 여부를 확인해 화면 접근을 정한다. */
+async function rootLoader({ request }: LoaderFunctionArgs) {
+  // 1. 앱을 처음 열 때 CSRF 토큰을 받는다(로그인·회원가입 화면 포함, API.md 2장)
+  await ensureCsrf(request.signal)
+
+  // 2. 로그인한 사용자를 확인한다. 로그인 전이면 null
+  const user = await fetchCurrentUser(request.signal)
+
+  // 3. 이미 로그인했으면 로그인·회원가입 화면 대신 목록으로, 로그인 전이면 보호된 화면 대신 로그인으로 보낸다
+  const isPublicPath = PUBLIC_PATHS.includes(new URL(request.url).pathname)
+  if (user && isPublicPath) throw redirect('/')
+  if (!user && !isPublicPath) throw redirect('/login')
+  return { user }
+}
+
+/** 최상위 loader는 로그인·로그아웃 같은 변경 요청 뒤에만 다시 확인한다. 화면을 옮길 때마다 /me를 부르지 않기 위해서다(보호된 화면의 요청이 401을 받으면 client가 로그인 화면으로 보낸다). */
+function shouldRevalidateRoot({ formMethod }: ShouldRevalidateFunctionArgs) {
+  return formMethod !== undefined && formMethod !== 'GET'
+}
+
+/** 로그아웃 요청을 처리하고 로그인 화면으로 보낸다(사용자가 직접 한 것이라 만료 안내를 붙이지 않는다). */
+async function logoutAction() {
+  await logout()
+  return redirect('/login')
+}
+
+export const router = createBrowserRouter([
+  {
+    id: 'root',
+    Component: RootLayout,
+    ErrorBoundary: RootError,
+    HydrateFallback: RootLoading,
+    loader: rootLoader,
+    shouldRevalidate: shouldRevalidateRoot,
+    children: [
+      { path: 'login', Component: LoginPage },
+      { path: 'signup', Component: SignupPage },
+      { path: 'logout', action: logoutAction },
+      { index: true, Component: ListPage },
+      { path: 'articles/:articleId', Component: ReadPage },
+      { path: 'admin', Component: AdminPage },
+    ],
+  },
+])
