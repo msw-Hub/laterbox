@@ -185,6 +185,14 @@ class ArticleListIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void 검색어가_있어도_잘못된_size는_400이다() throws Exception {
+        Member member = newMember();
+        mockMvc.perform(get("/api/articles").param("q", "Spring").param("size", "51").cookie(member.session()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("size"));
+    }
+
+    @Test
     void 로그인하지_않으면_401이다() throws Exception {
         // 401 응답 본문(errorCode)은 오류 페이지 경로로 만들어져 MockMvc에서는 비어 있다. 본문은 AuthIntegrationTest가 실제 HTTP로 본다
         mockMvc.perform(get("/api/articles"))

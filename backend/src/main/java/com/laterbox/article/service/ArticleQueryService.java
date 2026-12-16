@@ -5,11 +5,14 @@ import com.laterbox.article.domain.entity.ArticleContent;
 import com.laterbox.article.domain.repository.ArticleContentRepository;
 import com.laterbox.article.domain.repository.ArticleListRepository;
 import com.laterbox.article.domain.repository.ArticleRepository;
+import com.laterbox.article.domain.rule.SearchKeyword;
 import com.laterbox.article.dto.response.ArticleDetailResponse;
 import com.laterbox.article.dto.response.ArticleListResponse;
 import com.laterbox.article.dto.response.ArticleSummaryResponse;
 import com.laterbox.global.error.BusinessException;
 import com.laterbox.global.error.ErrorCode;
+import com.laterbox.global.error.FieldBusinessException;
+import com.laterbox.global.error.FieldErrorDetail;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,22 +28,52 @@ import java.util.Optional;
 @Transactional(readOnly = true)
 public class ArticleQueryService {
 
+    private static final int MAX_KEYWORD_LENGTH = 100; // PRD 6.2
+
     private final ArticleRepository articleRepository;
     private final ArticleListRepository articleListRepository;
     private final ArticleContentRepository articleContentRepository;
 
     /**
-     * 로그인한 사용자의 글 목록 한 페이지(PRD FR-06, 6.2, Task 060). 조건에 사용자 ID를 넣고 삭제한 글은 뺀다.
-     * 검색·필터가 아직 없어 필터 적용 개수와 전체 개수가 같다. 같은 개수 쿼리를 두 번 돌리지 않고 한 번 센 값을 함께 쓴다.
+     * 로그인한 사용자의 글 목록 한 페이지(PRD FR-06, FR-08, 6.2, Task 060·062). 조건에 사용자 ID를 넣고 삭제한 글은 뺀다.
+     * keyword는 제목·출처 검색어이며 없거나 공백뿐이면 전체를 본다.
      */
-    public ArticleListResponse findMyArticles(Long userId, int page, int size) {
-        // 1. 한 페이지를 가져온다. offset은 long으로 계산해 큰 page에서 넘치지 않게 한다
-        long offset = (long) page * size;
-        List<ArticleSummaryResponse> items = articleListRepository.findPage(userId, size, offset);
+    public ArticleListResponse findMyArticles(Long userId, String keyword, int page, int size) {
+        // 1. 검색어를 다듬고 길이를 확인한 뒤 LIKE 무늬로 바꾼다
+        String pattern = toPattern(keyword);
 
-        // 2. 전체 개수를 한 번 센다
-        long total = articleListRepository.countActive(userId);
-        return ArticleListResponse.of(items, page, size, total, total);
+        // 2. 한 페이지를 가져온다. offset은 long으로 계산해 큰 page에서 넘치지 않게 한다
+        long offset = (long) page * size;
+        List<ArticleSummaryResponse> items = articleListRepository.findPage(userId, pattern, size, offset);
+
+        // 3. 전체 개수를 센다. 검색 중일 때만 조건에 맞는 개수를 따로 센다
+        long unfilteredTotal = articleListRepository.count(userId, null);
+        long total = unfilteredTotal;
+        if (pattern != null) {
+            total = articleListRepository.count(userId, pattern);
+        }
+        return ArticleListResponse.of(items, page, size, total, unfilteredTotal);
+    }
+
+    // 검색어를 LIKE 무늬로 바꾼다. 검색하지 않으면 null이다. 길이는 앞뒤 공백을 지운 뒤 잰다(D4)
+    private String toPattern(String keyword) {
+        String normalized = SearchKeyword.normalize(keyword);
+        if (normalized == null) {
+            return null;
+        }
+        if (normalized.length() > MAX_KEYWORD_LENGTH) {
+            throw invalidKeyword("검색어는 100자 이하로 입력해 주세요.");
+        }
+        // PostgreSQL은 NUL 글자를 담지 못해 그대로 넘기면 500이 된다
+        if (normalized.indexOf('\u0000') >= 0) {
+            throw invalidKeyword("검색어에 사용할 수 없는 문자가 있습니다.");
+        }
+        return SearchKeyword.toLikePattern(normalized);
+    }
+
+    private FieldBusinessException invalidKeyword(String message) {
+        return new FieldBusinessException(ErrorCode.VALIDATION_ERROR, "검색어 검증 실패",
+                new FieldErrorDetail("q", message));
     }
 
     /**
