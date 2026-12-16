@@ -12,6 +12,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
@@ -95,7 +96,7 @@ class SafeHttpClientRedirectTest {
 
         // when, then
         assertFetchFails(client, "http://@ok.test/", FetchError.INVALID_URL);
-        assertThat(client.fetch("http://ok.test/").body()).isEqualTo("로그인");
+        assertThat(text(client.fetch("http://ok.test/"))).isEqualTo("로그인");
     }
 
     @ParameterizedTest
@@ -134,14 +135,14 @@ class SafeHttpClientRedirectTest {
     void 상대_경로_리다이렉트는_같은_호스트로_다시_검사하고_따라간다() throws Exception {
         // given: 44
         server.enqueue(redirect(302, "/next"));
-        server.enqueue(new MockResponse.Builder().body("<p>다음</p>").build());
+        server.enqueue(new MockResponse.Builder().setHeader("Content-Type", "text/html").body("<p>다음</p>").build());
 
         // when
         FetchResult result = client(PROPERTIES).fetch("http://ok.test/");
 
         // then
         assertThat(result.finalUrl()).isEqualTo("http://ok.test/next");
-        assertThat(result.body()).isEqualTo("<p>다음</p>");
+        assertThat(text(result)).isEqualTo("<p>다음</p>");
         assertThat(sockets.connected).hasSize(2);
     }
 
@@ -152,12 +153,12 @@ class SafeHttpClientRedirectTest {
         for (int i = 1; i <= redirectCount; i++) {
             server.enqueue(redirect(302, "/step" + i));
         }
-        server.enqueue(new MockResponse.Builder().body("끝").build());
+        server.enqueue(new MockResponse.Builder().setHeader("Content-Type", "text/html").body("끝").build());
         SafeHttpClient client = client(PROPERTIES);
 
         // when, then
         if (succeeds) {
-            assertThat(client.fetch("http://ok.test/").body()).isEqualTo("끝");
+            assertThat(text(client.fetch("http://ok.test/"))).isEqualTo("끝");
         } else {
             assertFetchFails(client, "http://ok.test/", FetchError.INVALID_URL);
             assertThat(server.getRequestCount()).isEqualTo(4);
@@ -171,7 +172,7 @@ class SafeHttpClientRedirectTest {
         for (int i = 1; i <= 3; i++) {
             server.enqueue(redirect(302, "/slow" + i).newBuilder().headersDelay(400, TimeUnit.MILLISECONDS).build());
         }
-        server.enqueue(new MockResponse.Builder().headersDelay(400, TimeUnit.MILLISECONDS).body("늦음").build());
+        server.enqueue(new MockResponse.Builder().setHeader("Content-Type", "text/html").headersDelay(400, TimeUnit.MILLISECONDS).body("늦음").build());
         SafeHttpClient client = client(shortDeadline);
 
         // when
@@ -191,7 +192,7 @@ class SafeHttpClientRedirectTest {
         httpsServer.useHttps(certificates.serverContext.getSocketFactory());
         httpsServer.start(InetAddress.getByName(TestServerClassifier.SERVER_IP), 0);
         server.enqueue(redirect(302, "https://ok.test/page"));
-        httpsServer.enqueue(new MockResponse.Builder().body("보안").build());
+        httpsServer.enqueue(new MockResponse.Builder().setHeader("Content-Type", "text/html").body("보안").build());
         server.enqueue(redirect(302, "https://127.0.0.1/"));
         SafeHttpClient client = client(PROPERTIES, certificates);
 
@@ -200,7 +201,7 @@ class SafeHttpClientRedirectTest {
 
         // then
         assertThat(result.finalUrl()).isEqualTo("https://ok.test/page");
-        assertThat(result.body()).isEqualTo("보안");
+        assertThat(text(result)).isEqualTo("보안");
         assertFetchFails(client, "http://ok.test/", FetchError.SSRF_BLOCKED);
     }
 
@@ -235,5 +236,10 @@ class SafeHttpClientRedirectTest {
             builder.sslSocketFactory(certificates.clientContext.getSocketFactory(), certificates.clientTrustManager);
         }
         return new SafeHttpClient(builder.build(), new AddressClassifier(), properties);
+    }
+
+    // 테스트 응답은 UTF-8로 보냈으므로 UTF-8로 읽어 비교한다
+    private static String text(FetchResult result) {
+        return new String(result.body(), StandardCharsets.UTF_8);
     }
 }

@@ -4,13 +4,18 @@ import com.laterbox.infra.http.TargetUrlPolicy.HostVerdict;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.Call;
 import okhttp3.HttpUrl;
+import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
+import okhttp3.ResponseBody;
+import okio.Buffer;
+import okio.BufferedSource;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.nio.charset.Charset;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
@@ -35,6 +40,7 @@ public class SafeHttpClient {
     private final FetchProperties properties;
 
     private static final Pattern SCHEME = Pattern.compile("[a-zA-Z][a-zA-Z0-9+.-]*"); // 주소 앞 스킴 이름
+    private static final long READ_CHUNK_BYTES = 8192; // 본문을 한 번에 읽는 최대 바이트
 
     public SafeHttpClient(OkHttpClient safeOkHttpClient, AddressClassifier classifier, FetchProperties properties) {
         this.client = safeOkHttpClient;
@@ -76,8 +82,8 @@ public class SafeHttpClient {
                 if (!response.isSuccessful()) {
                     throw statusFailure(response);
                 }
-                // 7. 본문을 읽는다(형식·크기 제한은 Task 051)
-                return new FetchResult(current.toString(), readBody(response, deadline));
+                // 7. 형식과 크기 제한을 지키며 본문을 읽는다(Task 051)
+                return readBody(current.toString(), response);
             } finally {
                 response.close();
             }
@@ -199,12 +205,48 @@ public class SafeHttpClient {
         return new FetchException(FetchError.HTTP_4XX, "응답 상태 " + code);
     }
 
-    // 본문을 문자열로 읽는다. 읽는 시간도 같은 마감에 들어간다
-    private static String readBody(Response response, long deadline) throws FetchException {
+    // HTML 응답만 받고, 압축을 푼 본문을 한도까지만 읽는다(SSRF-09). 읽는 시간도 같은 마감에 들어간다
+    private FetchResult readBody(String finalUrl, Response response) throws FetchException {
+        // 1. 형식은 text/html, application/xhtml+xml만 받는다. 형식 헤더가 없으면 받지 않는다
+        ResponseBody body = response.body();
+        MediaType type = body.contentType();
+        if (!isHtml(type)) {
+            throw new FetchException(FetchError.UNSUPPORTED_CONTENT_TYPE, "HTML이 아닌 응답 형식");
+        }
+        // 2. Content-Length는 믿지 않고, 실제로 읽은 바이트를 센다. OkHttp가 gzip을 풀어 주므로 푼 뒤의 바이트다
+        long limit = properties.maxBodyBytes();
+        Buffer buffer = new Buffer();
+        long total = 0;
         try {
-            return response.body().string();
+            BufferedSource source = body.source();
+            while (true) {
+                long read = source.read(buffer, READ_CHUNK_BYTES);
+                if (read == -1) {
+                    break;
+                }
+                total += read;
+                // 3. 한도를 넘는 순간 더 읽지 않고 끊는다. 메모리에는 한도+한 조각까지만 쌓인다
+                if (total > limit) {
+                    throw new FetchException(FetchError.RESPONSE_TOO_LARGE, "본문이 " + limit + "바이트 초과");
+                }
+            }
         } catch (IOException e) {
             throw new FetchException(FetchError.NETWORK_ERROR, "본문 읽기 실패: " + e.getClass().getSimpleName(), null, e);
         }
+        // 4. 글자로 바꾸지 않고 바이트와 헤더의 문자 집합을 넘긴다. 문자 집합이 없으면 추출 단계가 문서의 meta 태그로 정한다
+        //    (예전에는 여기서 헤더가 없으면 UTF-8로 바꿔 EUC-KR 페이지가 깨졌다)
+        // Charset charset = type.charset(StandardCharsets.UTF_8);
+        // return buffer.readString(charset);
+        Charset charset = type.charset();
+        return new FetchResult(finalUrl, buffer.readByteArray(), charset);
+    }
+
+    // 허용하는 HTML 형식인지 본다. MediaType은 형식 이름을 소문자로 바꿔 둔다
+    private static boolean isHtml(MediaType type) {
+        if (type == null) {
+            return false;
+        }
+        String name = type.type() + "/" + type.subtype();
+        return name.equals("text/html") || name.equals("application/xhtml+xml");
     }
 }
