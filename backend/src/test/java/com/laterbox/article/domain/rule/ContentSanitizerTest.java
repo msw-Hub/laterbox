@@ -181,7 +181,8 @@ class ContentSanitizerTest {
         ContentSanitizer.Result result = sanitize(body.toString(), LIMIT);
 
         // then
-        assertThat(result.method()).isEqualTo(ContentSanitizer.PickMethod.FALLBACK_ERROR);
+        assertThat(result.method()).isEqualTo(ContentSanitizer.PickMethod.FALLBACK_LIMIT);
+        assertThat(result.reason()).isEqualTo("ReadabilityLimitException");
         assertThat(result.html()).contains("메인 문구");
     }
 
@@ -194,10 +195,27 @@ class ContentSanitizerTest {
         String before = document.outerHtml();
 
         // when
-        ContentSanitizer.sanitize(document, LIMIT);
+        ContentSanitizer.Result result = ContentSanitizer.sanitize(document, LIMIT);
 
-        // then
+        // then: 문서를 고치는 것은 Readability 경로뿐이므로 그 경로를 탔는지 함께 본다
+        assertThat(result.method()).isEqualTo(ContentSanitizer.PickMethod.READABILITY);
         assertThat(document.outerHtml()).isEqualTo(before);
+    }
+
+    @Test
+    void Readability_결과가_200자_미만이면_기존_규칙으로_되돌린다() {
+        // given: 본문 영역은 찾지만 글자가 150자 남짓이다(기준 200자 바로 아래)
+        String page = "<main><p>메인 머리 문구</p><article><p>"
+                + "짧은 공지입니다, 점검 시간은 새벽 두 시부터 네 시까지이며, 그동안 저장과 요약이 잠시 멈춥니다, "
+                + "점검이 끝나면 밀린 작업을 순서대로 처리하니, 다시 저장하지 않으셔도 됩니다, 이용에 참고해 주세요."
+                + "</p></article></main>";
+
+        // when
+        ContentSanitizer.Result result = sanitize(page, LIMIT);
+
+        // then: 기존 규칙은 첫 article을 고른다
+        assertThat(result.method()).isEqualTo(ContentSanitizer.PickMethod.FALLBACK_SHORT);
+        assertThat(result.html()).contains("짧은 공지입니다").doesNotContain("메인 머리 문구");
     }
 
     @Test

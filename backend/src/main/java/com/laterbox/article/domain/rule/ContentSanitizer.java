@@ -2,6 +2,7 @@ package com.laterbox.article.domain.rule;
 
 import org.apache.tika.readability.Article;
 import org.apache.tika.readability.Readability;
+import org.apache.tika.readability.ReadabilityLimitException;
 import org.apache.tika.readability.ReadabilityOptions;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -28,7 +29,8 @@ public final class ContentSanitizer {
         READABILITY,      // Readability가 고른 영역
         FALLBACK_NULL,    // Readability가 본문을 찾지 못함
         FALLBACK_SHORT,   // Readability 결과가 최소 글자 수 미만
-        FALLBACK_ERROR    // 상한 초과 등 Readability 실행 중 예외
+        FALLBACK_LIMIT,   // 문서가 처리량 상한을 넘음(예상 가능한 실패)
+        FALLBACK_ERROR    // 그 밖의 Readability 실행 중 예외(라이브러리 버그 등 예외 상황)
     }
 
     private ContentSanitizer() {
@@ -41,12 +43,13 @@ public final class ContentSanitizer {
      * @param truncated 상한을 넘어 잘랐는지
      * @param empty     정제 후 보이는 글자가 없는지(EMPTY_CONTENT, PRD 4.6)
      * @param method    본문 영역을 고른 방법
+     * @param reason    예외로 되돌렸을 때 예외 클래스 이름(로그용, 메시지·본문은 담지 않는다). 아니면 null
      */
-    public record Result(String html, boolean truncated, boolean empty, PickMethod method) {
+    public record Result(String html, boolean truncated, boolean empty, PickMethod method, String reason) {
     }
 
-    // 고른 본문 HTML(정제 전)과 고른 방법
-    private record Picked(String html, PickMethod method) {
+    // 고른 본문 HTML(정제 전), 고른 방법, 예외로 되돌린 이유
+    private record Picked(String html, PickMethod method, String reason) {
     }
 
     /**
@@ -67,20 +70,20 @@ public final class ContentSanitizer {
 
         // 4. 보이는 글자가 없으면 빈 본문이다(PRD 4.6 EMPTY_CONTENT)
         if (isBlankText(cleaned)) {
-            return new Result("", false, true, picked.method());
+            return new Result("", false, true, picked.method(), picked.reason());
         }
 
         // 5. 상한 이하이면 그대로 돌려준다
         if (cleaned.length() <= maxLength) {
-            return new Result(cleaned, false, false, picked.method());
+            return new Result(cleaned, false, false, picked.method(), picked.reason());
         }
 
         // 6. 상한을 넘으면 자른다(PRD 6.2). 잘라낸 앞부분이 공백뿐일 수 있어 한 번 더 빈 본문인지 본다
         String truncated = truncate(cleaned, document.location(), maxLength);
         if (isBlankText(truncated)) {
-            return new Result("", false, true, picked.method());
+            return new Result("", false, true, picked.method(), picked.reason());
         }
-        return new Result(truncated, true, false, picked.method());
+        return new Result(truncated, true, false, picked.method(), picked.reason());
     }
 
     // 본문 영역 고르기: Readability → (없음·짧음·예외면) 원본 문서에 기존 규칙
@@ -94,24 +97,26 @@ public final class ContentSanitizer {
                 .maxElemsToParse(MAX_ELEMS_TO_PARSE)
                 .maxTextScanned(MAX_TEXT_SCANNED);
 
-        // 3. 실행 중 예외(상한 초과 포함)는 기존 규칙으로 되돌린다. 원인은 method로 호출한 쪽이 로그에 남긴다
+        // 3. 실행 중 예외는 기존 규칙으로 되돌린다. 상한 초과와 그 밖의 예외를 나눠 호출한 쪽이 심각도를 달리 남긴다
         Article article;
         try {
             article = new Readability(copy, options).parse();
+        } catch (ReadabilityLimitException e) {
+            return new Picked(pickRoot(document).html(), PickMethod.FALLBACK_LIMIT, e.getClass().getSimpleName());
         } catch (RuntimeException e) {
-            return new Picked(pickRoot(document).html(), PickMethod.FALLBACK_ERROR);
+            return new Picked(pickRoot(document).html(), PickMethod.FALLBACK_ERROR, e.getClass().getSimpleName());
         }
 
         // 4. 본문을 찾지 못했으면 기존 규칙
         if (article == null || article.contentHtml() == null) {
-            return new Picked(pickRoot(document).html(), PickMethod.FALLBACK_NULL);
+            return new Picked(pickRoot(document).html(), PickMethod.FALLBACK_NULL, null);
         }
 
         // 5. 공백을 하나로 줄인 글자 수가 기준 미만이면 기존 규칙(제목 한 줄만 돌아오는 경우)
         if (visibleLength(article.textContent()) < MIN_READABLE_TEXT_LENGTH) {
-            return new Picked(pickRoot(document).html(), PickMethod.FALLBACK_SHORT);
+            return new Picked(pickRoot(document).html(), PickMethod.FALLBACK_SHORT, null);
         }
-        return new Picked(article.contentHtml(), PickMethod.READABILITY);
+        return new Picked(article.contentHtml(), PickMethod.READABILITY, null);
     }
 
     // 연속 공백(줄바꿈·&nbsp; 포함)을 하나로 줄이고 앞뒤를 지운 글자 수
