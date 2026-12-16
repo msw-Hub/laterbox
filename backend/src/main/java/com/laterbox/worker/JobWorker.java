@@ -113,7 +113,7 @@ public class JobWorker {
         try {
             writer = handler.handle(job);
         } catch (JobFailedException e) {
-            FailureOutcome outcome = jobFailureService.fail(job, e.getErrorType(), e.getMessage());
+            FailureOutcome outcome = jobFailureService.fail(job, e.getErrorType(), e.getMessage(), e.getRetryAfter());
             log.warn("작업 실패: jobId={}, jobType={}, attempt={}, elapsedMs={}, errorType={}, outcome={}",
                     job.id(), jobType, job.attemptCount(), elapsedMs(startedAt), e.getErrorType(), outcome);
             return true;

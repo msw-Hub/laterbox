@@ -200,7 +200,7 @@ class ExtractJobHandlerIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void 정제_후_본문이_비면_EMPTY_CONTENT가_작업에_기록되고_글은_수집_대기로_남는다() throws Exception {
+    void 정제_후_본문이_비면_EMPTY_CONTENT는_재시도_없이_작업과_글이_실패로_끝난다() throws Exception {
         // given: 스크립트와 이미지뿐이라 정제하면 글자가 남지 않는 페이지
         long articleId = insertArticle();
         long jobId = insertJob(articleId);
@@ -215,7 +215,7 @@ class ExtractJobHandlerIntegrationTest extends IntegrationTestSupport {
         assertThat(jdbcClient.sql("SELECT error_type FROM jobs WHERE id = :id").param("id", jobId)
                 .query(String.class).single()).isEqualTo("EMPTY_CONTENT");
         assertThat(jdbcClient.sql("SELECT extract_status FROM articles WHERE id = :id").param("id", articleId)
-                .query(String.class).single()).isEqualTo("PENDING");
+                .query(String.class).single()).isEqualTo("FAILED");
     }
 
     private long insertArticle() {
