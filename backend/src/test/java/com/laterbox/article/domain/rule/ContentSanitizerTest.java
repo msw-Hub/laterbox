@@ -8,13 +8,21 @@ import org.junit.jupiter.params.provider.CsvSource;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 본문 정제(Task 056). 막는 사고: 수집한 페이지의 스크립트·위험 링크가 그대로 저장돼 화면에서 실행되는 것(XSS),
- * 상한을 넘은 본문이 저장되거나 잘린 태그가 화면을 깨뜨리는 것.
+ * 본문 정제(Task 056·110). 막는 사고: 수집한 페이지의 스크립트·위험 링크가 그대로 저장돼 화면에서 실행되는 것(XSS),
+ * 상한을 넘은 본문이 저장되거나 잘린 태그가 화면을 깨뜨리는 것, 로고·메뉴·댓글을 본문으로 잘못 고르는 것.
+ * 짧은 본문은 Readability 결과가 기준(200자) 미만이라 기존 규칙(article → main → body) 경로를 탄다.
  */
 class ContentSanitizerTest {
 
     private static final String BASE = "https://example.com/post/1";
     private static final int LIMIT = 200_000;
+
+    // Readability가 본문으로 고를 만큼 긴 문단들(쉼표가 많은 문장 4개, 합계 200자 이상)
+    private static final String ARTICLE_BODY =
+            "<p>작업 큐는 저장 요청을 받은 뒤, 본문 수집과 요약을 따로 처리하도록 나눠 두었고, 실패하면 정해진 횟수만큼 다시 시도한다.</p>"
+                    + "<p>외부 주소를 요청할 때는, 내부망으로 향하는 요청을 막기 위해, 주소를 해석한 결과를 먼저 확인하고 연결한다.</p>"
+                    + "<p>받은 문서는 허용한 태그만 남기고 정제하며, 스크립트와 스타일, 이미지는 모두 지운 뒤 저장한다.</p>"
+                    + "<p>읽기 화면은 정제한 본문을 보여 주고, 요약은 일반 텍스트로만 표시해, 화면에서 실행되는 코드가 없게 한다.</p>";
 
     private static ContentSanitizer.Result sanitize(String bodyHtml, int limit) {
         return ContentSanitizer.sanitize(Jsoup.parse("<html><body>" + bodyHtml + "</body></html>", BASE), limit);
@@ -39,12 +47,15 @@ class ContentSanitizerTest {
             "<p src=x srcdoc=\"<b>x</b>\">글</p>                         | src"
     })
     void 위험한_요소와_속성은_결과에_남지_않는다(String bodyHtml, String forbidden) {
-        // when
-        ContentSanitizer.Result result = sanitize(bodyHtml, LIMIT);
+        // when: 짧은 본문(되돌림 경로)과 긴 본문 안에 섞인 경우(Readability 경로)
+        ContentSanitizer.Result shortResult = sanitize(bodyHtml, LIMIT);
+        ContentSanitizer.Result longResult = sanitize("<article>" + ARTICLE_BODY + bodyHtml + "</article>", LIMIT);
 
         // then
-        assertThat(result.html().toLowerCase()).doesNotContain(forbidden.strip());
-        assertThat(result.empty()).isFalse();
+        assertThat(shortResult.html().toLowerCase()).doesNotContain(forbidden.strip());
+        assertThat(shortResult.empty()).isFalse();
+        assertThat(longResult.method()).isEqualTo(ContentSanitizer.PickMethod.READABILITY);
+        assertThat(longResult.html().toLowerCase()).doesNotContain(forbidden.strip());
     }
 
     @ParameterizedTest
@@ -82,6 +93,22 @@ class ContentSanitizerTest {
     }
 
     @Test
+    void Readability로_고른_본문에서도_base_태그는_링크_기준_주소를_바꾸지_못한다() {
+        // given: Readability는 base 기준으로 링크를 미리 절대 주소로 바꾸므로, 긴 본문으로 그 경로를 태운다
+        org.jsoup.nodes.Document document = Jsoup.parse(
+                "<html><head><base href=\"https://evil.example/\"></head><body><article>" + ARTICLE_BODY
+                        + "<p>자세한 내용은 <a href=\"/x\">설계 문서</a>를 참고한다, 링크는 원래 사이트 기준이어야 한다.</p>"
+                        + "</article></body></html>", BASE);
+
+        // when
+        ContentSanitizer.Result result = ContentSanitizer.sanitize(document, LIMIT);
+
+        // then
+        assertThat(result.method()).isEqualTo(ContentSanitizer.PickMethod.READABILITY);
+        assertThat(result.html()).contains("href=\"https://example.com/x\"").doesNotContain("evil.example");
+    }
+
+    @Test
     void 상대_링크는_절대_주소가_되고_모든_링크에_rel이_붙는다() {
         // when
         ContentSanitizer.Result result = sanitize(
@@ -96,9 +123,107 @@ class ContentSanitizerTest {
     }
 
     @Test
-    void 본문은_article_main_body_순서로_고른다() {
+    void 첫_article이_로고_상자여도_본문_영역을_고른다() {
+        // given: 머리말에 로고용 article이 먼저 있고 실제 기사는 뒤 article에 있다(Task 063 AI타임스 구조)
+        String page = "<header><article class=\"logo\"><a href=\"/\">로고 상자 문구</a></article>"
+                + "<nav><a href=\"/a\">메뉴 하나</a><a href=\"/b\">메뉴 둘</a></nav></header>"
+                + "<div id=\"content\"><article>" + ARTICLE_BODY + "</article></div>";
+
+        // when
+        ContentSanitizer.Result result = sanitize(page, LIMIT);
+
+        // then
+        assertThat(result.method()).isEqualTo(ContentSanitizer.PickMethod.READABILITY);
+        assertThat(result.html()).contains("작업 큐는 저장 요청을 받은 뒤").doesNotContain("로고 상자 문구");
+    }
+
+    @Test
+    void article이_없어도_메뉴와_댓글은_본문에서_빠진다() {
+        // given: article·main 없이 메뉴·본문·댓글·꼬리말이 나란히 있다(Task 063 GeekNews·velog 구조)
+        String page = "<nav class=\"menu\"><a href=\"/\">사이트 소개 메뉴</a></nav>"
+                + "<div class=\"post\">" + ARTICLE_BODY + "</div>"
+                + "<div class=\"comments\"><p>댓글 문구입니다</p></div>"
+                + "<footer><p>꼬리말 문구</p></footer>";
+
+        // when
+        ContentSanitizer.Result result = sanitize(page, LIMIT);
+
+        // then
+        assertThat(result.method()).isEqualTo(ContentSanitizer.PickMethod.READABILITY);
+        assertThat(result.html()).contains("읽기 화면은 정제한 본문을 보여 주고")
+                .doesNotContain("사이트 소개 메뉴").doesNotContain("댓글 문구").doesNotContain("꼬리말 문구");
+    }
+
+    @Test
+    void 본문이_스크립트에만_있는_페이지는_빈_본문이다() {
+        // given: 화면을 스크립트로 그리는 페이지(Task 063 조선일보 구조). 보이는 글자는 제목뿐이다
+        org.jsoup.nodes.Document document = Jsoup.parse("<html><head><title>기사 제목</title></head><body>"
+                + "<div id=\"root\"></div><script>window.content = {\"body\": \"본문은 여기\"};</script></body></html>", BASE);
+
+        // when
+        ContentSanitizer.Result result = ContentSanitizer.sanitize(document, LIMIT);
+
+        // then: 제목 한 줄을 본문으로 성공 처리하지 않는다
+        assertThat(result.empty()).isTrue();
+        assertThat(result.method()).isNotEqualTo(ContentSanitizer.PickMethod.READABILITY);
+    }
+
+    @Test
+    void 요소가_상한을_넘으면_예외_없이_기존_규칙으로_정제한다() {
+        // given: 요소 수 상한(50,000)을 넘는 문서
+        StringBuilder body = new StringBuilder("<main><p>메인 문구</p>");
+        for (int i = 0; i < 60_000; i++) {
+            body.append("<span>x</span>");
+        }
+        body.append("</main>");
+
+        // when
+        ContentSanitizer.Result result = sanitize(body.toString(), LIMIT);
+
+        // then
+        assertThat(result.method()).isEqualTo(ContentSanitizer.PickMethod.FALLBACK_LIMIT);
+        assertThat(result.reason()).isEqualTo("ReadabilityLimitException");
+        assertThat(result.html()).contains("메인 문구");
+    }
+
+    @Test
+    void 정제는_넘겨받은_문서를_바꾸지_않는다() {
+        // given: 추출 처리는 정제 뒤에도 같은 문서로 대체 요약을 고른다
+        org.jsoup.nodes.Document document = Jsoup.parse("<html><head><base href=\"https://evil.example/\">"
+                + "<meta name=\"description\" content=\"설명\"></head><body><nav>메뉴</nav><article>" + ARTICLE_BODY
+                + "</article><script>x</script></body></html>", BASE);
+        String before = document.outerHtml();
+
+        // when
+        ContentSanitizer.Result result = ContentSanitizer.sanitize(document, LIMIT);
+
+        // then: 문서를 고치는 것은 Readability 경로뿐이므로 그 경로를 탔는지 함께 본다
+        assertThat(result.method()).isEqualTo(ContentSanitizer.PickMethod.READABILITY);
+        assertThat(document.outerHtml()).isEqualTo(before);
+    }
+
+    @Test
+    void Readability_결과가_200자_미만이면_기존_규칙으로_되돌린다() {
+        // given: 본문 영역은 찾지만 글자가 150자 남짓이다(기준 200자 바로 아래)
+        String page = "<main><p>메인 머리 문구</p><article><p>"
+                + "짧은 공지입니다, 점검 시간은 새벽 두 시부터 네 시까지이며, 그동안 저장과 요약이 잠시 멈춥니다, "
+                + "점검이 끝나면 밀린 작업을 순서대로 처리하니, 다시 저장하지 않으셔도 됩니다, 이용에 참고해 주세요."
+                + "</p></article></main>";
+
+        // when
+        ContentSanitizer.Result result = sanitize(page, LIMIT);
+
+        // then: 기존 규칙은 첫 article을 고른다
+        assertThat(result.method()).isEqualTo(ContentSanitizer.PickMethod.FALLBACK_SHORT);
+        assertThat(result.html()).contains("짧은 공지입니다").doesNotContain("메인 머리 문구");
+    }
+
+    @Test
+    void 짧은_본문은_article_main_body_순서로_되돌려_고른다() {
         // when & then
-        assertThat(sanitize("<p>머리</p><main><p>메인</p></main><article><p>기사</p></article>", LIMIT).html())
+        ContentSanitizer.Result result = sanitize("<p>머리</p><main><p>메인</p></main><article><p>기사</p></article>", LIMIT);
+        assertThat(result.method()).isNotEqualTo(ContentSanitizer.PickMethod.READABILITY);
+        assertThat(result.html())
                 .contains("기사").doesNotContain("메인").doesNotContain("머리");
         assertThat(sanitize("<p>머리</p><main><p>메인</p></main>", LIMIT).html())
                 .contains("메인").doesNotContain("머리");
