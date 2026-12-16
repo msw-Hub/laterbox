@@ -7,13 +7,12 @@ import org.springframework.stereotype.Component;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
  * SSRF 검사를 거치는 DNS 조회(PRD 5.2 SSRF-04, Task 047). OkHttp가 도메인 주소에 연결하기 전에 부른다.
  *
- * <p>받은 주소를 모두 검사하고, 하나라도 차단 대역이면 연결 자체를 거부한다. 통과한 목록만 OkHttp에 돌려주므로,
+ * <p>받은 주소를 모두 검사하고, 하나라도 차단 대역이면 연결 자체를 거부한다. 통과하면 첫 주소 하나만 OkHttp에 돌려주므로,
  * OkHttp는 검사한 주소로만 연결하고 같은 요청 안에서 DNS를 다시 묻지 않는다(DNS 리바인딩 방어, 시나리오 27).
  * 예: {@code ok.test → [8.8.8.8]} 통과, {@code mixed.test → [8.8.8.8, 10.0.0.5]} 거부. (secret-scan:allow 예시 주소)
  *
@@ -50,17 +49,17 @@ public class SafeDns implements Dns {
         }
 
         // 3. 받은 주소를 하나도 빠짐없이 검사한다. 하나라도 막히면 전체를 거부한다(SSRF-04)
-        List<InetAddress> allowed = new ArrayList<>();
         for (InetAddress address : resolved) {
             if (classifier.isBlocked(address)) {
                 log.warn("SSRF 차단: DNS 응답에 차단 대역 주소 host={} address={}", hostname, address.getHostAddress());
                 throw new SsrfBlockedException("DNS 응답에 차단 대역 주소");
             }
-            allowed.add(address);
         }
 
-        // 4. 검사를 통과한 목록만 돌려준다
-        return allowed;
+        // 4. 검사를 통과한 주소 가운데 첫 주소 하나만 돌려준다(결정 D5)
+        //    OkHttp 5.5.1은 retryOnConnectionFailure(false)여도 한 요청 안에서 DNS가 준 다음 주소로 다시 연결해 본다
+        //    (Task 049 테스트로 확인). 주소를 하나만 주어야 연결 직전 검사에 막히거나 연결이 거부됐을 때 그대로 끝난다.
+        return List.of(resolved[0]);
     }
 
     /**

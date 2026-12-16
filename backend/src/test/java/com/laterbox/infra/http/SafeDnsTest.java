@@ -21,7 +21,7 @@ class SafeDnsTest {
     private final FakeDns dns = new FakeDns(new AddressClassifier());
 
     @Test
-    void 공인_주소만_받으면_그대로_돌려준다() throws Exception { // secret-scan:allow 아래 주소는 모두 예시
+    void 공인_주소만_받으면_첫_주소_하나를_돌려준다() throws Exception { // secret-scan:allow 아래 주소는 모두 예시
         // given: 21. 공인 하나, 23. 공인 IPv4 + 공인 IPv6
         dns.answer("ok.test", "8.8.8.8");
         dns.answer("dual.test", "8.8.8.8", "2606:4700::1111");
@@ -32,7 +32,7 @@ class SafeDnsTest {
 
         // then
         assertThat(single).containsExactly(address("8.8.8.8"));
-        assertThat(dual).containsExactly(address("8.8.8.8"), address("2606:4700::1111"));
+        assertThat(dual).containsExactly(address("8.8.8.8")); // 결정 D5: 다른 주소로 다시 붙지 않게 하나만
     }
 
     @ParameterizedTest
