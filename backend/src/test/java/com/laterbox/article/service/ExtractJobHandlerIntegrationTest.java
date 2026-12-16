@@ -27,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.nio.charset.StandardCharsets;
@@ -124,8 +125,13 @@ class ExtractJobHandlerIntegrationTest extends IntegrationTestSupport {
                 "<html><head><title>제목</title></head><body><p>본문</p></body></html>"
                         .getBytes(StandardCharsets.UTF_8), null));
 
-        // when
-        assertThatThrownBy(() -> worker.runOnce(JobType.EXTRACT)).isInstanceOf(RuntimeException.class);
+        ClaimedJob job = jobClaimService.claim(JobType.EXTRACT, "test-worker").orElseThrow();
+        ResultWriter writer = handler.handle(job);
+
+        // when & then: 예상한 제약(살아 있는 작업 중복 금지) 위반으로 반영이 실패한다
+        assertThatThrownBy(() -> jobResultService.complete(job, writer))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ux_jobs_article_type_active");
 
         // then: 앞 단계(글 갱신, article_contents)도 남지 않고 EXTRACT는 PROCESSING 그대로
         Map<String, Object> row = jdbcClient.sql(

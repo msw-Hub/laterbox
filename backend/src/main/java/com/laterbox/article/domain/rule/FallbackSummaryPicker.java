@@ -91,7 +91,7 @@ public final class FallbackSummaryPicker {
         if (value == null) {
             return null;
         }
-        String stripped = value.replace(' ', ' ').strip();
+        String stripped = value.replace('\u00A0', ' ').strip();
         if (stripped.isEmpty()) {
             return null;
         }
