@@ -848,6 +848,72 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - 개발자 설명 확인: 저장 트랜잭션, claim, fencing, lease 복구를 요청 흐름 순서로 풀어 쓴 `docs/guides/code-flow-stage2.md`를 만들었다. 개발자는 이 문서를 보며 작업 중에 단계 번호로 질문하는 방식으로 확인한다(개발자 결정, 2026-12-16).
 ---
 
+## 3단계 (완료)
+
+- 시작: 2026-12-16. 단계: 3단계(SSRF 방어). 외부 URL 요청을 `SafeHttpClient` 하나로 모으고, 검증한 IP로만 연결한다.
+
+### 테스트 결과
+
+| Task | 내용 | 결과 | 근거 |
+|---|---|---|---|
+| 044 | SSRF 테스트 시나리오 | 확정 | 아래 Task 044 |
+| 045 | 주소 분류기 | PASS | PR #65 |
+| 046 | IP 직접 표기 사전 검사와 저장 API 연결 | PASS | PR #66 |
+| 047 | SafeDns(DNS 응답 주소 전체 검사) | PASS | PR #67 |
+| 048 | 연결 직전 검사 SocketFactory | PASS | PR #68 |
+| 049 | 수집용 OkHttp 클라이언트와 연결 IP 기록 | PASS | PR #69 |
+| 050 | 수동 리다이렉트와 15초 공유 마감 | PASS | PR #70 |
+| 051 | 응답 형식·5MB 제한 | PASS | PR #71 |
+| 052 | 5.2 SSRF 검증 시나리오 통합 테스트 | PASS | 아래 Task 052, PR #72 |
+| 053 | 3단계 완료 판정 | PASS | 아래 Task 053 |
+
+### Task 044 SSRF 테스트 시나리오 — 확정(2026-12-16, 개발자)
+
+- 확정본: `docs/guides/ssrf-scenarios.md` 4절(시나리오 55개), 7절(Gemini 평가), 8절(결정 D1~D7, 모두 Claude 추천안).
+- 결정: D1 IPv4를 감싼 IPv6 대역 전체 차단 / D2 IPv6는 2000::/3 허용 목록 / D3 localhost는 저장 때 400 / D4 http는 80, https는 443만 / D5 OkHttp 자동 재시도 끔 / D6 DNS 실패는 NETWORK_ERROR(재시도) / D7 테스트는 운영 DNS 조회 함수만 바꾼 가짜 DNS + MockWebServer, 조건 5개.
+
+### Task 052 SSRF 통합 시나리오 결과 — PASS
+
+개발 PC, `SsrfScenarioReportTest`가 만든 `build/ssrf-scenario-report.md`. 테스트 서버는 127.0.0.2다. 성공 흐름만 이 주소를 허용하는 테스트 분류기를 쓰고, 차단 흐름은 운영 분류기만 쓴다. 연결 시도의 포트는 OkHttp가 요청한 원래 포트다.
+
+| 시나리오 | 요청 | 결과 | DNS 조회 | 연결 시도(IP:포트) |
+|---|---|---|---|---|
+| 공인만 | `http://ok.test/` | 성공 | 1회 | 127.0.0.2:80 |
+| 공인+사설 | `http://mixed.test/` | SSRF_BLOCKED | 1회 | 없음 |
+| IPv4+IPv6 | `http://dual.test/` | 성공 | 1회 | 127.0.0.2:80 |
+| DNS 리바인딩 | `http://rebind.test/` | SSRF_BLOCKED | 2회 | 127.0.0.2:80 |
+| 내부 주소 직접 표기 | `http://10.0.0.5/` | SSRF_BLOCKED | 0회 | 없음 | <!-- secret-scan:allow 예시 주소 -->
+| 내부 주소 직접 표기 | `http://localhost/` | SSRF_BLOCKED | 0회 | 없음 |
+| 내부 주소 직접 표기 | `http://[::1]/` | SSRF_BLOCKED | 0회 | 없음 |
+| 내부 주소 직접 표기 | `http://2130706433/` | SSRF_BLOCKED | 0회 | 없음 |
+| 내부 주소 직접 표기 | `http://0177.0.0.1/` | SSRF_BLOCKED | 0회 | 없음 |
+| 내부망 리다이렉트 | `http://ok.test/` | SSRF_BLOCKED | 1회 | 127.0.0.2:80 |
+| 압축 폭탄(50MB→gzip) | `http://ok.test/` | RESPONSE_TOO_LARGE | 1회 | 127.0.0.2:80 |
+| 대용량 응답(6MB) | `http://ok.test/` | RESPONSE_TOO_LARGE | 1회 | 127.0.0.2:80 |
+| 응답 지연(마감 1초, 지연 3초) | `http://ok.test/` | NETWORK_ERROR | 1회 | 127.0.0.2:80 |
+| IP 직접 표기 | `http://127.0.0.2/` | 성공 | 0회 | 127.0.0.2:80 |
+| 연결 IP 로그 | `http://ok.test/` | 성공 | 1회 | 127.0.0.2:80 |
+
+- 운영 빈 그대로(가짜 DNS·테스트 예외 없음, `SafeHttpClientWiringIntegrationTest`): `SafeHttpClient.fetch`로 `localhost`, `2130706433`, `127.0.0.1`, `127.0.0.2`, `[::1]`, `169.254.169.254` → SSRF_BLOCKED, 80·443이 아닌 포트 → INVALID_URL. 운영 OkHttp 빈을 글자 검사 없이 직접 불러도 소켓·DNS 겹에서 차단. 실제 운영체제 DNS가 돌려준 `localhost` 주소는 모두 차단 대역.
+- 연결 IP 로그(SSRF-11): `외부 연결 시작 host=ok.test address=127.0.0.2 port=80` 형태로 남는다.
+
+### Task 053 3단계 완료 판정 — PASS
+
+- 판정일: 2026-12-16(개발자). 3단계 Task 10개 완료. 판정 시점 develop `0fedcaf`.
+- 전체 테스트(개발 PC): `gradlew test` 403건 통과, 실패 0. GitHub Actions 검사 3개(백엔드, 프론트엔드, 비밀 값)도 PR #65~#72 모두 성공.
+- PRD 10장 3단계 끝났다는 기준:
+
+| 기준 | 결과 | 근거 |
+|---|---|---|
+| 5.2의 SSRF 검증 시나리오가 모두 통과 | PASS | 위 Task 052 표, `SafeHttpClient*Test`, `AddressClassifierTest`, `TargetUrlPolicyTest`, `SafeDnsTest`, `SafeSocketFactoryTest` |
+| 연결 IP 기록이 남는다 | PASS | 위 Task 052 연결 시도 열과 연결 IP 로그 |
+
+- 버전 확인(`check-versions.ps1`, 개발 PC, 2026-12-16): 버전 표 대비 불일치 0, 확인 불가 0. Java 17.0.21.1, Gradle 9.9.4, Node.js 24.19.0, npm 11.17.0, 이미지 postgres 18.7·ollama 0.40.21이 표와 일치. <!-- secret-scan:allow 예시 주소 -->
+- 단계 리뷰: 3단계 PR(#65~#72)은 모두 병합 전에 Antigravity(Gemini) 읽기 검수를 받았고 결과는 `docs/REVIEW.md`에 있다.
+- 개발자 설명 확인: 개발자 결정(2026-12-16)으로 입문 가이드 `docs/guides/ssrf-reading-guide.md`와 흐름 문서 `docs/guides/code-flow-stage3.md` 작성으로 대신하고, 설명 확인은 전체 작업이 끝난 뒤 가이드 7절 질문으로 한다. 배경지식 없이 코드부터 읽기 어려워 4단계 진행을 우선했다.
+
+---
+
 ## 결정 기록
 
 | 날짜 | 결정 | 근거 문서 |
@@ -892,6 +958,13 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 | 2026-12-15 | 제한·회로 차단 상태 저장(개발자): 로그인 실패 횟수, 가입 횟수, AI 회로 차단 상태를 시각까지 DB에 바로 저장한다(서버 메모리·Redis·모아 쓰기 비교). 제한이 끝난 기록은 하루 뒤 지운다 | `docs/ERD.md` 5절 |
 | 2026-12-15 | 공통 응답·오류 형식(개발자): ottnavi의 큰 틀(`ProblemDetail` + `errorCode`, `ResponseEntityExceptionHandler` 상속)은 유지하고 다섯 가지를 변경(성공은 `data`만, `detail`은 고정 문구·자세한 이유는 로그, `BusinessException(ErrorCode)` 통합, 컨트롤러 밖 오류도 같은 형식, `instance` 제외(Spring Framework 7.1 기본)). 공통 오류 코드 `NOT_FOUND`·`METHOD_NOT_ALLOWED`·`INVALID_REQUEST` 추가 | `docs/API.md`, 이 문서 Task 019 |
 | 2026-12-15 | 에이전트 운영(개발자): Claude 메인 세션이 유일한 리더. 작은 일은 리더가 직접 하고, 서브에이전트는 4개로 줄이고, API 대조는 PR 검수에 합친다. 이유, 바꾼 내용, 효과 측정은 따로 기록한다 | PRD 9.1, `AGENTS.md` 3·5절, `docs/AGENT-RULES-LOG.md` |
+| 2026-12-16 | SSRF 결정 D1~D7(차단 대역, 포트 80/443, 자동 재시도 끔, DNS 실패 재시도, 테스트 방식) | `docs/guides/ssrf-scenarios.md` 8절 |
+| 2026-12-16 | SafeDns는 모든 주소를 검사한 뒤 첫 주소 하나만 OkHttp에 넘긴다(OkHttp 5.5.1이 막힌 뒤 다음 주소로 다시 연결하므로) | 위 Task 052, ROADMAP Task 047 |
+| 2026-12-16 | 차단 예외는 `UnknownHostException` 상속을 유지하고 `SafeHttpClient`가 먼저 잡아 SSRF_BLOCKED로 바꾼다 | REVIEW PR #67 |
+| 2026-12-16 | 리다이렉트 Location 없음·4번째 리다이렉트는 INVALID_URL, 리다이렉트가 아닌 3xx·1xx는 HTTP_4XX, 리다이렉트 주소의 비표준 IP 표기는 SSRF_BLOCKED | PRD 4.6 |
+| 2026-12-16 | 수집 제한값(15초, 3회, 5MB)은 `laterbox.fetch` 설정으로 둔다 | `.claude/rules/backend.md` |
+| 2026-12-16 | 수집 본문은 바이트와 헤더 문자 집합으로 넘기고 추출 단계가 `Jsoup.parse(InputStream, …)`로 읽는다(EUC-KR 깨짐 방지) | PRD SSRF-10 결정 줄 |
+| 2026-12-16 | 3단계의 개발자 설명 확인은 입문 가이드 작성으로 대신하고 전체 작업 완료 뒤로 미룬다 | ROADMAP Task 053 |
 
 **개발 순서 결정 상세(2026-12-12, 개발자 확정)**
 - 비교한 안: A 백엔드 먼저·6단계 프론트(원래 안), B 클론 프론트 먼저, C API 계약 먼저 + 2단계부터 프론트 병행, D 화면 설계 → 계약 → 병행, D-경량(Gemini 추천).
