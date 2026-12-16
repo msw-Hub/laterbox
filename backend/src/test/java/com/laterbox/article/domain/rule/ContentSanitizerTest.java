@@ -34,7 +34,9 @@ class ContentSanitizerTest {
             "<p>글</p><svg onload=alert(1)><circle/></svg>               | svg",
             "<p>글</p><style>p{color:red}</style>                        | <style",
             "<p>글</p><object data=x></object><embed src=x>              | embed",
-            "<p>글</p><video src=x></video><audio src=x></audio>         | src="
+            "<p>글</p><video src=x></video><audio src=x></audio>         | src=",
+            "<p href=\"https://evil.example/\">글</p>                    | href",
+            "<p src=x srcdoc=\"<b>x</b>\">글</p>                         | src"
     })
     void 위험한_요소와_속성은_결과에_남지_않는다(String bodyHtml, String forbidden) {
         // when
@@ -43,6 +45,40 @@ class ContentSanitizerTest {
         // then
         assertThat(result.html().toLowerCase()).doesNotContain(forbidden.strip());
         assertThat(result.empty()).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "  javascript:alert(1)",
+            "java&#x09;script:alert(1)",
+            "&#x09;javascript:alert(1)",
+            "&#106;avascript:alert(1)",
+            "&#x6a;avascript:alert(1)",
+            "vbscript:msgbox(1)",
+            "JaVaScRiPt:alert(1)",
+            "data:text/html;base64,PHNjcmlwdD4="
+    })
+    void 숨기거나_섞어_쓴_위험한_스킴의_링크는_http_https_주소로만_남는다(String href) {
+        // when
+        ContentSanitizer.Result result = sanitize("<a href=\"" + href + "\">글</a>", LIMIT);
+
+        // then: href가 남았다면 http·https 주소뿐이다(브라우저가 스크립트로 실행할 수 없다)
+        for (org.jsoup.nodes.Element link : Jsoup.parseBodyFragment(result.html()).select("a[href]")) {
+            assertThat(link.attr("href").toLowerCase()).matches("^https?://.*");
+        }
+    }
+
+    @Test
+    void 문서의_base_태그는_상대_링크_기준_주소를_바꾸지_못한다() {
+        // given: 공격자가 base로 상대 링크를 다른 사이트로 돌리려 한다
+        org.jsoup.nodes.Document document = Jsoup.parse(
+                "<html><head><base href=\"https://evil.example/\"></head><body><a href=\"/x\">글</a></body></html>", BASE);
+
+        // when
+        ContentSanitizer.Result result = ContentSanitizer.sanitize(document, LIMIT);
+
+        // then
+        assertThat(result.html()).contains("href=\"https://example.com/x\"").doesNotContain("evil.example");
     }
 
     @Test
@@ -95,6 +131,54 @@ class ContentSanitizerTest {
         reparsed.outputSettings().prettyPrint(false);
         assertThat(reparsed.body().html()).isEqualTo(result.html());
         assertThat(Jsoup.parseBodyFragment(result.html()).select("a:not([rel])")).isEmpty();
+    }
+
+    @Test
+    void 닫는_태그가_상한보다_길어도_예외_없이_상한_이하로_자른다() {
+        // given: 깊게 겹친 인용(닫는 태그만으로 상한을 넘는다)
+        String body = "<blockquote>".repeat(84) + "글".repeat(2_000) + "</blockquote>".repeat(84);
+
+        // when
+        ContentSanitizer.Result result = sanitize(body, 1_000);
+
+        // then
+        assertThat(result.html().length()).isLessThanOrEqualTo(1_000);
+    }
+
+    @Test
+    void 이모지_중간에서_자르지_않는다() {
+        // given: 이모지(서로게이트 쌍) 500개, 홀수 상한
+        String body = "<p>" + "\uD83D\uDE00".repeat(500) + "</p>";
+
+        // when
+        ContentSanitizer.Result result = sanitize(body, 101);
+
+        // then: 짝 없는 반쪽 문자가 없다
+        String html = result.html();
+        for (int i = 0; i < html.length(); i++) {
+            if (Character.isHighSurrogate(html.charAt(i))) {
+                assertThat(i + 1).isLessThan(html.length());
+                assertThat(Character.isLowSurrogate(html.charAt(i + 1))).isTrue();
+            }
+        }
+    }
+
+    @Test
+    void 잘라낸_앞부분이_공백뿐이면_빈_본문이다() {
+        // given: 앞쪽은 공백 문단만, 글자는 상한 뒤에 있다
+        String body = "<p>&nbsp;</p>".repeat(300) + "<p>글</p>";
+
+        // when
+        ContentSanitizer.Result result = sanitize(body, 100);
+
+        // then
+        assertThat(result.empty()).isTrue();
+    }
+
+    @Test
+    void 상한이_0_이하이면_설정_오류다() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> sanitize("<p>글</p>", 0))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

@@ -31,27 +31,36 @@ public final class ContentSanitizer {
      * 상대 링크는 문서의 baseUri 기준 절대 주소가 된다. 예: {@code <a href="/a">} + base https://x.com/p → https://x.com/a
      */
     public static Result sanitize(Document document, int maxLength) {
-        // 1. 본문 요소를 고른다(R4). body는 항상 있다
+        // 1. 상한이 0 이하이면 자를 수 없으므로 설정 오류다
+        if (maxLength <= 0) {
+            throw new IllegalArgumentException("본문 상한은 1 이상이어야 한다: " + maxLength);
+        }
+
+        // 2. 본문 요소를 고른다(PRD FR-03, 개발자 결정 2026-12-16). body는 항상 있다
         Element root = pickRoot(document);
 
-        // 2. Safelist로 정제한다. 상대 링크는 baseUri로 절대 주소가 된다(preserveRelativeLinks=false)
+        // 3. Safelist로 정제한다. 상대 링크는 baseUri로 절대 주소가 된다(preserveRelativeLinks=false)
         String cleaned = clean(root.html(), document.location());
 
-        // 3. 보이는 글자가 없으면 빈 본문이다. &nbsp;(U+00A0)는 공백으로 보지 않는 isBlank를 위해 바꿔서 본다
+        // 4. 보이는 글자가 없으면 빈 본문이다(PRD 4.6 EMPTY_CONTENT)
         if (isBlankText(cleaned)) {
             return new Result("", false, true);
         }
 
-        // 4. 상한 이하이면 그대로 돌려준다
+        // 5. 상한 이하이면 그대로 돌려준다
         if (cleaned.length() <= maxLength) {
             return new Result(cleaned, false, false);
         }
 
-        // 5. 상한을 넘으면 자른다
-        return new Result(truncate(cleaned, document.location(), maxLength), true, false);
+        // 6. 상한을 넘으면 자른다(PRD 6.2). 잘라낸 앞부분이 공백뿐일 수 있어 한 번 더 빈 본문인지 본다
+        String truncated = truncate(cleaned, document.location(), maxLength);
+        if (isBlankText(truncated)) {
+            return new Result("", false, true);
+        }
+        return new Result(truncated, true, false);
     }
 
-    // 잘라낸 문자열은 태그가 끊겨 있으므로 한 번 더 정제해 닫는다(R8). 닫는 태그와 이스케이프로 길어지면 그만큼 더 줄여 반복한다
+    // 잘라낸 문자열은 태그가 끊겨 있으므로 한 번 더 정제해 닫는다(PRD 6.2). 닫는 태그와 이스케이프로 길어지면 그만큼 더 줄여 반복한다
     private static String truncate(String cleaned, String baseUri, int maxLength) {
         int cut = maxLength;
         while (true) {
@@ -64,7 +73,13 @@ public final class ContentSanitizer {
             if (result.length() <= maxLength || end == 0) {
                 return result;
             }
-            cut = end - (result.length() - maxLength); // 넘친 만큼 더 줄이고 다시 시도(매번 줄어 반드시 끝난다)
+            // 넘친 만큼 더 줄이고 다시 시도한다. 닫는 태그가 많아 넘친 양이 자른 위치보다 크면 절반으로 줄인다(음수 위치 방지)
+            int next = end - (result.length() - maxLength);
+            if (next <= 0) {
+                cut = end / 2;
+            } else {
+                cut = next;
+            }
         }
     }
 
@@ -86,8 +101,9 @@ public final class ContentSanitizer {
         return Jsoup.clean(html, baseUri, SAFELIST, new Document.OutputSettings().prettyPrint(false));
     }
 
+    // 보이는 글자가 없는지 본다. &nbsp;(U+00A0)는 isBlank가 공백으로 보지 않아 일반 공백으로 바꿔서 본다
     private static boolean isBlankText(String html) {
-        String text = Jsoup.parseBodyFragment(html).text().replace(' ', ' ');
+        String text = Jsoup.parseBodyFragment(html).text().replace('\u00A0', ' ');
         return text.isBlank();
     }
 
