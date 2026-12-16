@@ -8,6 +8,19 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-16 · PR #73(3단계 완료 판정과 SSRF 문서 반영) Task 053
+
+- 리뷰어: Antigravity CLI(Gemini neon-high). 처리: Claude 메인 세션. 판정: 수정 후 병합. 지적 4건(중간 2, 낮음 2), 모두 반영. 외부 유출 점검 5항목 없음(`secret-scan:allow` 줄은 차단 대역 경계·문서용 대역·공인 예시·Docker 기본 주소·Java 버전 번호만임을 확인)
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `docs/guides/code-flow-stage3.md`, `docs/ROADMAP.md` Task 055, `docs/guides/ssrf-scenarios.md` 시나리오 54 | 본문을 바이트로 넘기는 결정(PRD SSRF-10, PR #71) 뒤에도 `Jsoup.parse(String)`·문자열 본문 문구가 남음 | 반영: `Jsoup.parse(InputStream, charsetName, baseUri)`와 바이트·문자 집합으로 고침 |
+| 2 | 중간 | `docs/guides/ssrf-reading-guide.md` 4절 표 | 리바인딩을 막는 겹을 연결 직전 검사(겹3)로 적음. 실제로는 리다이렉트로 다시 물을 때 SafeDns(겹2)가 막음 | 반영: 겹2로 고치고 겹3 설명을 "앞 겹을 건너뛴 연결·해석 안 된 주소·허용 밖 포트를 막는 마지막 문"으로 |
+| 3 | 낮음 | 같은 문서 3절 | 저장 API가 공인 IP 직접 표기까지 400으로 막는 것처럼 읽힘 | 반영: 차단 대역·비표준 표기만 400, 공인 IP 직접 표기는 통과 |
+| 4 | 낮음 | `docs/guides/ssrf-scenarios.md` 5절 | 리바인딩 시나리오 번호가 #21(보강 뒤 #27) | 반영 |
+
+---
+
 ## 2026-12-16 · PR #72(SSRF 통합 시나리오) Task 052
 
 - 리뷰어: Antigravity CLI(Gemini neon-high). 처리: Claude 메인 세션. 판정: 수정 후 병합. 지적 2건(중간 2), 모두 반영. 외부 유출 점검 5항목 없음

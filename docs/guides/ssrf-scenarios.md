@@ -153,7 +153,7 @@ Java 함정: `InetAddress.getByName("::ffff:8.8.8.8")`은 IPv4 `8.8.8.8`로 바�
 | 51 | 압축 폭탄 gzip 약 100KB → 풀면 50MB | 풀린 바이트 5MB에서 중단, `RESPONSE_TOO_LARGE` |
 | 52 | Content-Length 없이 청크로 6MB (구현 때 바꿈, 작게 속인 Content-Length는 HTTP가 그만큼만 읽어 위험이 없다) | 5MB에서 중단, `RESPONSE_TOO_LARGE` |
 | 53 | 첫 바이트 20초 지연 / 1초에 1바이트씩 계속 | 15초에 중단, `NETWORK_ERROR` |
-| 54 | HTML 파싱 중 네트워크 요청 | 없음(`Jsoup.parse(String)`만, `Jsoup.connect` 없음, Task 055에서 코드 검사) |
+| 54 | HTML 파싱 중 네트워크 요청 | 없음(`Jsoup.parse(InputStream, charsetName, baseUri)`만, `Jsoup.connect` 없음, Task 055에서 코드 검사) |
 
 ### 4.8 실제 운영체제 DNS (Task 052, D7 조건 5)
 
@@ -173,7 +173,7 @@ Java 함정: `InetAddress.getByName("::ffff:8.8.8.8")`은 IPv4 `8.8.8.8`로 바�
 | 차단 시나리오 | 실제 분류기 그대로(연결 전에 거부되어 서버 불필요) | 같음 |
 | 시험 범위 | 우리 코드가 받은 주소 목록을 검사하는가 | 그것 + 운영체제 DNS 경로 |
 | 속도 | 수 초, `gradlew test`에 포함 | 컨테이너 기동 수십 초 이상 |
-| 리바인딩(#21) 재현 | 쉬움(조회 횟수마다 다른 답) | 어려움(설정 바꾸고 재시작) |
+| 리바인딩(#27) 재현 | 쉬움(조회 횟수마다 다른 답) | 어려움(설정 바꾸고 재시작) |
 
 A의 위험: 테스트용 허용 분류기가 운영 코드로 새면 방어가 꺼진다. 허용 분류기는 테스트 코드에만 두고, 운영 빈 구성에서 바꿔 끼울 수 없게 한다.
 

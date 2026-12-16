@@ -26,11 +26,11 @@ laterbox는 사용자가 준 URL을 **서버가 대신 받아 온다.** 공격�
 
 ```
 사용자가 URL 저장
- [겹1] 저장 API: 글자 검사 ─ 스킴 http/https, 포트 80/443, IP 직접 표기·localhost면 400
+ [겹1] 저장 API: 글자 검사 ─ 스킴 http/https, 포트 80/443, 차단 대역·비표준 IP 직접 표기·localhost면 400 (공인 IP 직접 표기는 통과)
    ↓ (작업 큐에 들어감, 나중에 워커가 수집)
  [겹1'] SafeHttpClient.fetch: 같은 글자 검사를 수집 때 한 번 더
  [겹2] SafeDns: DNS가 돌려준 주소 "전부"를 검사, 하나라도 내부면 차단. 통과하면 첫 주소 하나만 넘김
- [겹3] SafeSocketFactory: 실제로 연결하기 직전, 연결할 IP와 포트를 또 검사 (리바인딩 대비 마지막 문)
+ [겹3] SafeSocketFactory: 실제로 연결하기 직전, 연결할 IP와 포트를 또 검사 (앞 겹을 건너뛴 연결·해석 안 된 주소·허용 밖 포트를 막는 마지막 문)
  [겹4] 리다이렉트: 자동으로 따라가지 않고, 3번까지 직접 따라가며 매번 겹1'~3을 다시 거침
  [겹5] 응답: HTML만, 압축 푼 뒤 5MB까지, 전체 15초 안에
 ```
@@ -45,7 +45,7 @@ laterbox는 사용자가 준 URL을 **서버가 대신 받아 온다.** 공격�
 | `http://localhost/` | 겹1 | 400 |
 | `http://evil.example/` → 10.0.0.5 | 겹2 | 작업 실패 `SSRF_BLOCKED` | <!-- secret-scan:allow 예시 주소 -->
 | DNS 답에 공인 + 사설이 섞임 | 겹2 | `SSRF_BLOCKED`, 연결 시도 없음 |
-| 리바인딩(두 번째 답이 127.0.0.1) | 겹3 | `SSRF_BLOCKED` |
+| 리바인딩(두 번째 답이 127.0.0.1) | 겹2 (한 요청 안에서는 다시 묻지 않고, 리다이렉트로 다시 물을 때 SafeDns가 차단) | `SSRF_BLOCKED` |
 | 공인 사이트가 내부로 302 | 겹4 → 겹1'~3 | `SSRF_BLOCKED` |
 | 50MB 압축 폭탄, 6MB 응답 | 겹5 | `RESPONSE_TOO_LARGE` |
 | 아주 느린 응답 | 겹5 | `NETWORK_ERROR` |

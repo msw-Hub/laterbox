@@ -841,7 +841,7 @@
 
 #### Task 055: EXTRACT 처리기 구현으로 제목·출처·작성자 추출 ⬜
 - 태그: [B] · 담당: Claude · 요구사항: FR-03, SSRF-10, 4.1(2·3) · 선행: Task 043, 053
-- [ ] SafeHttpClient로 가져온 응답을 `Jsoup.parse(String)`으로만 파싱 (`Jsoup.connect` 금지)
+- [ ] SafeHttpClient로 가져온 본문(바이트)을 `Jsoup.parse(InputStream, charsetName, baseUri)`로만 파싱 (`Jsoup.connect` 금지, 결정 2026-12-16)
 - [ ] 제목, 출처, 작성자(있으면) 추출
 - [ ] DNS 기반 SSRF 차단은 `FAILED`(`SSRF_BLOCKED`)
 - [ ] 워커 루프(Task 041)에 `EXTRACT` 처리기로 연결

@@ -105,7 +105,7 @@ SSRF가 무엇이고 왜 막는지는 `docs/guides/ssrf-scenarios.md` 1~3절에 
 | 5 | `SafeHttpClient.fetch` 5번 → `nextUrl` | Location 없음 → `INVALID_URL`. 호스트 부분 `@` → `INVALID_URL`. `response.request().url().resolve(location)`으로 실제 요청과 같은 규칙으로 푼다 | `current = http://169.254.169.254/`, redirects=1 |
 | 6 | 다시 `checkTarget` | `checkHost("169.254.169.254")` → 표준 IPv4 → 분류기 → 링크 로컬 차단 → **`SSRF_BLOCKED`**. 이 주소로는 연결 시도가 한 번도 없다 | 예외 → 부른 쪽 |
 
-reader1의 정상 주소라면 4번에서 200 HTML이 오고, 6번(상태 코드) 통과, 7번 `readBody`(흐름 6)로 간다. 결과는 `FetchResult(finalUrl="https://blog.example/post?id=3", body="<html>…")`.
+reader1의 정상 주소라면 4번에서 200 HTML이 오고, 6번(상태 코드) 통과, 7번 `readBody`(흐름 6)로 간다. 결과는 `FetchResult(finalUrl="https://blog.example/post?id=3", body=<HTML 바이트>, charset=UTF-8 또는 null)`.
 
 ---
 
@@ -187,7 +187,7 @@ reader1의 정상 주소라면 4번에서 200 HTML이 오고, 6번(상태 코드
 | 4 | `readBody` 4번 (한도 안일 때) | 글자로 바꾸지 않고 바이트와 헤더의 `charset`(없으면 null)을 넘긴다. 글자 변환은 추출 단계(Task 055)가 문서의 meta 태그까지 보고 한다(PRD SSRF-10, EUC-KR 깨짐 방지) | `FetchResult.body`, `FetchResult.charset` |
 
 - 읽는 시간도 흐름 2의 같은 마감에 들어간다. 첫 바이트가 20초 늦거나 1초에 1바이트씩 오면 마감에 끊겨 `NETWORK_ERROR`(재시도).
-- 이 HTML을 jsoup로 해석하는 것은 4단계다(`Jsoup.parse(String)`만, SSRF-10).
+- 이 HTML을 jsoup로 해석하는 것은 4단계다(`Jsoup.parse(InputStream, charsetName, baseUri)`만, SSRF-10).
 
 ---
 
