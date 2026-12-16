@@ -15,6 +15,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.net.InetAddress;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
@@ -53,7 +55,27 @@ class SafeHttpClientResponseTest {
         FetchResult result = client(PROPERTIES).fetch("http://ok.test/");
 
         // then
-        assertThat(result.body()).isEqualTo("<p>본문</p>");
+        assertThat(text(result)).isEqualTo("<p>본문</p>");
+    }
+
+    @Test
+    void 본문은_글자로_바꾸지_않고_받은_바이트와_헤더의_문자_집합을_그대로_넘긴다() throws Exception {
+        // given: EUC-KR 페이지. 헤더에 문자 집합이 있는 응답과 없는 응답(옛 사이트는 meta 태그에만 적는 경우가 있다)
+        byte[] eucKr = "<meta charset=\"euc-kr\"><p>한글</p>".getBytes(Charset.forName("EUC-KR"));
+        server.enqueue(new MockResponse.Builder().setHeader("Content-Type", "text/html; charset=EUC-KR")
+                .body(new Buffer().write(eucKr)).build());
+        server.enqueue(html(new Buffer().write(eucKr)));
+        SafeHttpClient client = client(PROPERTIES);
+
+        // when
+        FetchResult withHeader = client.fetch("http://ok.test/");
+        FetchResult withoutHeader = client.fetch("http://ok.test/");
+
+        // then: 바이트가 UTF-8로 바뀌며 깨지지 않고, 문자 집합 판단은 추출 단계(Jsoup)에 맡긴다
+        assertThat(withHeader.body()).isEqualTo(eucKr);
+        assertThat(withHeader.charset()).isEqualTo(Charset.forName("EUC-KR"));
+        assertThat(withoutHeader.body()).isEqualTo(eucKr);
+        assertThat(withoutHeader.charset()).isNull();
     }
 
     @ParameterizedTest
@@ -150,5 +172,10 @@ class SafeHttpClientResponseTest {
         TestSocketFactory sockets = new TestSocketFactory(testServer, server.getPort(), server.getPort());
         OkHttpClient okHttpClient = SafeHttpClientConfig.baseBuilder(dns, sockets).build();
         return new SafeHttpClient(okHttpClient, new AddressClassifier(), properties);
+    }
+
+    // 테스트 응답은 UTF-8로 보냈으므로 UTF-8로 읽어 비교한다
+    private static String text(FetchResult result) {
+        return new String(result.body(), StandardCharsets.UTF_8);
     }
 }

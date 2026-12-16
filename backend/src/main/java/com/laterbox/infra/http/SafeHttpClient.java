@@ -16,7 +16,6 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.charset.Charset;
-import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
@@ -84,7 +83,7 @@ public class SafeHttpClient {
                     throw statusFailure(response);
                 }
                 // 7. 형식과 크기 제한을 지키며 본문을 읽는다(Task 051)
-                return new FetchResult(current.toString(), readBody(response));
+                return readBody(current.toString(), response);
             } finally {
                 response.close();
             }
@@ -207,7 +206,7 @@ public class SafeHttpClient {
     }
 
     // HTML 응답만 받고, 압축을 푼 본문을 한도까지만 읽는다(SSRF-09). 읽는 시간도 같은 마감에 들어간다
-    private String readBody(Response response) throws FetchException {
+    private FetchResult readBody(String finalUrl, Response response) throws FetchException {
         // 1. 형식은 text/html, application/xhtml+xml만 받는다. 형식 헤더가 없으면 받지 않는다
         ResponseBody body = response.body();
         MediaType type = body.contentType();
@@ -234,9 +233,12 @@ public class SafeHttpClient {
         } catch (IOException e) {
             throw new FetchException(FetchError.NETWORK_ERROR, "본문 읽기 실패: " + e.getClass().getSimpleName(), null, e);
         }
-        // 4. 헤더의 문자 집합으로 글자로 바꾼다. 없거나 모르는 이름이면 UTF-8이다
-        Charset charset = type.charset(StandardCharsets.UTF_8);
-        return buffer.readString(charset);
+        // 4. 글자로 바꾸지 않고 바이트와 헤더의 문자 집합을 넘긴다. 문자 집합이 없으면 추출 단계가 문서의 meta 태그로 정한다
+        //    (예전에는 여기서 헤더가 없으면 UTF-8로 바꿔 EUC-KR 페이지가 깨졌다)
+        // Charset charset = type.charset(StandardCharsets.UTF_8);
+        // return buffer.readString(charset);
+        Charset charset = type.charset();
+        return new FetchResult(finalUrl, buffer.readByteArray(), charset);
     }
 
     // 허용하는 HTML 형식인지 본다. MediaType은 형식 이름을 소문자로 바꿔 둔다

@@ -217,7 +217,7 @@ HTTP 타임아웃과 Ollama 내부 추론 종료는 같은 사건이 아니다. 
 | SSRF-07 | 프록시를 쓰지 않는다(`Proxy.NO_PROXY`). HTTP/1.1만 쓰도록 제한한다(protocols). 이는 HTTP/2의 다중화만 막는다. HTTP/1.1도 연결을 재사용할 수 있으므로 이어지는 연결 풀 비활성화와 Connection: close를 함께 적용하고, 실제 요청에서 연결이 재사용되지 않는지 테스트로 확인한다. 연결 재사용을 끈다(`ConnectionPool(0)`, `Connection: close`) |
 | SSRF-08 | 리다이렉트는 자동으로 따르지 않고 직접 따른다. 최대 3회. 전체 요청은 리다이렉트 포함 15초 공유 마감 시간 안에 끝낸다 |
 | SSRF-09 | 응답은 `text/html`, `application/xhtml+xml`만 받는다. 크기는 압축 해제 후 바이트 스트림 기준 5MB에서 끊는다. `Content-Length`는 믿지 않는다 |
-| SSRF-10 | HTML 파싱은 `Jsoup.parse(String)`만 쓴다. `Jsoup.connect` 등 파서·라이브러리가 직접 네트워크 요청을 하는 경로는 쓰지 않는다. 네트워크 요청은 SafeHttpClient만 한다 |
+| SSRF-10 | HTML 파싱은 SafeHttpClient가 받은 본문(바이트)을 `Jsoup.parse(InputStream, charsetName, baseUri)`로만 읽는다. 문자 집합은 응답 헤더 값을 넘기고, 헤더에 없으면 jsoup이 문서의 meta 태그로 정한다(없으면 UTF-8). `Jsoup.connect` 등 파서·라이브러리가 직접 네트워크 요청을 하는 경로는 쓰지 않는다. 네트워크 요청은 SafeHttpClient만 한다. 결정(2026-12-16): 이전에는 `Jsoup.parse(String)`만 허용했으나, 헤더에 문자 집합이 없는 EUC-KR 페이지가 UTF-8로 읽혀 깨지므로 바이트를 넘기도록 바꿨다 |
 | SSRF-11 | `EventListener.connectStart`로 실제 연결 IP를 기록한다. 검증 수단이 아니라 테스트 증거로만 쓴다 |
 
 **검증 시나리오**

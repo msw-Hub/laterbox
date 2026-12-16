@@ -12,6 +12,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
@@ -95,7 +96,7 @@ class SafeHttpClientRedirectTest {
 
         // when, then
         assertFetchFails(client, "http://@ok.test/", FetchError.INVALID_URL);
-        assertThat(client.fetch("http://ok.test/").body()).isEqualTo("로그인");
+        assertThat(text(client.fetch("http://ok.test/"))).isEqualTo("로그인");
     }
 
     @ParameterizedTest
@@ -141,7 +142,7 @@ class SafeHttpClientRedirectTest {
 
         // then
         assertThat(result.finalUrl()).isEqualTo("http://ok.test/next");
-        assertThat(result.body()).isEqualTo("<p>다음</p>");
+        assertThat(text(result)).isEqualTo("<p>다음</p>");
         assertThat(sockets.connected).hasSize(2);
     }
 
@@ -157,7 +158,7 @@ class SafeHttpClientRedirectTest {
 
         // when, then
         if (succeeds) {
-            assertThat(client.fetch("http://ok.test/").body()).isEqualTo("끝");
+            assertThat(text(client.fetch("http://ok.test/"))).isEqualTo("끝");
         } else {
             assertFetchFails(client, "http://ok.test/", FetchError.INVALID_URL);
             assertThat(server.getRequestCount()).isEqualTo(4);
@@ -200,7 +201,7 @@ class SafeHttpClientRedirectTest {
 
         // then
         assertThat(result.finalUrl()).isEqualTo("https://ok.test/page");
-        assertThat(result.body()).isEqualTo("보안");
+        assertThat(text(result)).isEqualTo("보안");
         assertFetchFails(client, "http://ok.test/", FetchError.SSRF_BLOCKED);
     }
 
@@ -235,5 +236,10 @@ class SafeHttpClientRedirectTest {
             builder.sslSocketFactory(certificates.clientContext.getSocketFactory(), certificates.clientTrustManager);
         }
         return new SafeHttpClient(builder.build(), new AddressClassifier(), properties);
+    }
+
+    // 테스트 응답은 UTF-8로 보냈으므로 UTF-8로 읽어 비교한다
+    private static String text(FetchResult result) {
+        return new String(result.body(), StandardCharsets.UTF_8);
     }
 }
