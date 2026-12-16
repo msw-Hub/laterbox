@@ -433,7 +433,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 - **응답 필드 (`data`)**
   - `items`: 글 요약 배열 (`id`, `title`(nullable — 수집 전·실패 시 `null`), `originalUrl`, `source`, `savedAt`, `isRead`, `extractStatus`, `summaryStatus`, `summaryType`, `tags`(AI 요약 완료 글만 최대 5개, 30자를 넘는 키워드는 저장하지 않으므로 0개일 수 있다. 나머지는 `[]`))
   - `page`, `size`, `totalElements`(검색·필터를 적용한 글 수), `unfilteredTotalElements`(검색·필터를 적용하지 않은 내 전체 글 수. 화면이 "조건에 맞는 글 X개 / 전체 Y개"를 표시한다), `totalPages`, `hasNext`, `hasPrevious`
-- **상태 코드**: `200 OK`, `400 VALIDATION_ERROR`(`q` 100자 초과, `tag` 30자 초과, `size` 범위 밖, `page < 0`, 잘못된 `readStatus`), `401 UNAUTHORIZED`, `500 INTERNAL_SERVER_ERROR`
+- **상태 코드**: `200 OK`, `400 VALIDATION_ERROR`(`q` 100자 초과·NUL 문자, `tag` 30자 초과, `size` 범위 밖, `page < 0`, 잘못된 `readStatus`), `401 UNAUTHORIZED`, `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
 ```json
 {
