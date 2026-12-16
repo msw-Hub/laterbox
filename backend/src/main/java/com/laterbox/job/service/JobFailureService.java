@@ -26,15 +26,24 @@ public class JobFailureService {
 
     private static final int MAX_ERROR_LENGTH = 1000; // last_error에 남길 최대 길이
 
+    private static final String CANCELLED_BY_DELETE = "CANCELLED_BY_DELETE";
+
     private final JobResultRepository jobResultRepository;
     private final JobFailureRepository jobFailureRepository;
     private final Clock clock;
 
-    /**
-     * 실행이 실패했음을 반영한다. errorMessage는 로그와 last_error에 남으므로 비밀 값·본문을 넣지 않는다(SEC-08).
-     */
+    /** Retry-After가 없는 실패를 반영한다. 잠금을 쓰므로 읽기 전용이 아닌 트랜잭션을 건다. */
     @Transactional
     public FailureOutcome fail(ClaimedJob job, String errorType, String errorMessage) {
+        return fail(job, errorType, errorMessage, null);
+    }
+
+    /**
+     * 실행이 실패했음을 반영한다. errorMessage는 로그와 last_error에 남으므로 비밀 값·본문을 넣지 않는다(SEC-08).
+     * retryAfter는 HTTP_429 응답의 Retry-After 헤더 원문이다. 없으면 null.
+     */
+    @Transactional
+    public FailureOutcome fail(ClaimedJob job, String errorType, String errorMessage, String retryAfter) {
         Instant now = clock.instant();
         String lastError = truncate(errorMessage);
 
@@ -46,26 +55,36 @@ public class JobFailureService {
             return FailureOutcome.STALE;
         }
 
-        // 2. 글이 삭제됐으면 재시도하지 않고 취소한다
-        if (deleted.get()) {
+        // 2. 글이 삭제됐거나 처리기가 삭제 취소를 알렸으면 재시도하지 않고 취소한다. 글 상태는 건드리지 않는다
+        if (deleted.get() || CANCELLED_BY_DELETE.equals(errorType)) {
             jobResultRepository.cancelByDelete(job.id(), job.lockToken(), now);
             log.info("삭제된 글의 실패 작업 취소: jobId={}, jobType={}", job.id(), job.jobType());
             return FailureOutcome.CANCELLED_DELETED;
         }
 
-        // 3. 최대 시도 횟수에 닿았으면 최종 실패로 끝내고 글을 실패 행으로 바꾼다
+        // 3. 모르는 오류 유형은 경고를 남기고 DB에는 빈 값으로 저장한다.
+        //    jobs.error_type은 PRD 4.6의 15종만 허용(ck_jobs_error_type)하므로 그대로 넣으면 저장이 통째로 되돌아간다.
+        //    원래 이름은 last_error 앞에 붙여 남긴다
+        String storedType = errorType;
+        if (!JobRetryPolicy.isKnownType(errorType)) {
+            log.warn("모르는 오류 유형, 기본 시도 횟수 적용: jobId={}, errorType={}", job.id(), errorType);
+            storedType = null;
+            lastError = truncate("[" + errorType + "] " + errorMessage);
+        }
+
+        // 4. 최대 시도 횟수(오류 유형별, PRD 4.6)에 닿았으면 최종 실패로 끝내고 글을 실패 행으로 바꾼다
         int maxAttempts = JobRetryPolicy.maxAttempts(errorType);
         if (JobRetryPolicy.isFinal(job.attemptCount(), maxAttempts)) {
-            jobFailureRepository.markFailed(job.id(), job.lockToken(), errorType, lastError, now);
+            jobFailureRepository.markFailed(job.id(), job.lockToken(), storedType, lastError, now);
             jobFailureRepository.markArticleFailed(job.articleId(), job.jobType(), now);
             log.warn("작업 최종 실패: jobId={}, jobType={}, attempt={}, errorType={}",
                     job.id(), job.jobType(), job.attemptCount(), errorType);
             return FailureOutcome.FAILED;
         }
 
-        // 4. 아니면 재시도 시각을 정해 대기로 돌리고 글을 대기 행으로 되돌린다
-        Instant nextRetryAt = now.plus(JobRetryPolicy.retryDelay(job.attemptCount()));
-        jobFailureRepository.scheduleRetry(job.id(), job.lockToken(), errorType, lastError, nextRetryAt, now);
+        // 5. 아니면 재시도 시각(429는 Retry-After 반영)을 정해 대기로 돌리고 글을 대기 행으로 되돌린다
+        Instant nextRetryAt = JobRetryPolicy.nextRetryAt(job.attemptCount(), errorType, retryAfter, now);
+        jobFailureRepository.scheduleRetry(job.id(), job.lockToken(), storedType, lastError, nextRetryAt, now);
         jobFailureRepository.markArticleWaiting(job.articleId(), job.jobType(), now);
         log.warn("작업 실패, 재시도 예약: jobId={}, jobType={}, attempt={}, errorType={}, nextRetryAt={}",
                 job.id(), job.jobType(), job.attemptCount(), errorType, nextRetryAt);

@@ -189,18 +189,21 @@ class ExtractJobHandlerIntegrationTest extends IntegrationTestSupport {
                     assertThat(e.getRetryAfter()).isEqualTo("120");
                 });
 
-        // when: 워커로 돌리면 오류 유형이 작업에 기록된다
+        // when: 워커로 돌리면 오류 유형과 Retry-After가 실패 처리까지 전달된다
+        Instant failedAt = testClock.instant();
         worker.runOnce(JobType.EXTRACT);
 
-        // then
+        // then: 기본 간격(1분)보다 긴 Retry-After 120초가 다음 시도 시각에 반영된다
         assertThat(jdbcClient.sql("SELECT error_type FROM jobs WHERE id = :id").param("id", jobId)
                 .query(String.class).single()).isEqualTo("HTTP_429");
+        assertThat(jdbcClient.sql("SELECT next_retry_at FROM jobs WHERE id = :id").param("id", jobId)
+                .query(Timestamp.class).single().toInstant()).isEqualTo(failedAt.plusSeconds(120));
         assertThat(jdbcClient.sql("SELECT extract_status FROM articles WHERE id = :id").param("id", articleId)
                 .query(String.class).single()).isEqualTo("PENDING");
     }
 
     @Test
-    void 정제_후_본문이_비면_EMPTY_CONTENT가_작업에_기록되고_글은_수집_대기로_남는다() throws Exception {
+    void 정제_후_본문이_비면_EMPTY_CONTENT는_재시도_없이_작업과_글이_실패로_끝난다() throws Exception {
         // given: 스크립트와 이미지뿐이라 정제하면 글자가 남지 않는 페이지
         long articleId = insertArticle();
         long jobId = insertJob(articleId);
@@ -214,8 +217,9 @@ class ExtractJobHandlerIntegrationTest extends IntegrationTestSupport {
         // then
         assertThat(jdbcClient.sql("SELECT error_type FROM jobs WHERE id = :id").param("id", jobId)
                 .query(String.class).single()).isEqualTo("EMPTY_CONTENT");
+        assertThat(jobStatus(jobId)).isEqualTo("FAILED");
         assertThat(jdbcClient.sql("SELECT extract_status FROM articles WHERE id = :id").param("id", articleId)
-                .query(String.class).single()).isEqualTo("PENDING");
+                .query(String.class).single()).isEqualTo("FAILED");
     }
 
     private long insertArticle() {

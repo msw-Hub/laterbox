@@ -13,6 +13,8 @@ import com.laterbox.user.domain.enums.UserStatus;
 import com.laterbox.user.domain.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -167,6 +169,106 @@ class JobFailureIntegrationTest extends IntegrationTestSupport {
         assertThat(articleStatus(articleId)).isEqualTo("COMPLETED/FAILED");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"INVALID_URL", "SSRF_BLOCKED", "UNSUPPORTED_CONTENT_TYPE", "RESPONSE_TOO_LARGE",
+            "HTTP_4XX", "PARSE_FAILED", "EMPTY_CONTENT"})
+    void 즉시_실패_유형은_1회째_실패에서_최종_실패다(String errorType) {
+        long articleId = insertArticle(newMember(), "PENDING", "WAITING", "NONE");
+        long jobId = insertJob(articleId, "EXTRACT", 0);
+        ClaimedJob claimed = jobClaimService.claim(JobType.EXTRACT, "worker-1").orElseThrow();
+
+        assertThat(jobFailureService.fail(claimed, errorType, "영구 오류")).isEqualTo(FailureOutcome.FAILED);
+
+        assertThat(job(jobId).get("status")).isEqualTo("FAILED");
+        assertThat(job(jobId).get("error_type")).isEqualTo(errorType);
+        assertThat(articleStatus(articleId)).isEqualTo("FAILED/NOT_AVAILABLE");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"HTTP_429", "HTTP_5XX", "HTTP_408", "NETWORK_ERROR"})
+    void 재시도_유형은_1회째_실패에서_대기로_돌아가고_재시도_시각이_정해진다(String errorType) {
+        long articleId = insertArticle(newMember(), "PENDING", "WAITING", "NONE");
+        long jobId = insertJob(articleId, "EXTRACT", 0);
+        ClaimedJob claimed = jobClaimService.claim(JobType.EXTRACT, "worker-1").orElseThrow();
+        Instant failedAt = testClock.instant();
+
+        assertThat(jobFailureService.fail(claimed, errorType, "일시 오류")).isEqualTo(FailureOutcome.RETRY_SCHEDULED);
+
+        assertThat(job(jobId).get("status")).isEqualTo("PENDING");
+        assertThat(((Timestamp) job(jobId).get("next_retry_at")).toInstant()).isEqualTo(failedAt.plus(Duration.ofMinutes(1)));
+        assertThat(articleStatus(articleId)).isEqualTo("PENDING/WAITING");
+    }
+
+    @Test
+    void HTTP_429의_Retry_After_600초는_10분_뒤에_다시_시도한다() {
+        long articleId = insertArticle(newMember(), "PENDING", "WAITING", "NONE");
+        long jobId = insertJob(articleId, "EXTRACT", 0);
+        ClaimedJob claimed = jobClaimService.claim(JobType.EXTRACT, "worker-1").orElseThrow();
+        Instant failedAt = testClock.instant();
+
+        assertThat(jobFailureService.fail(claimed, "HTTP_429", "요청 제한", "600")).isEqualTo(FailureOutcome.RETRY_SCHEDULED);
+
+        assertThat(((Timestamp) job(jobId).get("next_retry_at")).toInstant()).isEqualTo(failedAt.plus(Duration.ofMinutes(10)));
+    }
+
+    @Test
+    void 모르는_오류_유형은_DB에_빈_값으로_저장하고_원래_이름은_마지막_오류에_남기며_재시도한다() {
+        // given: PRD 4.6 표에 없는 이름(오타). jobs.error_type의 CHECK 제약은 15종만 허용한다
+        long articleId = insertArticle(newMember(), "PENDING", "WAITING", "NONE");
+        long jobId = insertJob(articleId, "EXTRACT", 0);
+        ClaimedJob claimed = jobClaimService.claim(JobType.EXTRACT, "worker-1").orElseThrow();
+
+        // when
+        FailureOutcome outcome = jobFailureService.fail(claimed, "HTTP_5XXX", "일시 오류");
+
+        // then: 제약 위반으로 되돌아가지 않고 기본 4회 규칙대로 재시도가 예약된다
+        assertThat(outcome).isEqualTo(FailureOutcome.RETRY_SCHEDULED);
+        assertThat(job(jobId).get("status")).isEqualTo("PENDING");
+        assertThat(job(jobId).get("error_type")).isNull();
+        assertThat(job(jobId).get("last_error")).isEqualTo("[HTTP_5XXX] 일시 오류");
+    }
+
+    @Test
+    void 처리기가_삭제_취소를_알리면_글이_삭제되지_않았어도_취소하고_글은_그대로다() {
+        long articleId = insertArticle(newMember(), "PENDING", "WAITING", "NONE");
+        long jobId = insertJob(articleId, "EXTRACT", 0);
+        ClaimedJob claimed = jobClaimService.claim(JobType.EXTRACT, "worker-1").orElseThrow();
+
+        assertThat(jobFailureService.fail(claimed, "CANCELLED_BY_DELETE", "삭제됨")).isEqualTo(FailureOutcome.CANCELLED_DELETED);
+
+        assertThat(job(jobId).get("status")).isEqualTo("CANCELLED");
+        assertThat(job(jobId).get("error_type")).isEqualTo("CANCELLED_BY_DELETE");
+        assertThat(articleStatus(articleId)).isEqualTo("PROCESSING/WAITING"); // 글 상태는 바꾸지 않는다
+    }
+
+    @Test
+    void PRD_4_6_예시_MODEL_TIMEOUT_1회_뒤_MODEL_INVALID_OUTPUT이_나오면_2회째에_최종_실패다() {
+        long articleId = insertArticle(newMember(), "COMPLETED", "PENDING", "EXCERPT");
+        long jobId = insertJob(articleId, "SUMMARIZE", 0);
+
+        // 1회째: MODEL_TIMEOUT은 4회까지 허용이라 재시도 예약
+        ClaimedJob first = jobClaimService.claim(JobType.SUMMARIZE, "worker-1").orElseThrow();
+        assertThat(jobFailureService.fail(first, "MODEL_TIMEOUT", "20분 제한")).isEqualTo(FailureOutcome.RETRY_SCHEDULED);
+        testClock.advance(Duration.ofMinutes(1));
+
+        // 2회째: MODEL_INVALID_OUTPUT은 2회까지라 attempt 2 >= 2 이므로 바로 최종 실패
+        ClaimedJob second = jobClaimService.claim(JobType.SUMMARIZE, "worker-1").orElseThrow();
+        assertThat(second.attemptCount()).isEqualTo(2);
+        assertThat(jobFailureService.fail(second, "MODEL_INVALID_OUTPUT", "형식 오류")).isEqualTo(FailureOutcome.FAILED);
+
+        assertThat(job(jobId).get("status")).isEqualTo("FAILED");
+        assertThat(articleStatus(articleId)).isEqualTo("COMPLETED/FAILED");
+    }
+
+    @Test
+    void MODEL_INVALID_OUTPUT_1회째_실패는_재시도한다() {
+        long articleId = insertArticle(newMember(), "COMPLETED", "PENDING", "EXCERPT");
+        insertJob(articleId, "SUMMARIZE", 0);
+        ClaimedJob first = jobClaimService.claim(JobType.SUMMARIZE, "worker-1").orElseThrow();
+
+        assertThat(jobFailureService.fail(first, "MODEL_INVALID_OUTPUT", "형식 오류")).isEqualTo(FailureOutcome.RETRY_SCHEDULED);
+    }
+
     private Long newMember() {
         String username = "f" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         return userRepository.save(User.create(username, "unused-hash", "회원", UserRole.MEMBER,
@@ -205,7 +307,7 @@ class JobFailureIntegrationTest extends IntegrationTestSupport {
 
     private Map<String, Object> job(long jobId) {
         return jdbcClient.sql("""
-                        SELECT status, attempt_count, next_retry_at, lock_token, error_type FROM jobs WHERE id = :id
+                        SELECT status, attempt_count, next_retry_at, lock_token, error_type, last_error FROM jobs WHERE id = :id
                         """)
                 .param("id", jobId).query().singleRow();
     }
