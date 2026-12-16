@@ -14,6 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -51,6 +52,9 @@ class ArticleIdorIntegrationTest extends IntegrationTestSupport {
     @Autowired
     PasswordEncoder passwordEncoder;
 
+    @Autowired
+    JdbcClient jdbcClient;
+
     @ParameterizedTest
     @CsvSource({
             "MEMBER_A, MEMBER_A, 200", // 내 글은 읽힌다
@@ -79,12 +83,14 @@ class ArticleIdorIntegrationTest extends IntegrationTestSupport {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.id").value(articleId))
                     .andExpect(jsonPath("$.data.extractStatus").value("PENDING"))
-                    .andExpect(jsonPath("$.data.summaryType").value("NONE"));
+                    .andExpect(jsonPath("$.data.summaryType").value("NONE"))
+                    .andExpect(jsonPath("$.data.contentHtml").value("<p>비밀 본문</p>"));
         } else {
             mockMvc.perform(get("/api/articles/" + articleId).cookie(sessions.get(viewer)))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.errorCode").value("ARTICLE_NOT_FOUND"))
-                    .andExpect(jsonPath("$.detail").value("글을 찾을 수 없습니다."));
+                    .andExpect(jsonPath("$.detail").value("글을 찾을 수 없습니다."))
+                    .andExpect(jsonPath("$.data").doesNotExist());
         }
     }
 
@@ -136,6 +142,9 @@ class ArticleIdorIntegrationTest extends IntegrationTestSupport {
     private long saveArticle(Long userId) {
         String url = "https://example.com/" + UUID.randomUUID();
         Article article = articleRepository.save(Article.create(userId, url, url, "example.com", Instant.now()));
+        // 본문이 있는 글이어야 남의 본문이 새지 않는지까지 확인된다
+        jdbcClient.sql("INSERT INTO article_contents (article_id, content_html, content_truncated) VALUES (:id, :html, false)")
+                .param("id", article.getId()).param("html", "<p>비밀 본문</p>").update();
         return article.getId();
     }
 
