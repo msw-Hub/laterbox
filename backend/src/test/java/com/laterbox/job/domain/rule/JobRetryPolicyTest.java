@@ -34,6 +34,8 @@ class JobRetryPolicyTest {
         assertThat(JobRetryPolicy.isKnownType("UNKNOWN_TYPE")).isFalse();
         assertThat(JobRetryPolicy.isKnownType("MODEL_ERROR")).isTrue();
         assertThat(JobRetryPolicy.isKnownType("CANCELLED_BY_DELETE")).isTrue();
+        assertThat(JobRetryPolicy.isKnownType(null)).isFalse();
+        assertThat(JobRetryPolicy.maxAttempts(null)).isEqualTo(4);
     }
 
     @Test

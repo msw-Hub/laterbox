@@ -212,6 +212,23 @@ class JobFailureIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void 모르는_오류_유형은_DB에_빈_값으로_저장하고_원래_이름은_마지막_오류에_남기며_재시도한다() {
+        // given: PRD 4.6 표에 없는 이름(오타). jobs.error_type의 CHECK 제약은 15종만 허용한다
+        long articleId = insertArticle(newMember(), "PENDING", "WAITING", "NONE");
+        long jobId = insertJob(articleId, "EXTRACT", 0);
+        ClaimedJob claimed = jobClaimService.claim(JobType.EXTRACT, "worker-1").orElseThrow();
+
+        // when
+        FailureOutcome outcome = jobFailureService.fail(claimed, "HTTP_5XXX", "일시 오류");
+
+        // then: 제약 위반으로 되돌아가지 않고 기본 4회 규칙대로 재시도가 예약된다
+        assertThat(outcome).isEqualTo(FailureOutcome.RETRY_SCHEDULED);
+        assertThat(job(jobId).get("status")).isEqualTo("PENDING");
+        assertThat(job(jobId).get("error_type")).isNull();
+        assertThat(job(jobId).get("last_error")).isEqualTo("[HTTP_5XXX] 일시 오류");
+    }
+
+    @Test
     void 처리기가_삭제_취소를_알리면_글이_삭제되지_않았어도_취소하고_글은_그대로다() {
         long articleId = insertArticle(newMember(), "PENDING", "WAITING", "NONE");
         long jobId = insertJob(articleId, "EXTRACT", 0);
@@ -290,7 +307,7 @@ class JobFailureIntegrationTest extends IntegrationTestSupport {
 
     private Map<String, Object> job(long jobId) {
         return jdbcClient.sql("""
-                        SELECT status, attempt_count, next_retry_at, lock_token, error_type FROM jobs WHERE id = :id
+                        SELECT status, attempt_count, next_retry_at, lock_token, error_type, last_error FROM jobs WHERE id = :id
                         """)
                 .param("id", jobId).query().singleRow();
     }

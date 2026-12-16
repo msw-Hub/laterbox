@@ -39,6 +39,10 @@ public final class JobRetryPolicy {
      * 모르는 유형은 4회로 본다: 몇 번 더 시도할 뿐 끝없이 돌지 않고, 이름 오타로 작업이 첫 실패에 버려지지도 않는다.
      */
     public static int maxAttempts(String errorType) {
+        // Set.of(...)는 null을 넣어 물으면 예외를 던지므로 먼저 거른다
+        if (errorType == null) {
+            return DEFAULT_MAX_ATTEMPTS;
+        }
         if (IMMEDIATE_FAIL_TYPES.contains(errorType)) {
             return 1;
         }
@@ -50,6 +54,9 @@ public final class JobRetryPolicy {
 
     /** PRD 4.6 표에 있는 오류 유형인지. 모르는 유형이면 호출한 쪽이 경고 로그를 남긴다. */
     public static boolean isKnownType(String errorType) {
+        if (errorType == null) {
+            return false;
+        }
         return IMMEDIATE_FAIL_TYPES.contains(errorType) || RETRYABLE_TYPES.contains(errorType)
                 || "MODEL_INVALID_OUTPUT".equals(errorType) || "CANCELLED_BY_DELETE".equals(errorType);
     }
@@ -77,7 +84,11 @@ public final class JobRetryPolicy {
             Duration requested = parseRetryAfter(retryAfter, now);
             // 3. 기본 간격보다 길 때만 반영하되 1시간을 넘기지 않는다
             if (requested != null && requested.compareTo(delay) > 0) {
-                delay = requested.compareTo(MAX_RETRY_AFTER) > 0 ? MAX_RETRY_AFTER : requested;
+                if (requested.compareTo(MAX_RETRY_AFTER) > 0) {
+                    delay = MAX_RETRY_AFTER;
+                } else {
+                    delay = requested;
+                }
             }
         }
         return now.plus(delay);
@@ -106,7 +117,10 @@ public final class JobRetryPolicy {
         try {
             Instant at = ZonedDateTime.parse(text, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
             Duration wait = Duration.between(now, at);
-            return wait.isNegative() ? null : wait;
+            if (wait.isNegative()) {
+                return null;
+            }
+            return wait;
         } catch (DateTimeParseException e) {
             return null;
         }
