@@ -88,6 +88,39 @@
 
       <!-- 정제한 본문 (좁은 폭, 이미지 없음) -->
       <div id="article-body" class="article-body"></div>
+
+      <!-- 본문 다시 넣기 링크: 수집이 끝난 글(성공)에서 관리자·회원에게만 보인다(Task 111) -->
+      <p id="manual-reopen-row" class="form-help" hidden>
+        본문이 원문과 다른가요?
+        <button id="manual-reopen-btn" type="button" class="btn btn-link" aria-describedby="manual-lock-note">본문 다시 넣기</button>
+        <!-- AI가 요약하는 중이면 버튼을 잠그고 같은 문장을 옆에 글자로도 보인다(마우스 없는 환경 대비) -->
+        <span id="manual-lock-note" hidden>해당 글은 AI가 작업 중에 있어 수정이 불가능합니다.</span>
+      </p>
+
+      <!-- 본문 직접 넣기 입력 상자(Task 111). 붙여넣은 서식(HTML)은 화면 상태에만 보관하고, 없으면 일반 텍스트 -->
+      <section id="manual-content-box" class="notice" aria-labelledby="manual-content-title" hidden>
+        <div class="notice-head">
+          <strong id="manual-content-title">본문 직접 넣기</strong>
+        </div>
+        <p>원문 페이지에서 본문을 복사해 붙여넣으세요. 소제목·목록·코드 같은 서식은 함께 저장하고 이미지는 빠집니다.</p>
+        <p id="manual-content-limit-note" hidden>이미 본문이 있는 글이라 다시 넣으면 오늘 저장 한도 1개를 씁니다.</p>
+        <div class="form-field">
+          <label class="form-label" for="manual-title-input">제목 (선택)</label>
+          <input id="manual-title-input" class="form-input" type="text" maxlength="500" placeholder="비워 두면 지금 제목을 유지합니다">
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="manual-content-input">본문</label>
+          <textarea id="manual-content-input" class="form-input" rows="12" aria-describedby="manual-content-help manual-content-error"></textarea>
+          <p id="manual-content-help" class="form-help">빈 줄로 문단을 나눕니다. 200,000자를 넘으면 앞부분만 저장합니다.</p>
+          <p id="manual-format-note" class="form-help" aria-live="polite">일반 텍스트로 저장합니다.</p>
+          <p id="manual-content-error" class="form-error" hidden>본문을 입력해 주세요.</p>
+        </div>
+        <p class="form-help">저장한 글과 직접 넣은 본문은 본인만 볼 수 있으며, 그 내용에 대한 책임은 저장한 본인에게 있습니다.</p>
+        <div class="notice-actions">
+          <button id="manual-save-btn" type="button" class="btn btn-primary">저장</button>
+          <button id="manual-cancel-btn" type="button" class="btn">취소</button>
+        </div>
+      </section>
     </article>
   </main>
 
@@ -112,6 +145,8 @@
         <button type="button" class="mockup-btn" data-set-state="extracting">본문 수집 중</button>
         <button type="button" class="mockup-btn" data-set-state="extract-failed">본문 수집 실패</button>
         <button type="button" class="mockup-btn" data-set-state="no-author">작성자 없음</button>
+        <button type="button" class="mockup-btn" data-set-state="manual-content">직접 넣은 본문</button>
+        <button type="button" class="mockup-btn" data-set-state="ai-processing">AI 요약 중(다시 넣기 잠금)</button>
       </div>
     </div>
   </aside>
@@ -234,6 +269,40 @@
           tags: [],
           bodyHtml: BODY_STRUCTURED_OUTPUT
         },
+        "manual-content": {
+          title: "로컬 LLM 구조화 출력에서 스키마 검증 실패를 다루는 전략",
+          source: "notes.example.com",
+          author: "",
+          savedAt: "2026-12-12",
+          url: "https://notes.example.com/posts/structured-output-retry",
+          isRead: false,
+          manualContent: true,
+          summaryBoxClass: "summary-box summary-box--muted",
+          summaryType: "본문 발췌",
+          summaryExtra: "AI 요약 대기 중",
+          summaryText:
+            "로컬 LLM에 JSON Schema를 지정해 요약 결과를 받을 때도 가끔 스키마에 맞지 않는 출력이 나오거나 응답이 중간에 끊길 수 있습니다.",
+          summaryNote: "직접 넣은 본문에서 앞부분을 발췌해 먼저 보여 줍니다.",
+          tags: [],
+          bodyHtml: BODY_STRUCTURED_OUTPUT
+        },
+        "ai-processing": {
+          title: "로컬 LLM 구조화 출력에서 스키마 검증 실패를 다루는 전략",
+          source: "notes.example.com",
+          author: "시스템 설계 아카이브",
+          savedAt: "2026-12-12",
+          url: "https://notes.example.com/posts/structured-output-retry",
+          isRead: false,
+          manualLocked: true,
+          summaryBoxClass: "summary-box summary-box--muted",
+          summaryType: "메타 설명",
+          summaryExtra: "AI 요약 중",
+          summaryText:
+            "로컬 언어 모델에 JSON Schema를 강제했을 때 발생하는 형식 오류를 분류하고, 불필요한 무한 재시도를 막기 위해 재시도 횟수를 제한하는 설계를 정리합니다.",
+          summaryNote: "AI 요약이 끝나면 이 자리에 핵심 3줄이 표시됩니다.",
+          tags: [],
+          bodyHtml: BODY_STRUCTURED_OUTPUT
+        },
         "ai-failed": {
           title: "Jsoup Safelist로 본문 HTML을 정제할 때 빠뜨리기 쉬운 속성들",
           source: "sec.example.com",
@@ -292,7 +361,8 @@
           bodyNoticeBadge: "수집 실패",
           bodyNoticeBadgeClass: "status-pill status-pill--error",
           bodyNoticeTitle: "본문을 수집하지 못했습니다",
-          bodyNoticeDesc: "정적 HTML에서 본문을 찾을 수 없거나 페이지 응답을 읽지 못해 본문과 요약을 만들 수 없습니다. 위 원문 링크에서 직접 확인할 수 있습니다."
+          bodyNoticeDesc: "정적 HTML에서 본문을 찾을 수 없거나 페이지 응답을 읽지 못해 본문과 요약을 만들 수 없습니다. 위 원문 링크에서 직접 확인할 수 있습니다.",
+          allowManualContent: true
         },
         "no-author": {
           title: "PostgreSQL SKIP LOCKED로 작업 큐를 안전하게 소비하는 방법",
@@ -339,6 +409,37 @@
       var deleteConfirmBtn = document.getElementById("delete-confirm-btn");
       var deleteCancelBtn = document.getElementById("delete-cancel-btn");
       var deleteDoneNotice = document.getElementById("delete-done-notice");
+
+      var manualReopenRow = document.getElementById("manual-reopen-row");
+      var manualReopenBtn = document.getElementById("manual-reopen-btn");
+      var manualBox = document.getElementById("manual-content-box");
+      var manualLimitNote = document.getElementById("manual-content-limit-note");
+      var manualInput = document.getElementById("manual-content-input");
+      var manualError = document.getElementById("manual-content-error");
+      var manualSaveBtn = document.getElementById("manual-save-btn");
+      var manualCancelBtn = document.getElementById("manual-cancel-btn");
+      var manualFormatNote = document.getElementById("manual-format-note");
+      var manualOpener = null; // 입력 상자를 연 버튼(닫을 때 포커스를 돌려준다)
+      var pastedHtml = null; // 빈 칸에 한 번 붙여넣은 서식(HTML). 화면에 넣지 않고 서버로만 보낸다
+      var MAX_HTML_LENGTH = 1000000; // 넘으면 서식을 버리고 텍스트로 저장
+
+      // 본문 직접 넣기 상자를 연다. 이미 본문이 있는 글이면 한도 안내를 함께 보인다(Task 111)
+      function openManualBox(opener, hasContent) {
+        manualOpener = opener;
+        manualLimitNote.hidden = !hasContent;
+        manualError.hidden = true;
+        manualInput.removeAttribute("aria-invalid");
+        manualBox.hidden = false;
+        pastedHtml = null;
+        manualFormatNote.textContent = "일반 텍스트로 저장합니다.";
+        manualInput.focus();
+      }
+
+      // 본문 직접 넣기 상자를 닫고 연 버튼으로 포커스를 돌려준다
+      function closeManualBox() {
+        manualBox.hidden = true;
+        if (manualOpener) manualOpener.focus();
+      }
 
       // 읽기 화면 상단의 읽음 표시(소유자 버튼 / 데모 읽기 전용 글자)를 갱신한다.
       function updateReadToggleButton(state) {
@@ -479,8 +580,39 @@
           var nDesc = document.createElement("p");
           nDesc.textContent = sample.bodyNoticeDesc;
           notice.appendChild(nDesc);
+
+          // 수집 실패 글은 관리자·회원에게 본문 직접 넣기 버튼을 보인다(Task 111)
+          if (sample.allowManualContent && !isDemo) {
+            var actions = document.createElement("div");
+            actions.className = "notice-actions";
+            var manualBtn = document.createElement("button");
+            manualBtn.type = "button";
+            manualBtn.className = "btn btn-primary";
+            manualBtn.textContent = "본문 직접 넣기";
+            manualBtn.addEventListener("click", function () {
+              openManualBox(manualBtn, false);
+            });
+            actions.appendChild(manualBtn);
+            notice.appendChild(actions);
+          }
           bodyEl.appendChild(notice);
         }
+
+        // 3-1. 직접 넣은 본문이면 메타 줄에 표시하고, 수집이 끝난 글에는 다시 넣기 링크를 보인다
+        if (sample.manualContent) {
+          var manualTag = document.createElement("span");
+          manualTag.textContent = "직접 넣은 본문";
+          metaEl.appendChild(manualTag);
+        }
+        manualReopenRow.hidden = !(sample.bodyHtml && !isDemo);
+        manualBox.hidden = true;
+
+        // 3-2. AI가 요약하는 중인 글은 다시 넣기를 잠근다(서버도 409로 막는다). 대기 중이면 잠그지 않는다
+        var locked = Boolean(sample.manualLocked);
+        manualReopenBtn.disabled = locked;
+        // 비활성 버튼에는 마우스 안내가 뜨지 않는 브라우저가 있어 감싼 줄에도 같은 안내를 건다
+        manualReopenRow.title = locked ? "해당 글은 AI가 작업 중에 있어 수정이 불가능합니다." : "";
+        document.getElementById("manual-lock-note").hidden = !locked;
 
         // 4. 데모 모드로 바뀌면 열려 있던 삭제 확인 상자를 닫는다.
         if (isDemo) {
@@ -500,7 +632,9 @@
           "no-summary",
           "extracting",
           "extract-failed",
-          "no-author"
+          "no-author",
+          "manual-content",
+          "ai-processing"
         ],
         includeRole: true,
         onRender: renderRead
@@ -531,7 +665,57 @@
         deleteDoneNotice.hidden = false;
       });
 
+      // 본문 다시 넣기 링크, 저장, 취소 처리(시안이라 저장은 빈 값 검사만 한다)
+      manualReopenBtn.addEventListener("click", function () {
+        openManualBox(manualReopenBtn, true);
+      });
+
+      manualCancelBtn.addEventListener("click", closeManualBox);
+
+      // 1. 빈 칸에 붙여넣을 때만 서식(HTML)을 보관한다. 입력 칸에는 브라우저가 텍스트만 넣는다
+      manualInput.addEventListener("paste", function (event) {
+        var html = event.clipboardData ? event.clipboardData.getData("text/html") : "";
+        var wasEmpty = manualInput.value === "" ||
+          (manualInput.selectionStart === 0 && manualInput.selectionEnd === manualInput.value.length);
+        if (wasEmpty && html && html.length <= MAX_HTML_LENGTH) {
+          pastedHtml = html;
+          manualFormatNote.textContent = "서식을 포함해 저장합니다.";
+        } else {
+          pastedHtml = null;
+          manualFormatNote.textContent = "일반 텍스트로 저장합니다.";
+        }
+        // 2. 붙여넣기로 생기는 input 이벤트가 방금 보관한 서식을 지우지 않게 한 번 건너뛴다
+        skipNextInput = true;
+      });
+
+      // 3. 붙여넣은 뒤 한 글자라도 고치면 서식을 버린다(고친 내용이 무시되지 않게)
+      var skipNextInput = false;
+      manualInput.addEventListener("input", function () {
+        if (skipNextInput) {
+          skipNextInput = false;
+          return;
+        }
+        if (pastedHtml !== null) {
+          pastedHtml = null;
+          manualFormatNote.textContent = "일반 텍스트로 저장합니다.";
+        }
+      });
+
+      manualSaveBtn.addEventListener("click", function () {
+        if (manualInput.value.trim() === "") {
+          manualError.hidden = false;
+          manualInput.setAttribute("aria-invalid", "true");
+          manualInput.focus();
+          return;
+        }
+        closeManualBox();
+      });
+
       document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && !manualBox.hidden) {
+          closeManualBox();
+          return;
+        }
         if (event.key === "Escape" && !deleteConfirmBox.hidden) {
           deleteConfirmBox.hidden = true;
           deleteOpenBtn.focus();
