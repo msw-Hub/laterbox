@@ -124,7 +124,16 @@ public class JobWorker {
         }
 
         // 4. 결과를 반영한다(짧은 트랜잭션). 번호표가 바뀌었거나 글이 삭제됐으면 저장하지 않는다
-        CompletionOutcome outcome = jobResultService.complete(job, writer);
+        //    반영 중 예외가 나면 트랜잭션이 통째로 되돌아가 작업은 PROCESSING으로 남고, 점유 만료 뒤 복구된다.
+        //    예외를 밖으로 던지면 연달아 처리하던 반복이 멈추므로 여기서 기록하고 다음 작업으로 넘어간다
+        CompletionOutcome outcome;
+        try {
+            outcome = jobResultService.complete(job, writer);
+        } catch (RuntimeException e) {
+            log.error("결과 반영 중 예상 못한 예외, 점유 만료 뒤 복구된다: jobId={}, jobType={}, attempt={}, elapsedMs={}",
+                    job.id(), jobType, job.attemptCount(), elapsedMs(startedAt), e);
+            return true;
+        }
         log.info("작업 처리: jobId={}, jobType={}, attempt={}, elapsedMs={}, outcome={}",
                 job.id(), jobType, job.attemptCount(), elapsedMs(startedAt), outcome);
         return true;
