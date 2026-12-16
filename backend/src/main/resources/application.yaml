@@ -74,6 +74,9 @@ laterbox:
     total-timeout: 15s      # 리다이렉트를 포함한 요청 하나의 전체 마감 시간
     max-redirects: 3        # 따라갈 리다이렉트 최대 횟수
     max-body-bytes: 5242880 # 압축을 푼 본문 최대 크기(5MB)
+  # 본문 정제(PRD 6.2, Task 056)
+  content:
+    max-sanitized-length: 200000 # 정제한 HTML 문자열 최대 글자 수
   # 역할별 하루 저장 한도 (PRD 6.2)
   daily-save-limit:
     admin: 50
