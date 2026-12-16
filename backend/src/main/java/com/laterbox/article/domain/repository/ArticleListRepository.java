@@ -2,6 +2,7 @@ package com.laterbox.article.domain.repository;
 
 import com.laterbox.article.domain.enums.ExtractStatus;
 import com.laterbox.article.domain.enums.FallbackType;
+import com.laterbox.article.domain.enums.ReadStatus;
 import com.laterbox.article.domain.enums.SummaryStatus;
 import com.laterbox.article.dto.response.ArticleSummaryResponse;
 import lombok.RequiredArgsConstructor;
@@ -14,7 +15,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 /**
- * 글 목록·검색 SQL(PRD FR-06, FR-08, 6.2, Task 060·062). 필터(Task 100·067)가 이 쿼리에 조건을 더한다.
+ * 글 목록·검색 SQL(PRD FR-06, FR-08, 6.2, Task 060·062). 읽음 필터(Task 100)가 있고 태그 필터(Task 067)가 조건을 더한다.
  * 본문 검색(FR-10)은 별도 테이블이라 쿼리를 따로 둔다.
  * 정렬은 저장 시각 최신순, 같으면 id가 큰 글 먼저이며 인덱스 ix_articles_user_latest와 같은 순서다.
  */
@@ -25,13 +26,14 @@ public class ArticleListRepository {
     private final JdbcClient jdbcClient;
 
     /**
-     * 내 글(삭제 제외) 한 페이지. keywordPattern이 null이면 검색하지 않는다.
+     * 내 글(삭제 제외) 한 페이지. keywordPattern이 null이면 검색하지 않고, readStatus가 ALL이면 읽음 여부를 거르지 않는다.
      * offset은 long이라 큰 page 값에서도 넘치지 않는다.
      */
-    public List<ArticleSummaryResponse> findPage(Long userId, String keywordPattern, int size, long offset) {
+    public List<ArticleSummaryResponse> findPage(Long userId, String keywordPattern, ReadStatus readStatus,
+                                                 int size, long offset) {
         String sql = "SELECT id, title, original_url, source, created_at, is_read, "
                 + "extract_status, summary_status, fallback_type "
-                + whereClause(keywordPattern)
+                + whereClause(keywordPattern, readStatus)
                 + " ORDER BY created_at DESC, id DESC LIMIT :size OFFSET :offset";
         JdbcClient.StatementSpec statement = jdbcClient.sql(sql)
                 .param("userId", userId)
@@ -43,9 +45,9 @@ public class ArticleListRepository {
         return statement.query(new SummaryRowMapper()).list();
     }
 
-    /** 조건에 맞는 내 글(삭제 제외) 개수. keywordPattern이 null이면 내 전체 글 수다. */
-    public long count(Long userId, String keywordPattern) {
-        JdbcClient.StatementSpec statement = jdbcClient.sql("SELECT count(*) " + whereClause(keywordPattern))
+    /** 조건에 맞는 내 글(삭제 제외) 개수. keywordPattern이 null이고 readStatus가 ALL이면 내 전체 글 수다. */
+    public long count(Long userId, String keywordPattern, ReadStatus readStatus) {
+        JdbcClient.StatementSpec statement = jdbcClient.sql("SELECT count(*) " + whereClause(keywordPattern, readStatus))
                 .param("userId", userId);
         if (keywordPattern != null) {
             statement = statement.param("pattern", keywordPattern);
@@ -55,11 +57,17 @@ public class ArticleListRepository {
 
     // 모든 조회가 같은 조건을 쓴다. 사용자와 삭제 여부는 항상 걸고(SEC-07), 다른 조건은 AND로 덧붙인다.
     // 조건 안에 OR가 있으면 반드시 괄호로 묶는다. SQL에는 값을 이어 붙이지 않고 조건 글자만 붙인다
-    private String whereClause(String keywordPattern) {
+    private String whereClause(String keywordPattern, ReadStatus readStatus) {
         String where = " FROM articles WHERE user_id = :userId AND deleted_at IS NULL";
         if (keywordPattern != null) {
             // Java의 '\\'는 SQL에서 역슬래시 하나다
             where += " AND (title ILIKE :pattern ESCAPE '\\' OR source ILIKE :pattern ESCAPE '\\')";
+        }
+        if (readStatus == ReadStatus.UNREAD) {
+            where += " AND is_read = false";
+        }
+        if (readStatus == ReadStatus.READ) {
+            where += " AND is_read = true";
         }
         return where;
     }

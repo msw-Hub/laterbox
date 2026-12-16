@@ -37,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * 제목·출처 검색(FR-08, PRD 6.2, Task 062, docs/guides/search-scenarios.md). 막는 사고: 남의 글·삭제한 글이 검색되는 것,
  * %·_·\ 가 와일드카드로 동작해 모든 글이 나오는 것, 길이·공백 처리가 어긋나 정상 검색이 400이 되는 것.
- * 로그인하지 않은 401과 페이지 나눔 경계는 ArticleListIntegrationTest가 본다.
+ * 읽음 필터(Task 100)와 함께 거는 경우도 여기서 본다. 로그인하지 않은 401과 페이지 나눔 경계는 ArticleListIntegrationTest가 본다.
  */
 class ArticleSearchIntegrationTest extends IntegrationTestSupport {
 
@@ -82,6 +82,36 @@ class ArticleSearchIntegrationTest extends IntegrationTestSupport {
             wanted = List.of(expected.split(","));
         }
         assertThat(labels).containsExactlyElementsOf(wanted);
+    }
+
+    // q와 readStatus를 함께 걸 수 있다(FR-06). 읽은 글은 A2뿐이다
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "Spring | UNREAD | A1",             // S32
+            "Spring | READ   | A2",             // S33
+            "       | UNREAD | A7,A5,A4,A3,A1", // S34
+            "       | ALL    | A7,A5,A4,A3,A2,A1" // S34a
+    })
+    void 읽음_필터는_검색과_함께_걸린다(String keyword, String readStatus, String expected) throws Exception {
+        // given
+        Scenario data = seed();
+        String q = "";
+        if (keyword != null) {
+            q = keyword;
+        }
+
+        // when
+        MvcResult result = mockMvc.perform(get("/api/articles").param("q", q).param("readStatus", readStatus)
+                        .cookie(data.memberA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unfilteredTotalElements").value(6))
+                .andReturn();
+
+        // then: 조건에 맞는 개수도 결과 수와 같다
+        List<String> wanted = List.of(expected.split(","));
+        assertThat(labelsOf(data, result)).containsExactlyElementsOf(wanted);
+        String body = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(JsonPath.<Integer>read(body, "$.data.totalElements")).isEqualTo(wanted.size());
     }
 
     @Test
@@ -148,6 +178,10 @@ class ArticleSearchIntegrationTest extends IntegrationTestSupport {
         MvcResult result = mockMvc.perform(get("/api/articles").param("q", keyword).cookie(session))
                 .andExpect(status().isOk())
                 .andReturn();
+        return labelsOf(data, result);
+    }
+
+    private List<String> labelsOf(Scenario data, MvcResult result) throws Exception {
         String body = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
         List<Integer> ids = JsonPath.read(body, "$.data.items[*].id");
         List<String> labels = new ArrayList<>();

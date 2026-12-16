@@ -27,6 +27,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -119,6 +120,34 @@ class ArticleIdorIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.detail").value("글을 찾을 수 없습니다."));
         if (!owner.equals("NONE")) {
             assertThat(articleRepository.findById(articleId).orElseThrow().getDeletedAt()).isNull();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "MEMBER_A, MEMBER_B",
+            "MEMBER_A, ADMIN",   // 관리자도 회원 글의 읽음 여부를 바꿀 수 없다
+            "ADMIN,    MEMBER_A",
+            "NONE,     MEMBER_A" // 없는 글 ID
+    })
+    void 다른_사용자의_글_읽음_변경은_404이고_상태는_그대로다(String owner, String actor) throws Exception {
+        // given: 주인 쪽에 안 읽은 글이 하나 있다(데모의 변경은 DemoReadOnlyIntegrationTest에서 403)
+        Map<String, Long> userIds = new HashMap<>();
+        Map<String, Cookie> sessions = new HashMap<>();
+        prepareUsers(userIds, sessions);
+        long articleId = Long.MAX_VALUE; // 없는 글
+        if (!owner.equals("NONE")) {
+            articleId = saveArticle(userIds.get(owner));
+        }
+
+        // when, then
+        mockMvc.perform(patch("/api/articles/" + articleId + "/read").with(CsrfSupport.validToken(mockMvc))
+                        .header("Origin", ORIGIN).cookie(sessions.get(actor))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"isRead\":true}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("ARTICLE_NOT_FOUND"));
+        if (!owner.equals("NONE")) {
+            assertThat(articleRepository.findById(articleId).orElseThrow().isRead()).isFalse();
         }
     }
 
