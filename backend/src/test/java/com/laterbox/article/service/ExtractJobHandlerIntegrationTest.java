@@ -64,7 +64,8 @@ class ExtractJobHandlerIntegrationTest extends IntegrationTestSupport {
         // 다른 테스트가 남긴 대기·실행 중 작업이 섞이지 않게 치운다
         jdbcClient.sql("UPDATE jobs SET status = 'CANCELLED' WHERE status IN ('PENDING', 'PROCESSING')").update();
         safeHttpClient = mock(SafeHttpClient.class);
-        handler = new ExtractJobHandler(articleRepository, articleExtractRepository, safeHttpClient, testClock);
+        handler = new ExtractJobHandler(articleRepository, articleExtractRepository, safeHttpClient, testClock,
+                new ContentProperties(200_000));
         DefaultListableBeanFactory beanFactory = new DefaultListableBeanFactory();
         beanFactory.registerSingleton("extractJobHandler", handler);
         worker = new JobWorker(jobClaimService, jobResultService, jobFailureService, leaseRecoveryService,
@@ -119,6 +120,25 @@ class ExtractJobHandlerIntegrationTest extends IntegrationTestSupport {
         // then
         assertThat(jdbcClient.sql("SELECT error_type FROM jobs WHERE id = :id").param("id", jobId)
                 .query(String.class).single()).isEqualTo("HTTP_429");
+        assertThat(jdbcClient.sql("SELECT extract_status FROM articles WHERE id = :id").param("id", articleId)
+                .query(String.class).single()).isEqualTo("PENDING");
+    }
+
+    @Test
+    void 정제_후_본문이_비면_EMPTY_CONTENT가_작업에_기록되고_글은_수집_대기로_남는다() throws Exception {
+        // given: 스크립트와 이미지뿐이라 정제하면 글자가 남지 않는 페이지
+        long articleId = insertArticle();
+        long jobId = insertJob(articleId);
+        String html = "<html><body><script>alert(1)</script><img src=\"a.png\"></body></html>";
+        when(safeHttpClient.fetch(anyString())).thenReturn(
+                new FetchResult("https://example.com/final", html.getBytes(StandardCharsets.UTF_8), null));
+
+        // when
+        worker.runOnce(JobType.EXTRACT);
+
+        // then
+        assertThat(jdbcClient.sql("SELECT error_type FROM jobs WHERE id = :id").param("id", jobId)
+                .query(String.class).single()).isEqualTo("EMPTY_CONTENT");
         assertThat(jdbcClient.sql("SELECT extract_status FROM articles WHERE id = :id").param("id", articleId)
                 .query(String.class).single()).isEqualTo("PENDING");
     }
