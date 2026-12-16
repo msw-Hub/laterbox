@@ -8,6 +8,99 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-16 · PR #72(SSRF 통합 시나리오) Task 052
+
+- 리뷰어: Antigravity CLI(Gemini neon-high). 처리: Claude 메인 세션. 판정: 수정 후 병합. 지적 2건(중간 2), 모두 반영. 외부 유출 점검 5항목 없음
+- PR 전에 로컬 브랜치 diff로 검수받고 반영한 뒤 PR을 열었다
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `SafeHttpClientWiringIntegrationTest` | 운영 빈 테스트가 모두 주소 글자 검사에서 먼저 막혀 운영 DNS·소켓·실제 운영체제 DNS 경로를 지나지 않음. 테스트 부품이 섞여도 통과, Connection: close 확인 없음 | 반영: 정확한 클래스·같은 인스턴스 확인, 인터셉터 확인, 운영 OkHttp 빈 직접 호출, `localhost` 실제 DNS 결과 차단 확인, 127.0.0.2 운영 차단 추가 |
+| 2 | 중간 | `SsrfScenarioReportTest` | 차단 시나리오(직접 표기, 공인+사설)에 테스트 서버를 허용하는 분류기가 섞임 | 반영: 운영 분류기만 쓰는 DNS·소켓으로 분리, `mixed.test`는 공인 예시 주소 + 사설 |
+
+---
+
+## 2026-12-16 · PR #71(응답 형식·크기 제한) Task 051
+
+- 리뷰어: Antigravity CLI(Gemini neon-high). 처리: Claude 메인 세션. 판정: 병합 가능. 지적 1건(낮음), 개발자 결정으로 반영. 외부 유출 점검 5항목 없음
+- PR 전에 로컬 브랜치 diff로 검수받고 반영한 뒤 PR을 열었다
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 낮음 | `SafeHttpClient.readBody` | 헤더에 문자 집합이 없는 EUC-KR 페이지를 UTF-8로 바꿔 넘겨, 문서 안 meta 태그로 되살릴 수 없음 | 반영(개발자 결정): 본문을 바이트와 헤더 문자 집합으로 넘기고 PRD SSRF-10 문구 변경, 테스트 1건 추가 |
+
+---
+
+## 2026-12-16 · PR #70(수동 리다이렉트와 15초 공유 마감) Task 050
+
+- 리뷰어: Antigravity CLI(Gemini neon-high). 처리: Claude 메인 세션. 판정: 수정 후 병합. 지적 3건(중간 2, 낮음 1), 모두 반영. 외부 유출 점검 5항목 없음
+- PR 전에 로컬 브랜치 diff로 검수받고 반영한 뒤 PR을 열었다
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `SafeHttpClient.hasUserInfoMark` | 빈 사용자 정보 검사가 쿼리 안 `//…@`를 잘못 잡고, 섞인 슬래시와 첫 주소의 `http://@host/`를 놓침 | 반영: 스킴 뒤 구분자가 둘 이상일 때만 호스트 부분으로 보고, 첫 주소에도 적용 |
+| 2 | 중간 | `SafeHttpClientRedirectTest` | 상태 코드 → 실패 유형 매핑(408, 429, 5xx, 4xx) 테스트 없음 | 반영: 매개변수 테스트와 429 Retry-After 테스트 추가 |
+| 3 | 낮음 | `application.yaml` | 하루 저장 한도 주석이 fetch 설정 위로 밀려남 | 반영 |
+
+---
+
+## 2026-12-16 · PR #69(수집용 OkHttp 클라이언트) Task 049
+
+- 리뷰어: Antigravity CLI(Gemini neon-high). 처리: Claude 메인 세션. 판정: 수정 후 병합. 지적 1건(중간), 반영. 외부 유출 점검 5항목 없음
+- PR 전에 로컬 브랜치 diff로 검수받고 반영한 뒤 PR을 열었다
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `SafeHttpClientConfigTest` | JVM 프록시 테스트가 클라이언트를 만든 뒤 프록시를 바꿔, 운영 코드에서 NO_PROXY를 지워도 통과(OkHttp가 build 때 프록시를 고정) | 반영: 프록시를 바꾼 뒤 클라이언트를 만든다 |
+
+---
+
+## 2026-12-16 · PR #68(연결 직전 검사 SocketFactory) Task 048
+
+- 리뷰어: Antigravity CLI(Gemini neon-high). 처리: Claude 메인 세션. 판정: 병합 가능. 지적 1건(낮음), 반영. 외부 유출 점검 5항목 없음
+- PR 전에 로컬 브랜치 diff로 검수받고 반영한 뒤 PR을 열었다
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 낮음 | `TestCertificates` | keytool 출력을 먼저 읽어 60초 제한이 동작하지 않고, 실패 시 임시 폴더가 남음 | 반영: 출력 버림, 제한 시간 넘으면 강제 종료, finally로 정리 |
+
+---
+
+## 2026-12-16 · PR #67(SafeDns) Task 047
+
+- 리뷰어: Antigravity CLI(Gemini neon-high). 처리: Claude 메인 세션. 판정: 수정 후 병합. 지적 1건(중간), 검수자 제안 중 한 안으로 처리. 외부 유출 점검 5항목 없음
+- PR 전에 로컬 브랜치 diff로 검수받고 반영한 뒤 PR을 열었다
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `SsrfBlockedException` | `UnknownHostException`을 상속해 부르는 쪽 IOException 처리에 흡수되면 재시도로 잘못 분류될 수 있음 | 반영: 상속은 유지하고 `SafeHttpClient`가 이 예외를 먼저 잡아 SSRF_BLOCKED로 바꾼다(PR #70). OkHttp가 다음 주소로 붙는 문제는 SafeDns가 첫 주소만 넘기도록 막음(PR #69) |
+
+---
+
+## 2026-12-16 · PR #66(IP 직접 표기 검사) Task 046
+
+- 리뷰어: Antigravity CLI(Gemini neon-high). 처리: Claude 메인 세션. 판정: 수정 후 병합. 지적 3건(중간 3), 모두 반영. 외부 유출 점검 5항목 없음
+- PR 전에 로컬 브랜치 diff로 검수받고 반영한 뒤 PR을 열었다
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `TargetUrlPolicy.checkHost` | 대괄호 없는 IPv6(`::1`)를 도메인으로 통과. OkHttp `HttpUrl.host()`가 대괄호를 떼므로 리다이렉트 검사에서 구멍 | 반영: 콜론이 있으면 IPv6 경로로 판정 |
+| 2 | 중간 | 같은 메서드 | 대괄호를 벗겨 해석해 `[]`가 루프백으로 오판되고, `[example.com]`은 실제 DNS 조회 | 반영: IPv6 글자만 허용하고 대괄호를 붙인 채 해석 |
+| 3 | 중간 | `SaveUrlValidatorTest` | 전각 점 주소 테스트 누락 | 반영 |
+
+---
+
+## 2026-12-16 · PR #65(SSRF 주소 분류기) Task 045
+
+- 리뷰어: Antigravity CLI(Gemini neon-high). 처리: Claude 메인 세션. 판정: 병합 가능. 지적 1건(낮음), 반영. 외부 유출 점검 5항목 없음
+- PR 전에 로컬 브랜치 diff로 검수받고 반영한 뒤 PR을 열었다
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 낮음 | `AddressClassifier.isBlocked(byte[])` | null이면 NullPointerException | 반영: null이면 차단, 테스트 추가 |
+
+---
+
 ## 2026-12-16 · PR #64(2단계 완료 판정과 밀린 문서 반영) Task 043
 
 - 리뷰어: Antigravity CLI. 처리: Claude 메인 세션. 판정: 병합 가능. 지적 4건(낮음), 모두 반영. 외부 유출 점검 5항목 없음
