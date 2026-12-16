@@ -1,6 +1,8 @@
 package com.laterbox.article.service;
 
 import com.laterbox.article.domain.entity.Article;
+import com.laterbox.article.domain.entity.ArticleContent;
+import com.laterbox.article.domain.repository.ArticleContentRepository;
 import com.laterbox.article.domain.repository.ArticleListRepository;
 import com.laterbox.article.domain.repository.ArticleRepository;
 import com.laterbox.article.dto.response.ArticleDetailResponse;
@@ -25,6 +27,7 @@ public class ArticleQueryService {
 
     private final ArticleRepository articleRepository;
     private final ArticleListRepository articleListRepository;
+    private final ArticleContentRepository articleContentRepository;
 
     /**
      * 로그인한 사용자의 글 목록 한 페이지(PRD FR-06, 6.2, Task 060). 조건에 사용자 ID를 넣고 삭제한 글은 뺀다.
@@ -48,6 +51,8 @@ public class ArticleQueryService {
         if (found.isEmpty()) {
             throw new BusinessException(ErrorCode.ARTICLE_NOT_FOUND, "없거나 다른 사용자의 글");
         }
-        return ArticleDetailResponse.from(found.get());
+        // 주인 확인을 마친 뒤 본문을 읽는다. 수집 전에는 행이 없다
+        Optional<ArticleContent> content = articleContentRepository.findById(articleId);
+        return ArticleDetailResponse.from(found.get(), content.orElse(null));
     }
 }

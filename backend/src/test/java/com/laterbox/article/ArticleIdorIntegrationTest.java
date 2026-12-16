@@ -2,6 +2,7 @@ package com.laterbox.article;
 
 import com.laterbox.article.domain.entity.Article;
 import com.laterbox.article.domain.repository.ArticleRepository;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import com.laterbox.support.CsrfSupport;
 import com.laterbox.support.IntegrationTestSupport;
 import com.laterbox.user.domain.entity.User;
@@ -50,6 +51,9 @@ class ArticleIdorIntegrationTest extends IntegrationTestSupport {
 
     @Autowired
     PasswordEncoder passwordEncoder;
+
+    @Autowired
+    JdbcClient jdbcClient;
 
     @ParameterizedTest
     @CsvSource({
@@ -136,6 +140,9 @@ class ArticleIdorIntegrationTest extends IntegrationTestSupport {
     private long saveArticle(Long userId) {
         String url = "https://example.com/" + UUID.randomUUID();
         Article article = articleRepository.save(Article.create(userId, url, url, "example.com", Instant.now()));
+        // 본문이 있는 글이어야 남의 본문이 새지 않는지까지 확인된다
+        jdbcClient.sql("INSERT INTO article_contents (article_id, content_html, content_truncated) VALUES (:id, :html, false)")
+                .param("id", article.getId()).param("html", "<p>비밀 본문</p>").update();
         return article.getId();
     }
 
