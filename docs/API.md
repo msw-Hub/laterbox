@@ -18,7 +18,7 @@
 | 포트 | 경로 접두어 | 용도 | 접근 범위 |
 |---|---|---|---|
 | 공개 포트 | `/api/auth/**` | CSRF 토큰, 로그인, 데모 로그인, 로그아웃, 내 정보, 회원가입 | 공개 (Cloudflare Tunnel 경유) |
-| 공개 포트 | `/api/articles/**` | 글 저장, 목록·검색·필터, 읽기, 읽음 변경, 삭제 | 로그인한 사용자(역할별 제한) |
+| 공개 포트 | `/api/articles/**` | 글 저장, 목록·검색·필터, 읽기, 읽음 변경, 삭제, 본문 직접 넣기 | 로그인한 사용자(역할별 제한) |
 | 공개 포트 | `/api/admin/members/**` | 회원 관리 (목록, 승인, 거절, 이용 중지, 다시 허용) | 관리자만 (`ADMIN`, SEC-09) |
 | 관리 포트 | `/internal/auth/**` | 관리 포트 전용 CSRF 토큰, 로그인, 로그아웃 | Tailscale 전용, 관리자 계정만 로그인 가능 (SEC-06) |
 | 관리 포트 | `/internal/**` (위 `auth` 제외) | 작업 큐 관측, 수동 AI 요약 실행 | Tailscale 전용, 관리자 로그인 필요, 화면 없음, Cloudflare Tunnel 제외 (SEC-06) |
@@ -80,7 +80,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 - **`404 Not Found`**: 존재하지 않는 글 ID 또는 **다른 사용자의 글 ID**로 조회·수정·삭제한 경우(SEC-07, 존재 여부를 드러내지 않기 위해 같은 `404`와 `ARTICLE_NOT_FOUND` 반환). 회원 관리에서도 없는 회원 ID는 `404`.
 - **검사 순서**: 한 요청이 여러 오류에 걸리면 다음 순서로 가장 먼저 걸리는 오류만 돌려준다. ① `Origin`·CSRF(`403 CSRF_INVALID`; Spring Security는 CSRF를 인증보다 먼저 검사하므로 **로그인 전의 토큰 없는 변경 요청도 `401`이 아니라 `403 CSRF_INVALID`다**) → ② 인증(`401`) → ③ 역할(`403 DEMO_READ_ONLY`, `403 ADMIN_REQUIRED`) → ④ 입력 검증(`400`) → ⑤ 대상 조회(`404`) → ⑥ 상태·한도(`409`, `429`). 데모가 남의 글을 삭제하려 해도 `404`가 아니라 `403 DEMO_READ_ONLY`다(SEC-05, SEC-07). 예외 두 가지: 로그인·관리 포트 로그인·가입은 횟수 제한(`429`)을 입력 검증(`400`)보다 먼저 검사한다(3.1의 3번·6번). 회원 관리 API의 `400 MEMBER_NOT_MANAGEABLE`(관리자·데모 계정)은 대상을 조회한 뒤에야 알 수 있으므로 `404 MEMBER_NOT_FOUND` 다음에 판단한다.
 - **이미 로그인한 상태에서 로그인·데모 로그인·가입을 호출하면** 오류로 막지 않는다. 로그인이 성공하면 기존 세션을 버리고 새 세션을 발급하고, 실패하면 기존 세션을 그대로 둔다. 가입은 로그인 여부와 상관없이 처리한다(9장 #2).
-- **데모 계정**: 로그인·데모 로그인·가입·로그아웃은 데모 세션으로 호출해도 변경 API 차단 대상이 아니다. 글 저장·읽음 변경·삭제는 `403 DEMO_READ_ONLY`, 회원 관리 API는 `403 ADMIN_REQUIRED`다. 관리 포트 API는 공개 포트에서 만든 세션을 받지 않으므로 `401 UNAUTHORIZED`다.
+- **데모 계정**: 로그인·데모 로그인·가입·로그아웃은 데모 세션으로 호출해도 변경 API 차단 대상이 아니다. 글 저장·읽음 변경·삭제·본문 직접 넣기는 `403 DEMO_READ_ONLY`, 회원 관리 API는 `403 ADMIN_REQUIRED`다. 관리 포트 API는 공개 포트에서 만든 세션을 받지 않으므로 `401 UNAUTHORIZED`다.
 
 ---
 
@@ -503,6 +503,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | `tags` | string[] | 아니오 | AI 요약 완료 글의 키워드 전체(최대 5개, 30자를 넘는 키워드는 제외되므로 0개일 수 있음), 그 외 빈 배열 `[]` |
 | `contentHtml` | string | 예 | Jsoup Safelist로 정제된 본문 HTML (이미지 없음, 수집 전·실패 시 `null`) |
 | `contentTruncated` | boolean | 아니오 | 정제 본문이 200,000자 상한을 넘어 잘렸는지 여부 (PRD 6.2) |
+| `contentSource` | string | 예 | `AUTO`(자동 수집) / `MANUAL`(직접 넣은 본문, PRD FR-18). 본문이 없으면 `null` (2026-12-17 추가) |
 
 - **상태 코드**: `200 OK`, `400 VALIDATION_ERROR`(숫자가 아닌 `articleId`), `401 UNAUTHORIZED`, `404 ARTICLE_NOT_FOUND`(없는 글, 삭제된 글, **다른 사용자의 글** 모두 동일), `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
@@ -588,6 +589,57 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
   "status": 404,
   "detail": "글을 찾을 수 없습니다.",
   "errorCode": "ARTICLE_NOT_FOUND"
+}
+```
+
+#### 22) 본문 직접 넣기 — `PUT /api/articles/{articleId}/content`
+- **목적**: 본문 수집에 실패했거나 수집한 본문이 원문과 다른 글에, 원문에서 복사한 본문(서식 HTML이 있으면 함께, 없으면 일반 텍스트)을 넣는다. 번호는 기존 번호를 바꾸지 않으려고 마지막 다음 번호를 썼다(2026-12-17 추가).
+- **허용 역할**: 관리자, 회원 (데모 `403 DEMO_READ_ONLY`, CSRF 토큰 필요)
+- **근거**: PRD FR-18, 4.1(5), 6.2, SEC-05, SEC-07
+- **요청 본문**
+
+| 필드 | 형식 | 필수 | 설명 |
+|---|---|---|---|
+| `text` | string | 예 | 붙여넣은 본문의 일반 텍스트. 앞뒤 공백을 지운 뒤 비어 있으면 400, 1,000,000자를 넘으면 400 |
+| `html` | string | 아니오 | 붙여넣을 때 클립보드에 함께 온 서식(HTML). 없거나 빈 문자열이면 `text`만 쓴다. 1,000,000자를 넘으면 400(화면은 넘으면 보내지 않는다) |
+| `title` | string | 아니오 | 바꿀 제목(일반 텍스트, 최대 500자). 없거나 공백뿐이면 지금 제목을 유지한다 |
+
+- **본문 만들기** (PRD FR-18, 2026-12-17 Gemini 검토 반영):
+  1. `html`이 있으면 신뢰할 수 없는 입력으로 보고 정제 전에 다듬는다: `<base>`를 지우고 링크 기준 주소는 글의 원래 URL로 고정한다. `<div>`는 `<p>`로 바꾼다(허용 태그가 아니라 그대로 두면 문단이 한 줄로 붙는다). Google Docs가 전체를 감싸는 `<b id="docs-internal-guid-…">`는 벗긴다(그대로 두면 글 전체가 굵게 저장된다). 본문 고르기(Readability)는 돌리지 않는다.
+  2. 다듬은 `html`을 자동 수집과 같은 Safelist(`ContentSanitizer`)로 정제한다. 남는 글자가 없으면 `text`로 넘어간다.
+  3. `html`이 없거나 2번에서 비면 `text`를 쓴다: 빈 줄로 문단을 나누고, 문단 안 줄바꿈은 `<br>`, 글자는 HTML로 해석하지 않고 텍스트로 넣어(`<`, `>`는 글자로 보임) `<p>`로 감싼 뒤 같은 Safelist로 정제한다.
+  4. 정제 후 200,000자를 넘으면 잘라 저장하고 `contentTruncated`를 `true`로 한다(PRD 6.2).
+  - 깊은 중첩: jsoup 1.24.1은 파서 기본 깊이 상한(512)이 있다. 요청 본문 크기 상한은 한글 1,000,000자 두 칸을 담도록 8MB로 둔다.
+- **처리**:
+  - 수집 실패 글(`FAILED`/`NOT_AVAILABLE`): 하루 저장 한도를 쓰지 않는다.
+  - 이미 본문이 있는 글(`COMPLETED`): 하루 저장 한도를 1개 쓴다. 한도를 넘으면 `429 DAILY_SAVE_LIMIT_EXCEEDED`이고 본문은 바뀌지 않는다.
+  - 공통: 글 행을 먼저 잠그고(`FOR UPDATE`) 상태를 판정한 뒤, 하루 한도 차감(본문이 있는 글만), 본문 저장, 대체 요약을 본문 발췌로 다시 만들기, 글 상태를 `COMPLETED`/`PENDING`으로 바꾸기, AI 요약 작업 만들기를 한 트랜잭션으로 한다. 다른 오류로 실패하면 한도 차감도 되돌린다. 이전 AI 요약과 태그는 지운다.
+  - 요약 작업: 같은 글에 살아 있는 `SUMMARIZE` 작업(`PENDING`, 재시도 대기 포함)이 있으면 새로 만들지 않고 그대로 둔다. 요약은 실행할 때 본문을 읽으므로 새 본문으로 요약된다. 작업 가져오기는 작업과 글을 함께 잠그되 잠긴 글은 건너뛰므로(`FOR UPDATE OF j, a SKIP LOCKED`) 글을 먼저 잠근 본문 넣기와 서로 기다리지 않는다. 가져가면 같은 트랜잭션에서 요약 상태가 `PROCESSING`이 되어 그 뒤의 본문 넣기는 409로 막힌다. 살아 있는 작업이 없을 때(수집 실패 글, 요약 완료·실패 글)만 새로 만든다(PRD 4.1(5), 4.3 중복 작업 방지).
+- **응답**: `200 OK`, `data`는 글 읽기(9번)와 같은 모양이다.
+- **상태 코드**: `200 OK`, `400 VALIDATION_ERROR`(`text` 누락·공백뿐·1,000,000자 초과, `html` 1,000,000자 초과, `title` 500자 초과, 숫자가 아닌 `articleId`), `401 UNAUTHORIZED`, `403 DEMO_READ_ONLY`, `403 CSRF_INVALID`, `404 ARTICLE_NOT_FOUND`, `409 ARTICLE_CONTENT_LOCKED`(수집 대기·수집 중, AI가 요약하는 중 `summaryStatus=PROCESSING`. 요약 대기 `PENDING`은 허용), `429 DAILY_SAVE_LIMIT_EXCEEDED`(이미 본문이 있는 글, `dailyLimit` 포함), `500 INTERNAL_SERVER_ERROR`
+- **성공 예시 (`200 OK`, 일부 필드 생략)**
+```json
+{
+  "data": {
+    "id": 15,
+    "extractStatus": "COMPLETED",
+    "summaryStatus": "PENDING",
+    "summaryType": "EXCERPT",
+    "contentSource": "MANUAL",
+    "fallbackSummary": "작업 큐에서 여러 워커가 동시에 대기 작업을 가져갈 때...",
+    "contentHtml": "<p>작업 큐에서 여러 워커가 동시에 대기 작업을 가져갈 때...</p>",
+    "contentTruncated": false
+  }
+}
+```
+- **오류 예시 (`409 Conflict`)**
+```json
+{
+  "type": "about:blank",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "해당 글은 수집 또는 AI 작업 중에 있어 수정이 불가능합니다.",
+  "errorCode": "ARTICLE_CONTENT_LOCKED"
 }
 ```
 
@@ -1010,19 +1062,20 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | `INVALID_CREDENTIALS` | 401 | 아이디 없음 또는 비밀번호 불일치 (구분하지 않음). 관리 포트 로그인에서는 관리자가 아닌 계정도 같은 응답 | `POST /api/auth/login`, `POST /internal/auth/login` |
 | `ACCOUNT_PENDING` | 403 | 아이디·비밀번호 일치, 승인 대기 상태 | `POST /api/auth/login` |
 | `ACCOUNT_SUSPENDED` | 403 | 아이디·비밀번호 일치, 이용 중지 상태 | `POST /api/auth/login` |
-| `DEMO_READ_ONLY` | 403 | 데모 계정의 변경 API 호출 | 글 저장, 읽음 변경, 삭제 |
+| `DEMO_READ_ONLY` | 403 | 데모 계정의 변경 API 호출 | 글 저장, 읽음 변경, 삭제, 본문 직접 넣기 |
 | `ADMIN_REQUIRED` | 403 | 관리자 외 역할의 회원 관리 API 호출 (데모 포함). 관리 포트는 공개 포트 세션을 `401`로 거절하므로 이 코드를 쓰지 않는다 | `/api/admin/members/**` |
 | `CSRF_INVALID` | 403 | CSRF 토큰 누락·불일치 또는 `Origin` 검증 실패 (로그인 전의 변경 요청 포함) | 모든 변경 API (로그인, 가입, 로그아웃, 관리 포트 포함) |
 | `NOT_FOUND` | 404 | 없는 API 주소 | 공통 |
-| `ARTICLE_NOT_FOUND` | 404 | 존재하지 않는 글, 삭제된 글, 또는 다른 사용자의 글 (SEC-07) | 글 읽기, 읽음 변경, 삭제, 수동 요약 |
+| `ARTICLE_NOT_FOUND` | 404 | 존재하지 않는 글, 삭제된 글, 또는 다른 사용자의 글 (SEC-07) | 글 읽기, 읽음 변경, 삭제, 본문 직접 넣기, 수동 요약 |
 | `MEMBER_NOT_FOUND` | 404 | 존재하지 않는 회원 ID (거절해 지워진 신청 포함) | `/api/admin/members/**` |
 | `METHOD_NOT_ALLOWED` | 405 | 주소는 맞지만 지원하지 않는 요청 방식(GET, POST 등) | 공통 |
 | `USERNAME_ALREADY_EXISTS` | 409 | 이미 사용 중인 아이디(관리자·데모 포함)로 회원가입 신청 | `POST /api/auth/signup` |
 | `INVALID_MEMBER_STATUS` | 409 | 현재 계정 상태에서 허용되지 않는 전이 시도(예: 승인된 계정 거절) | `/api/admin/members/**` |
 | `ARTICLE_NOT_SUMMARIZABLE` | 409 | 본문 수집이 완료되지 않았거나 실패한 글의 수동 요약 시도 | `POST /internal/articles/{id}/summarize` |
+| `ARTICLE_CONTENT_LOCKED` | 409 | 수집 대기·수집 중이거나 AI가 요약하는 중인 글에 본문 직접 넣기 시도 | `PUT /api/articles/{id}/content` |
 | `LOGIN_RATE_LIMITED` | 429 | IP 또는 계정 기준 로그인 실패 제한 초과 (없는 아이디에도 같은 응답) | `POST /api/auth/login`, `POST /internal/auth/login` |
 | `SIGNUP_TEMPORARILY_UNAVAILABLE` | 429 | IP 가입 횟수 제한 또는 승인 대기 인원 상한 초과 | `POST /api/auth/signup` |
-| `DAILY_SAVE_LIMIT_EXCEEDED` | 429 | 사용자별 하루 저장 한도 초과 (`dailyLimit` 포함) | `POST /api/articles` |
+| `DAILY_SAVE_LIMIT_EXCEEDED` | 429 | 사용자별 하루 저장 한도 초과 (`dailyLimit` 포함) | `POST /api/articles`, `PUT /api/articles/{id}/content`(본문이 있는 글) |
 | `INTERNAL_SERVER_ERROR` | 500, 그 밖의 5xx | 예상하지 못한 서버 내부 오류. `503`처럼 다른 5xx는 원래 상태를 유지한다 | 공통 |
 
 ---
@@ -1045,6 +1098,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | 저장 창 | URL 저장 (접수·중복·주소 오류·한도 초과) | `POST /api/articles` | 요청 `url` / `202`(새 글), `200`(기존 글 `data.id`), `400 INVALID_URL`, `429 DAILY_SAVE_LIMIT_EXCEEDED`(`dailyLimit`), `403 DEMO_READ_ONLY` |
 | 읽기 | 메타·원문 링크·요약 상자(앞부분 기반·대체 요약·태그 전체)·본문(자름 여부) | `GET /api/articles/{articleId}` | `title`, `originalUrl`, `source`, `author`, `savedAt`, `isRead`, `extractStatus`, `summaryStatus`, `summaryType`, `summaryPartial`, `summaryLines`, `fallbackSummary`, `tags`, `contentHtml`, `contentTruncated` / 타인·없는 글 `404 ARTICLE_NOT_FOUND` |
 | 읽기 | 읽음 토글 | `PATCH /api/articles/{articleId}/read` | 요청 `isRead` / 응답 `id`, `isRead` |
+| 읽기 | 본문 직접 넣기·다시 넣기 | `PUT /api/articles/{articleId}/content` | 요청 `text`, `html`, `title` / 응답 9번과 같음, `contentSource` / `400 VALIDATION_ERROR`, `409 ARTICLE_CONTENT_LOCKED`, `429 DAILY_SAVE_LIMIT_EXCEEDED`, 데모 `403 DEMO_READ_ONLY` |
 | 읽기 | 글 삭제 | `DELETE /api/articles/{articleId}` | `200 OK` / 데모 `403 DEMO_READ_ONLY`, 타인·없는 글 `404 ARTICLE_NOT_FOUND` |
 | 회원 관리 | 승인 대기·회원 목록 조회 (관리자·데모 제외) | `GET /api/admin/members` | `pendingMembers[]`, `members[]` (`id`, `name`, `username`, `status`, `appliedAt`) / 비관리자 `403 ADMIN_REQUIRED` |
 | 회원 관리 | 승인 / 거절 / 이용 중지 / 다시 허용 | `POST /api/admin/members/{memberId}/approve`, `/reject`, `/suspend`, `/restore` | 성공 `200` / 오류 `ADMIN_REQUIRED`, `MEMBER_NOT_MANAGEABLE`, `MEMBER_NOT_FOUND`, `INVALID_MEMBER_STATUS` |
