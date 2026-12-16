@@ -2,7 +2,6 @@ package com.laterbox.article;
 
 import com.laterbox.article.domain.entity.Article;
 import com.laterbox.article.domain.repository.ArticleRepository;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import com.laterbox.support.CsrfSupport;
 import com.laterbox.support.IntegrationTestSupport;
 import com.laterbox.user.domain.entity.User;
@@ -15,6 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -83,12 +83,14 @@ class ArticleIdorIntegrationTest extends IntegrationTestSupport {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.id").value(articleId))
                     .andExpect(jsonPath("$.data.extractStatus").value("PENDING"))
-                    .andExpect(jsonPath("$.data.summaryType").value("NONE"));
+                    .andExpect(jsonPath("$.data.summaryType").value("NONE"))
+                    .andExpect(jsonPath("$.data.contentHtml").value("<p>비밀 본문</p>"));
         } else {
             mockMvc.perform(get("/api/articles/" + articleId).cookie(sessions.get(viewer)))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.errorCode").value("ARTICLE_NOT_FOUND"))
-                    .andExpect(jsonPath("$.detail").value("글을 찾을 수 없습니다."));
+                    .andExpect(jsonPath("$.detail").value("글을 찾을 수 없습니다."))
+                    .andExpect(jsonPath("$.data").doesNotExist());
         }
     }
 
