@@ -27,9 +27,14 @@ async function rootLoader({ request }: LoaderFunctionArgs) {
   return { user }
 }
 
-/** 최상위 loader는 로그인·로그아웃 같은 변경 요청 뒤에만 다시 확인한다. 화면을 옮길 때마다 /me를 부르지 않기 위해서다(보호된 화면의 요청이 401을 받으면 client가 로그인 화면으로 보낸다). */
-function shouldRevalidateRoot({ formMethod }: ShouldRevalidateFunctionArgs) {
-  return formMethod !== undefined && formMethod !== 'GET'
+/** 최상위 loader는 변경 요청 뒤와, 공개 화면(로그인·회원가입)과 보호된 화면 사이를 오갈 때만 다시 확인한다. 화면을 옮길 때마다 /me를 부르지 않기 위해서다(보호된 화면의 요청이 401을 받으면 client가 로그인 화면으로 보낸다). */
+function shouldRevalidateRoot({ formMethod, currentUrl, nextUrl }: ShouldRevalidateFunctionArgs) {
+  // 1. 로그인·로그아웃 같은 변경 요청 뒤에는 로그인 상태가 바뀌었을 수 있다
+  if (formMethod !== undefined && formMethod !== 'GET') return true
+  // 2. 뒤로 가기로 경계를 넘으면(로그아웃 뒤 목록, 로그인 뒤 로그인 화면) 낡은 로그인 상태로 그리지 않게 다시 확인한다
+  const wasPublic = PUBLIC_PATHS.includes(currentUrl.pathname)
+  const willBePublic = PUBLIC_PATHS.includes(nextUrl.pathname)
+  return wasPublic !== willBePublic
 }
 
 /** 로그아웃 요청을 처리하고 로그인 화면으로 보낸다(사용자가 직접 한 것이라 만료 안내를 붙이지 않는다). */
@@ -49,7 +54,8 @@ export const router = createBrowserRouter([
     children: [
       { path: 'login', Component: LoginPage },
       { path: 'signup', Component: SignupPage },
-      { path: 'logout', action: logoutAction },
+      // 주소창에서 /logout을 GET으로 열면 빈 화면 대신 목록으로 보낸다(로그아웃은 POST로만 한다)
+      { path: 'logout', action: logoutAction, loader: () => redirect('/'), Component: RootLoading },
       { index: true, Component: ListPage },
       { path: 'articles/:articleId', Component: ReadPage },
       { path: 'admin', Component: AdminPage },
