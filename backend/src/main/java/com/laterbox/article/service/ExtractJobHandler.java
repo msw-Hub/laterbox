@@ -85,6 +85,12 @@ public class ExtractJobHandler implements JobHandler {
 
         // 5. 본문을 정제한다(트랜잭션 밖). 정제 후 보이는 글자가 없으면 EMPTY_CONTENT(PRD 4.6)
         ContentSanitizer.Result content = ContentSanitizer.sanitize(document, contentProperties.maxSanitizedLength());
+        // 본문을 고른 방법을 남긴다(Task 110 측정용). 상한 초과·예외로 되돌렸으면 원인을 볼 수 있게 warn으로 남긴다
+        if (content.method() == ContentSanitizer.PickMethod.FALLBACK_ERROR) {
+            log.warn("본문 고르기 되돌림: jobId={}, method={}", job.id(), content.method());
+        } else {
+            log.info("본문 고르기: jobId={}, method={}", job.id(), content.method());
+        }
         if (content.empty()) {
             throw new JobFailedException("EMPTY_CONTENT", "정제한 본문이 비어 있다");
         }

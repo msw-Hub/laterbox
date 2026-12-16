@@ -35,6 +35,7 @@ dependencies {
     // BOM 밖 라이브러리: 버전은 gradle/libs.versions.toml
     implementation libs.okhttp
     implementation libs.jsoup
+    implementation libs.tika.readability
 
     // Lombok
     compileOnly 'org.projectlombok:lombok'

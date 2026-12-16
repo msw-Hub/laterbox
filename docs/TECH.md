@@ -49,6 +49,7 @@
 |---|---|---|---|---|---|
 | OkHttp (`com.squareup.okhttp3:okhttp`) | 5.5.1 | 아니요 | Java 8 이상 | 외부 URL 수집(SafeHttpClient, PRD 5.2) | [변경 기록](https://github.com/square/okhttp/blob/master/CHANGELOG.md), Maven Central |
 | jsoup (`org.jsoup:jsoup`) | 1.24.1 | 아니요 | Java 8 이상 | HTML 파싱·정제(PRD 5.2 SSRF-10, 5.3) | [jsoup 소식](https://jsoup.org/news/), Maven Central |
+| tika-readability (`org.apache.tika:tika-readability`) | 4.3.0 | 아니요 | Java 17 이상, jsoup 1.24.1로 빌드. 실행 의존은 jsoup뿐이고 자체 HTTP 요청 없음 | 본문 영역 고르기(Mozilla Readability 2026-07판 Java 직역, PRD FR-03, Task 110) | [GitHub 4.3.0](https://github.com/apache/tika/tree/4.3.0/tika-readability), Maven Central (2026-12-17 확인) |
 | MockWebServer (`com.squareup.okhttp3:mockwebserver3`) | 5.5.1 (OkHttp와 같게) | 아니요 | Java 8 이상 | 테스트 전용. 외부 응답 흉내 | Maven Central |
 
 ## 2. 선정 이유와 설계 결정 (2026-12-13, 개발자 결정)
