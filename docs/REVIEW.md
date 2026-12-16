@@ -8,6 +8,67 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 ---
 
+## 2026-12-16 · PR #77(오류 유형별 최대 시도 횟수와 Retry-After) Task 058
+
+- 리뷰어: Antigravity CLI(Gemini neon-high). 처리: Claude 메인 세션. 대상: 로컬 커밋 `090295c`(PR 전 검수). 판정: 병합 보류. 지적 5건(높음 1, 중간 2, 낮음 2), 모두 반영(`8427598`). 외부 유출 점검 5항목 없음
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 높음 | `JobFailureService.fail` | 모르는 오류 유형을 그대로 `jobs.error_type`에 넣으면 `ck_jobs_error_type` 위반으로 전체가 되돌아가 작업이 PROCESSING에 남음 | 반영: 저장값은 null, 원래 이름은 경고 로그와 `last_error` 앞에. 실제 DB 통합 테스트 추가 |
+| 2 | 중간 | `JobRetryPolicy.maxAttempts`·`isKnownType` | null이면 `Set.of(...).contains(null)`에서 예외 | 반영: null 가드(모르는 유형 4회) |
+| 3 | 중간 | `ExtractJobHandlerIntegrationTest` | 워커가 Retry-After를 실패 처리로 넘기는지 검증하는 테스트 없음 | 반영: 429 테스트에 다음 시도 시각 = 실패 시각 + 120초 단언 |
+| 4 | 낮음 | `JobRetryPolicy` | 삼항 연산자 2곳(`backend.md` 1절) | 반영: `if`로 |
+| 5 | 낮음 | `ExtractJobHandlerIntegrationTest` | EMPTY_CONTENT 테스트가 작업 FAILED를 확인하지 않음 | 반영 |
+
+---
+
+## 2026-12-16 · PR #76(대체 요약과 본문 저장 단일 트랜잭션) Task 057
+
+- 리뷰어: Antigravity CLI(Gemini neon-high). 처리: Claude 메인 세션. 대상: 로컬 커밋 `8292105`. 판정: 병합 가능. 지적 4건(낮음 4), 모두 반영(`6158f1a`). 외부 유출 점검 5항목 없음
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 낮음 | `ExtractJobHandlerIntegrationTest` 롤백 테스트 | 아무 예외나 났는지만 확인 | 반영: `DataIntegrityViolationException`과 제약 이름 `ux_jobs_article_type_active` 단언 |
+| 2 | 낮음 | `JobWorker` | 결과 반영 중 예외가 워커 반복을 끊음 | 반영: 잡아서 error 로그 후 다음 작업(작업은 점유 만료 뒤 복구) |
+| 3 | 낮음 | `ArticleExtractRepository` 주석 | PRD 4.1(3) 표기 | 반영: 4.1(2) |
+| 4 | 낮음 | `FallbackSummaryPicker` | 보이지 않는 nbsp 문자를 그대로 씀 | 반영: `\u00A0` |
+
+---
+
+## 2026-12-16 · PR #75(본문 정제와 20만 자 자르기) Task 056
+
+- 리뷰어: Antigravity CLI(Gemini neon-high). 처리: Claude 메인 세션. 대상: 로컬 커밋 `6f61519`(다시 쌓기 전). 판정: 수정 후 병합. 지적 5건(중간 3, 낮음 2), 모두 반영(`144b30c`). 외부 유출 점검 5항목 없음
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `ContentSanitizer.truncate` | 닫는 태그가 많으면 다음 자를 위치가 음수가 되어 예외. 상한 0 이하도 막지 않음 | 반영: 상한 0 이하는 설정 오류, 음수면 위치를 절반으로 |
+| 2 | 중간 | `ContentSanitizer.sanitize` | 잘라낸 앞부분이 공백뿐이어도 빈 본문으로 걸리지 않음 | 반영: 자른 뒤 다시 검사 |
+| 3 | 중간 | `ContentSanitizerTest` | 숨긴 스킴(공백·제어 문자·엔티티)·vbscript, 허용 태그의 href·src·srcdoc, base 태그, 깊은 중첩·이모지·잘린 뒤 빈 본문 테스트 없음 | 반영: 테스트 추가(base 태그는 상대 링크 기준으로 쓰이지 않음을 확인) |
+| 4 | 낮음 | `ContentSanitizer` | 보이지 않는 nbsp 문자를 그대로 씀 | 반영: `\u00A0` |
+| 5 | 낮음 | `ContentSanitizer` 주석 | 근거를 R4·R8로 적음 | 반영: PRD 절 번호로 |
+
+---
+
+## 2026-12-16 · PR #74(EXTRACT 처리기) Task 055
+
+- 리뷰어: Antigravity CLI(Gemini neon-high). 처리: Claude 메인 세션. 대상: 로컬 커밋 `f2a47fe`. 판정: 수정 후 병합. 지적 4건(중간 1, 낮음 3), 모두 반영(`36c9e32`). 외부 유출 점검 5항목 없음
+
+| # | 심각도 | 위치 | 문제 | 처리 |
+|---|---|---|---|---|
+| 1 | 중간 | `DiagnosticExtractHandler`, `ExtractJobHandler` | 강제 종료 확인 설정이 실제 처리기를 돌려 확인 스크립트가 깨짐 | 반영: 확인용 처리기를 되살리고 같은 설정으로 서로 배타 등록. `docs/TECH.md` 문구도 고침 |
+| 2 | 낮음 | `ExtractJobHandler` | ResultWriter를 람다로 씀(`backend.md` 1절) | 반영: 익명 클래스 |
+| 3 | 낮음 | 같은 파일 | 쓰지 않는 `@Slf4j` | 반영: 파싱 실패 때 예외 클래스 이름만 warn |
+| 4 | 낮음 | 테스트 | 테스트 HTML을 파일 경로로 읽음 | 반영: 클래스패스로 |
+
+---
+
+## 2026-12-16 · Task 054 검색 테스트 시나리오 초안(`docs/guides/search-scenarios.md`)
+
+- 리뷰어: Antigravity CLI(Gemini neon-high). 처리: Claude 메인 세션. 판정: 고친 뒤 확정. 지적 8건(중간 6, 낮음 2), 모두 반영. D1~D4 모두 동의. 외부 유출 점검 5항목 없음
+- 반영: 결과를 최신순으로 표기, B2 글과 태그 열 추가, page·readStatus 400 검증, D4는 공백을 지운 뒤 길이, 0건만 보는 조합 보완, OR 괄호 누락을 잡는 시나리오, `%` 100자, 응답 메타 필드
+
+---
+
 ## 2026-12-16 · PR #73(3단계 완료 판정과 SSRF 문서 반영) Task 053
 
 - 리뷰어: Antigravity CLI(Gemini neon-high). 처리: Claude 메인 세션. 판정: 수정 후 병합. 지적 4건(중간 2, 낮음 2), 모두 반영. 외부 유출 점검 5항목 없음(`secret-scan:allow` 줄은 차단 대역 경계·문서용 대역·공인 예시·Docker 기본 주소·Java 버전 번호만임을 확인)
