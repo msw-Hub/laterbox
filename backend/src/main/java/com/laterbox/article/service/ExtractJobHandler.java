@@ -4,6 +4,7 @@ import com.laterbox.article.domain.entity.Article;
 import com.laterbox.article.domain.repository.ArticleExtractRepository;
 import com.laterbox.article.domain.repository.ArticleRepository;
 import com.laterbox.article.domain.rule.ContentSanitizer;
+import com.laterbox.article.domain.rule.FallbackSummaryPicker;
 import com.laterbox.article.domain.rule.PageMetadataExtractor;
 import com.laterbox.infra.http.FetchException;
 import com.laterbox.infra.http.FetchResult;
@@ -22,12 +23,13 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Optional;
 
 /**
  * 본문 수집(EXTRACT) 작업 처리기(PRD FR-03, Task 055). 글의 원래 주소를 SafeHttpClient로 받아 제목·작성자를 뽑는다.
  * 이 클래스에는 트랜잭션을 걸지 않는다. 외부 요청이 도는 동안 DB 트랜잭션이 열려 있으면 안 되기 때문이다(PRD 4.3).
- * 같은 파싱 결과(Document)로 본문을 정제한다(Task 056). 정제 본문 저장·대체 요약은 Task 057에서 이어서 만든다.
+ * 같은 파싱 결과(Document)로 본문을 정제한다(Task 056). 대체 요약을 고르고 본문 저장·요약 작업 생성을 결과 반영 트랜잭션에 넘긴다(Task 057).
  * 강제 종료 확인용 처리기(DiagnosticExtractHandler)를 켜면 이 처리기는 등록되지 않는다(종류마다 처리기 하나).
  */
 @Slf4j
@@ -86,16 +88,24 @@ public class ExtractJobHandler implements JobHandler {
         if (content.empty()) {
             throw new JobFailedException("EMPTY_CONTENT", "정제한 본문이 비어 있다");
         }
-        // content.html()·content.truncated()는 Task 057에서 article_contents에 저장할 때 쓴다
 
-        // 6. 저장은 결과 반영 트랜잭션에서 한다(번호표·삭제 확인을 통과한 뒤에만 불린다)
+        // 6. 대체 요약을 고른다(트랜잭션 밖). 저장 단계는 계산 없이 값만 넣는다
+        FallbackSummaryPicker.Result fallback = FallbackSummaryPicker.pick(document, content.html());
+
+        // 7. 저장은 결과 반영 트랜잭션에서 한다(번호표·삭제 확인을 통과한 뒤에만 불린다).
+        //    글 갱신, 본문 저장, 요약 작업 생성이 한 트랜잭션이라 하나라도 실패하면 모두 되돌아가고,
+        //    EXTRACT 작업의 완료 처리도 같은 트랜잭션이다(PRD 4.1(2·3), 4.3)
         return new ResultWriter() {
             @Override
             public void write(Long articleId) {
-                int updated = articleExtractRepository.markExtracted(articleId, title, author, clock.instant());
+                Instant now = clock.instant();
+                int updated = articleExtractRepository.markExtracted(articleId, title, author, fallback.type(), now);
                 if (updated == 0) {
                     throw new IllegalStateException("수집 결과를 반영할 글이 없다: articleId=" + articleId);
                 }
+                articleExtractRepository.insertContent(articleId, content.html(), content.truncated(),
+                        fallback.summary());
+                articleExtractRepository.insertSummarizeJob(articleId, now);
             }
         };
     }

@@ -89,6 +89,8 @@ class JobFailureIntegrationTest extends IntegrationTestSupport {
         // then: 최종 실패, 글은 수집 실패·요약 불가 행
         assertThat(job(jobId).get("status")).isEqualTo("FAILED");
         assertThat(articleStatus(articleId)).isEqualTo("FAILED/NOT_AVAILABLE");
+        assertThat(jdbcClient.sql("SELECT count(*) FROM jobs WHERE article_id = :id AND job_type = 'SUMMARIZE'")
+                .param("id", articleId).query(Integer.class).single()).isEqualTo(0); // 최종 실패면 요약 작업을 만들지 않는다
     }
 
     @Test
