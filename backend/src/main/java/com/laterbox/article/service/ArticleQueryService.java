@@ -2,6 +2,7 @@ package com.laterbox.article.service;
 
 import com.laterbox.article.domain.entity.Article;
 import com.laterbox.article.domain.entity.ArticleContent;
+import com.laterbox.article.domain.enums.ReadStatus;
 import com.laterbox.article.domain.repository.ArticleContentRepository;
 import com.laterbox.article.domain.repository.ArticleListRepository;
 import com.laterbox.article.domain.repository.ArticleRepository;
@@ -36,21 +37,21 @@ public class ArticleQueryService {
 
     /**
      * 로그인한 사용자의 글 목록 한 페이지(PRD FR-06, FR-08, 6.2, Task 060·062). 조건에 사용자 ID를 넣고 삭제한 글은 뺀다.
-     * keyword는 제목·출처 검색어이며 없거나 공백뿐이면 전체를 본다.
+     * keyword는 제목·출처 검색어이며 없거나 공백뿐이면 전체를 본다. readStatus는 읽음 필터이고 검색과 함께 걸린다.
      */
-    public ArticleListResponse findMyArticles(Long userId, String keyword, int page, int size) {
+    public ArticleListResponse findMyArticles(Long userId, String keyword, ReadStatus readStatus, int page, int size) {
         // 1. 검색어를 다듬고 길이를 확인한 뒤 LIKE 무늬로 바꾼다
         String pattern = toPattern(keyword);
 
         // 2. 한 페이지를 가져온다. offset은 long으로 계산해 큰 page에서 넘치지 않게 한다
         long offset = (long) page * size;
-        List<ArticleSummaryResponse> items = articleListRepository.findPage(userId, pattern, size, offset);
+        List<ArticleSummaryResponse> items = articleListRepository.findPage(userId, pattern, readStatus, size, offset);
 
-        // 3. 전체 개수를 센다. 검색 중일 때만 조건에 맞는 개수를 따로 센다
-        long unfilteredTotal = articleListRepository.count(userId, null);
+        // 3. 전체 개수를 센다. 검색이나 읽음 필터를 걸었을 때만 조건에 맞는 개수를 따로 센다
+        long unfilteredTotal = articleListRepository.count(userId, null, ReadStatus.ALL);
         long total = unfilteredTotal;
-        if (pattern != null) {
-            total = articleListRepository.count(userId, pattern);
+        if (pattern != null || readStatus != ReadStatus.ALL) {
+            total = articleListRepository.count(userId, pattern, readStatus);
         }
         return ArticleListResponse.of(items, page, size, total, unfilteredTotal);
     }
