@@ -190,7 +190,7 @@ class ArticleSearchIntegrationTest extends IntegrationTestSupport {
 
         // when
         MvcResult result = mockMvc.perform(get("/api/articles").param("q", q).param("readStatus", readStatus)
-                        .param("tag", "JPA").cookie(data.memberA))
+                        .param("tag", "jpa").cookie(data.memberA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(wanted.size()))
                 .andExpect(jsonPath("$.data.unfilteredTotalElements").value(6))
@@ -264,17 +264,16 @@ class ArticleSearchIntegrationTest extends IntegrationTestSupport {
                     .andExpect(jsonPath("$.fieldErrors[0].field").value("tag"));
         }
 
-        // when, then: 빈 값과 공백뿐인 값은 전체 목록, 대소문자가 다르거나 일부만 같으면 걸리지 않는다
+        // when, then: 빈 값과 공백뿐인 값은 전체 목록, 대소문자만 다른 태그는 걸리고(2026-12-18 결정), 일부만 같으면 걸리지 않는다
         String[] blanks = {"", " ".repeat(31)};
         for (String tag : blanks) {
             mockMvc.perform(get("/api/articles").param("tag", tag).cookie(data.memberA))
                     .andExpect(jsonPath("$.data.totalElements").value(6));
         }
-        String[] different = {"jpa", "JP"};
-        for (String tag : different) {
-            mockMvc.perform(get("/api/articles").param("tag", tag).cookie(data.memberA))
-                    .andExpect(jsonPath("$.data.totalElements").value(0));
-        }
+        mockMvc.perform(get("/api/articles").param("tag", "jpa").cookie(data.memberA))
+                .andExpect(jsonPath("$.data.totalElements").value(1));
+        mockMvc.perform(get("/api/articles").param("tag", "JP").cookie(data.memberA))
+                .andExpect(jsonPath("$.data.totalElements").value(0));
     }
 
     // 글의 요약 상태를 바꾸고 요약 행과 태그를 넣는다. 태그는 position 순서로 받고 거꾸로 넣는다
