@@ -27,6 +27,7 @@ public enum ErrorCode {
     USERNAME_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 사용 중인 아이디입니다."),
     INVALID_MEMBER_STATUS(HttpStatus.CONFLICT, "현재 계정 상태에서는 처리할 수 없습니다."),
     ARTICLE_NOT_SUMMARIZABLE(HttpStatus.CONFLICT, "본문 수집이 끝나지 않았거나 실패한 글은 요약할 수 없습니다."),
+    ARTICLE_CONTENT_LOCKED(HttpStatus.CONFLICT, "해당 글은 수집 또는 AI 작업 중에 있어 수정이 불가능합니다."),
     LOGIN_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요."),
     SIGNUP_TEMPORARILY_UNAVAILABLE(HttpStatus.TOO_MANY_REQUESTS, "지금은 가입 신청을 받을 수 없습니다. 잠시 후 다시 시도해 주세요."),
     DAILY_SAVE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "오늘 저장할 수 있는 개수를 모두 사용했습니다."),

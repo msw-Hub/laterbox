@@ -77,6 +77,9 @@ laterbox:
   # 본문 정제(PRD 6.2, Task 056)
   content:
     max-sanitized-length: 200000 # 정제한 HTML 문자열 최대 글자 수
+  # 본문 직접 넣기 요청 크기 상한(docs/API.md 22번). 한글 1,000,000자 두 칸(text, html)을 담는 크기
+  request-limit:
+    content-max-bytes: 8388608 # 8MB
   # 역할별 하루 저장 한도 (PRD 6.2)
   daily-save-limit:
     admin: 50
