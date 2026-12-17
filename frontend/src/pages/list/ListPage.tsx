@@ -1,15 +1,137 @@
-import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Form, Link, useLoaderData, useNavigation, useRevalidator, useSearchParams } from 'react-router'
+import type { ReadStatus } from '../../api/types'
 import { SiteHeader } from '../../components/SiteHeader'
 import { useCurrentUser } from '../../lib/useCurrentUser'
+import { ArticleRow } from './ArticleRow'
+import type { ListLoaderData } from './listData'
+import { buildListSearch, describeCondition, hasListCondition, listUrl, parseListQuery } from './listQuery'
 import { SaveDialog } from './SaveDialog'
 
-/** 목록 화면의 골격(시안 list.html). 글 목록, 검색, 읽음·태그 필터, 쪽 이동은 Task 078에서, 저장 창 동작은 Task 080에서 붙인다. */
+const READ_FILTERS: { value: ReadStatus; label: string }[] = [
+  { value: 'ALL', label: '전체' },
+  { value: 'UNREAD', label: '안 읽음' },
+  { value: 'READ', label: '읽음' },
+]
+
+/** 목록 화면(시안 list.html). 검색어·읽음 필터·태그·쪽은 주소 쿼리에 두고, 글 목록은 loader 결과를 그대로 그린다. 저장 창 동작은 Task 080에서 붙인다. */
 export function ListPage() {
   const user = useCurrentUser()
-  const [searchParams] = useSearchParams()
+  const loaderData = useLoaderData() as ListLoaderData
+  const navigation = useNavigation()
+  const revalidator = useRevalidator()
+  const [searchParams, setSearchParams] = useSearchParams()
   // 읽기 화면의 "+ 글 저장"은 /?save=1로 와서 저장 창을 바로 연다. 데모는 열 수 없다(SCREENS 1.1)
   const [saveOpen, setSaveOpen] = useState(user.role !== 'DEMO' && searchParams.has('save'))
+
+  const query = parseListQuery(searchParams)
+  const hasCondition = hasListCondition(query)
+  const canChange = user.role !== 'DEMO'
+  // 검색·필터·쪽을 바꿔 새 목록을 기다리는 동안은 자리 표시 줄을 보인다. 읽음 바꾸기(fetcher)는 여기에 해당하지 않는다
+  const isLoading = navigation.state === 'loading' && navigation.location.pathname === '/'
+
+  // 읽음을 바꾼 글의 자리. 필터 때문에 줄이 사라지면 다음 글 → 이전 글 → 조건 지우기 순으로 포커스를 옮긴다(SCREENS 4.3)
+  const listRef = useRef<HTMLUListElement>(null)
+  const resetRef = useRef<HTMLAnchorElement>(null)
+  const toggledRef = useRef<{ id: string; index: number } | null>(null)
+
+  // 목록이 다시 그려진 뒤에 포커스를 옮긴다(브라우저 포커스는 effect에서 다룬다)
+  useEffect(() => {
+    const toggled = toggledRef.current
+    if (!toggled || navigation.state !== 'idle') return
+    toggledRef.current = null
+    const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>('[data-read-toggle]')
+    const sameRow = listRef.current?.querySelector<HTMLButtonElement>(`[data-article-id="${toggled.id}"] [data-read-toggle]`)
+    if (sameRow) return // 같은 줄이 남아 있으면 버튼이 그대로라 포커스도 유지된다
+    if (buttons && buttons.length > 0) buttons[Math.min(toggled.index, buttons.length - 1)].focus()
+    else resetRef.current?.focus()
+  }, [loaderData, navigation.state])
+
+  /** 조건을 바꿔 첫 쪽부터 다시 본다. */
+  function changeQuery(next: Partial<typeof query>) {
+    setSearchParams(buildListSearch({ ...query, page: 1, ...next }))
+  }
+
+  // 결과 화면을 고른다
+  let body
+  if (isLoading) {
+    body = (
+      <section aria-label="목록 불러오는 중" aria-busy="true">
+        <p className="sr-only">글 목록을 불러오는 중입니다.</p>
+        {[0, 1, 2, 3].map((index) => (
+          <div className="loading-row" key={index}>
+            <div className="loading-bar loading-bar--title"></div>
+            <div className="loading-bar loading-bar--meta"></div>
+          </div>
+        ))}
+      </section>
+    )
+  } else if (loaderData.status === 'error') {
+    body = (
+      <section className="state-panel" role="alert">
+        <h2 className="state-panel-title">목록을 불러오지 못했습니다</h2>
+        <p className="state-panel-desc">일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.</p>
+        <button type="button" className="btn" disabled={revalidator.state !== 'idle'} onClick={() => revalidator.revalidate()}>
+          다시 시도
+        </button>
+      </section>
+    )
+  } else if (loaderData.list.items.length === 0 && !hasCondition) {
+    body = (
+      <section className="state-panel">
+        <h2 className="state-panel-title">저장한 글이 아직 없습니다</h2>
+        <p className="state-panel-desc">읽고 싶은 기술 글 주소를 저장하면 본문과 요약을 정리해 둡니다.</p>
+        {canChange && (
+          <button type="button" className="btn btn-primary" onClick={() => setSaveOpen(true)}>첫 글 저장하기</button>
+        )}
+      </section>
+    )
+  } else if (loaderData.list.items.length === 0) {
+    body = (
+      <section className="state-panel">
+        <h2 className="state-panel-title">조건에 맞는 글이 없습니다</h2>
+        <p className="state-panel-desc">{describeCondition(query)}</p>
+        <Link ref={resetRef} className="btn" to="/">조건 지우기</Link>
+      </section>
+    )
+  } else {
+    const { list } = loaderData
+    body = (
+      <section aria-label="글 목록">
+        <ul className="article-list" ref={listRef}>
+          {list.items.map((article, index) => (
+            <ArticleRow
+              key={article.id}
+              article={article}
+              canChange={canChange}
+              activeTag={query.tag}
+              onToggleTag={(tag) => changeQuery({ tag: query.tag === tag ? '' : tag })}
+              onReadToggle={() => { toggledRef.current = { id: String(article.id), index } }}
+            />
+          ))}
+        </ul>
+
+        <nav className="pagination" aria-label="페이지 이동">
+          <span>{list.page + 1} / {Math.max(1, list.totalPages)} 페이지 (페이지당 {list.size}개)</span>
+          <div className="pagination-controls">
+            {list.hasPrevious
+              ? <Link className="btn" to={listUrl({ ...query, page: query.page - 1 })}>이전</Link>
+              : <button type="button" className="btn" disabled>이전</button>}
+            {list.hasNext
+              ? <Link className="btn" to={listUrl({ ...query, page: query.page + 1 })}>다음</Link>
+              : <button type="button" className="btn" disabled>다음</button>}
+          </div>
+        </nav>
+      </section>
+    )
+  }
+
+  // 상단 건수 문구
+  let countText: string
+  if (isLoading) countText = '불러오는 중...'
+  else if (loaderData.status === 'error') countText = '목록을 불러오지 못함'
+  else if (hasCondition) countText = `조건에 맞는 글 ${loaderData.list.totalElements}개 / 전체 ${loaderData.list.unfilteredTotalElements}개`
+  else countText = `총 ${loaderData.list.totalElements}개의 글`
 
   return (
     <>
@@ -18,9 +140,11 @@ export function ListPage() {
         <h1 className="sr-only">저장한 글 목록</h1>
 
         <section className="list-controls" aria-label="검색과 필터">
-          <form className="search-form" role="search">
+          {/* 읽음·태그 조건을 유지한 채 검색어만 바꾸고 첫 쪽으로 간다 */}
+          <Form className="search-form" role="search">
             <label className="sr-only" htmlFor="search-query">제목 또는 출처 검색</label>
             <input
+              key={query.q}
               id="search-query"
               name="q"
               type="search"
@@ -28,29 +152,49 @@ export function ListPage() {
               className="search-input"
               placeholder="제목 또는 출처 검색 (최대 100자)"
               autoComplete="off"
+              defaultValue={query.q}
             />
-            <button type="submit" className="btn" disabled>검색</button>
-          </form>
+            {query.readStatus !== 'ALL' && <input type="hidden" name="readStatus" value={query.readStatus} />}
+            {query.tag && <input type="hidden" name="tag" value={query.tag} />}
+            <button type="submit" className="btn">검색</button>
+            {query.q && (
+              <Link className="btn btn-link" to={listUrl({ ...query, q: '', page: 1 })}>지우기</Link>
+            )}
+          </Form>
 
           <div className="filter-bar">
             <div className="read-filter-group" role="group" aria-label="읽음 상태 필터">
-              <button type="button" className="read-filter-btn" aria-pressed="true" disabled>전체</button>
-              <button type="button" className="read-filter-btn" aria-pressed="false" disabled>안 읽음</button>
-              <button type="button" className="read-filter-btn" aria-pressed="false" disabled>읽음</button>
+              {READ_FILTERS.map((filter) => (
+                <button
+                  key={filter.value}
+                  type="button"
+                  className="read-filter-btn"
+                  aria-pressed={query.readStatus === filter.value}
+                  onClick={() => changeQuery({ readStatus: filter.value })}
+                >
+                  {filter.label}
+                </button>
+              ))}
             </div>
+
+            {query.tag && (
+              <div className="active-tag-bar">
+                <span>AI 태그: <strong>{query.tag}</strong></span>
+                <button type="button" className="active-tag-clear" onClick={() => changeQuery({ tag: '' })}>해제</button>
+              </div>
+            )}
           </div>
         </section>
 
         <div className="list-meta-bar">
+          <span>{countText}</span>
           <span>최신순</span>
         </div>
 
-        <section aria-label="글 목록">
-          <ul className="article-list"></ul>
-        </section>
+        {body}
       </main>
 
-      {user.role !== 'DEMO' && <SaveDialog open={saveOpen} onClose={() => setSaveOpen(false)} />}
+      {canChange && <SaveDialog open={saveOpen} onClose={() => setSaveOpen(false)} />}
     </>
   )
 }

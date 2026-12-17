@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, apiRequest, readCsrfToken } from './client'
+import { ApiError, apiRequest, readCsrfToken, setSessionActive } from './client'
 
 /** 가짜 fetch 응답을 만든다. body가 undefined면 본문 없는 응답이다. */
 function jsonResponse(status: number, body?: unknown): Response {
@@ -105,11 +105,20 @@ describe('apiRequest', () => {
   })
 
   // 막는 사고: 세션이 끝났는데 화면이 그대로 남거나, 로그인 실패까지 로그인 화면으로 보내 오류 안내가 사라짐
-  it('401 UNAUTHORIZED는 로그인 화면으로 보내는 이동을 던진다', async () => {
+  it('로그인했던 세션이 끝나 401 UNAUTHORIZED를 받으면 만료 안내를 붙여 로그인 화면으로 보낸다', async () => {
+    setSessionActive(true)
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(401, { status: 401, errorCode: 'UNAUTHORIZED' })))
     const thrown = await apiRequest('/api/articles').catch((e: unknown) => e)
     expect(thrown).toBeInstanceOf(Response)
     expect((thrown as Response).headers.get('Location')).toBe('/login?expired=1')
+  })
+
+  // 막는 사고: 처음부터 로그인하지 않은 사람에게 "로그인이 필요합니다" 만료 안내가 잘못 붙음
+  it('로그인한 적 없이 401을 받으면 안내 없이 로그인 화면으로 보낸다', async () => {
+    setSessionActive(false)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(401, { status: 401, errorCode: 'UNAUTHORIZED' })))
+    const thrown = await apiRequest('/api/articles').catch((e: unknown) => e)
+    expect((thrown as Response).headers.get('Location')).toBe('/login')
   })
 
   it('401이어도 INVALID_CREDENTIALS(로그인 실패)는 이동하지 않고 ApiError로 던진다', async () => {
