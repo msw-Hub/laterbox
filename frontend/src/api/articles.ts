@@ -1,5 +1,5 @@
 import { apiRequest } from './client'
-import type { ArticleDetail, ArticleListData, ManualContentRequest, ReadStatus } from './types'
+import type { ArticleDetail, ArticleListData, ArticleSummary, ManualContentRequest, ReadStatus } from './types'
 
 export interface ArticleListParams {
   q?: string // 제목·출처 검색어(최대 100자)
@@ -45,4 +45,15 @@ export async function saveManualContent(articleId: string, request: ManualConten
 export async function fetchArticle(articleId: string, signal?: AbortSignal): Promise<ArticleDetail> {
   const { data } = await apiRequest<ArticleDetail>(`/api/articles/${encodeURIComponent(articleId)}`, { signal })
   return data
+}
+
+/** URL을 저장한다(API.md 7번). 202는 새 글 접수, 200은 이미 저장된 글(한도 미차감)이다. */
+export async function saveArticle(url: string): Promise<{ article: ArticleSummary; alreadySaved: boolean }> {
+  const { data, status } = await apiRequest<ArticleSummary>('/api/articles', { method: 'POST', body: { url } })
+  return { article: data, alreadySaved: status === 200 }
+}
+
+/** 글을 삭제한다(API.md 11번). 데모는 서버가 403 DEMO_READ_ONLY로 막는다. */
+export async function deleteArticle(articleId: string): Promise<void> {
+  await apiRequest<null>(`/api/articles/${encodeURIComponent(articleId)}`, { method: 'DELETE' })
 }

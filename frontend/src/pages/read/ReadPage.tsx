@@ -5,6 +5,7 @@ import { SiteHeader } from '../../components/SiteHeader'
 import { formatDate } from '../../lib/format'
 import { buildSummaryView } from '../../lib/readSummary'
 import { useCurrentUser } from '../../lib/useCurrentUser'
+import { DeleteConfirmBox } from './DeleteConfirmBox'
 import { ManualContentBox } from './ManualContentBox'
 import type { ReadActionResult, ReadLoaderData } from './readData'
 
@@ -15,7 +16,7 @@ function isHttpUrl(url: string): boolean {
   return /^https?:\/\//i.test(url)
 }
 
-/** 읽기 화면(시안 read.html). 요약과 사용자 입력은 글자로만 그리고, 정제된 본문(contentHtml)만 HTML로 넣는다(PRD 5.3). 삭제는 Task 080에서 붙인다. */
+/** 읽기 화면(시안 read.html). 요약과 사용자 입력은 글자로만 그리고, 정제된 본문(contentHtml)만 HTML로 넣는다(PRD 5.3). */
 export function ReadPage() {
   const user = useCurrentUser()
   const loaderData = useLoaderData() as ReadLoaderData
@@ -74,6 +75,14 @@ function ArticleView({ article, canChange }: ArticleViewProps) {
   const aiLocked = article.summaryStatus === 'PROCESSING'
   const [manualOpen, setManualOpen] = useState(false)
   const openerRef = useRef<HTMLElement | null>(null) // 상자를 연 버튼(닫을 때 포커스를 돌려준다)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const deleteButtonRef = useRef<HTMLButtonElement>(null)
+
+  function closeDeleteBox() {
+    setDeleteOpen(false)
+    // 상자가 사라진 뒤에 포커스를 돌려줘야 하므로 다음 그리기 때 옮긴다
+    requestAnimationFrame(() => deleteButtonRef.current?.focus())
+  }
 
   function openManualBox(opener: HTMLElement) {
     openerRef.current = opener
@@ -101,14 +110,24 @@ function ArticleView({ article, canChange }: ArticleViewProps) {
                   <span>{readLabel}</span>
                 </button>
               </fetcher.Form>
-              {/* 삭제 동작은 Task 080에서 붙인다 */}
-              <button type="button" className="btn btn-danger" disabled>삭제</button>
+              <button
+                ref={deleteButtonRef}
+                type="button"
+                className="btn btn-danger"
+                aria-expanded={deleteOpen}
+               
+                onClick={() => setDeleteOpen(true)}
+              >
+                삭제
+              </button>
             </>
           ) : (
             <span className="read-status-text">{readLabel}</span>
           )}
         </div>
       </div>
+
+      {canChange && deleteOpen && <DeleteConfirmBox onCancel={closeDeleteBox} />}
 
       {fetcher.data?.message && (
         <div className="notice notice--error" role="alert"><p>{fetcher.data.message}</p></div>

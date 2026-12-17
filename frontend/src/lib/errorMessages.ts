@@ -30,11 +30,10 @@ const FALLBACK_MESSAGE = '일시적인 오류가 발생했습니다. 잠시 후 
 /** 오류를 화면에 보여 줄 한국어 안내 문구로 바꾼다. 알 수 없는 오류는 일반 문구를 쓴다. */
 export function errorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) return FALLBACK_MESSAGE
-  // 하루 저장 한도는 서버 설정값이라 오류에 담긴 숫자를 그대로 쓴다
+  // 하루 저장 한도는 서버 설정값이라 오류에 담긴 숫자를 그대로 쓴다(SCREENS 5.3 문구)
   if (error.errorCode === 'DAILY_SAVE_LIMIT_EXCEEDED') {
-    return error.dailyLimit === undefined
-      ? '오늘 저장할 수 있는 글을 모두 썼습니다. 내일 다시 저장해 주세요.'
-      : `오늘 저장할 수 있는 글 ${error.dailyLimit}개를 모두 썼습니다. 내일 다시 저장해 주세요.`
+    const count = error.dailyLimit === undefined ? '' : `(${error.dailyLimit}개)`
+    return `오늘 저장할 수 있는 개수${count}를 모두 사용했습니다. 자정(한국 시간 기준)이 지나면 다시 저장할 수 있습니다.`
   }
   return MESSAGES[error.errorCode] ?? FALLBACK_MESSAGE
 }
