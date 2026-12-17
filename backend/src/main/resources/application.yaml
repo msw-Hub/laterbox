@@ -80,6 +80,13 @@ laterbox:
   # 본문 직접 넣기 요청 크기 상한(docs/API.md 22번). 한글 1,000,000자 두 칸(text, html)을 담는 크기
   request-limit:
     content-max-bytes: 8388608 # 8MB
+  # 로컬 LLM 호출(PRD 4.3, 6.3). 주소는 Docker 네트워크 안의 컨테이너다
+  ollama:
+    base-url: ${OLLAMA_BASE_URL:http://ollama:11434}
+    model: ${OLLAMA_MODEL:gemma4:e4b} # 최종 모델은 측정 뒤 정한다(Task 072)
+    timeout: 20m                      # 전체 마감 시간. 요약 점유 30분보다 짧아야 한다
+    num-ctx: 8192
+    num-predict: 512
   # 역할별 하루 저장 한도 (PRD 6.2)
   daily-save-limit:
     admin: 50
