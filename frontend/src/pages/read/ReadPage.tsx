@@ -1,17 +1,21 @@
+import { useRef, useState } from 'react'
 import { Link, useFetcher, useLoaderData, useRevalidator } from 'react-router'
 import type { ArticleDetail } from '../../api/types'
 import { SiteHeader } from '../../components/SiteHeader'
 import { formatDate } from '../../lib/format'
 import { buildSummaryView } from '../../lib/readSummary'
 import { useCurrentUser } from '../../lib/useCurrentUser'
+import { ManualContentBox } from './ManualContentBox'
 import type { ReadActionResult, ReadLoaderData } from './readData'
+
+const AI_LOCK_MESSAGE = '해당 글은 AI가 작업 중에 있어 수정이 불가능합니다.'
 
 /** 원문 주소가 http(s)일 때만 링크로 만든다. 저장 때 서버가 이미 막지만, 화면에서도 다른 스킴은 글자로만 둔다. */
 function isHttpUrl(url: string): boolean {
   return /^https?:\/\//i.test(url)
 }
 
-/** 읽기 화면(시안 read.html). 요약과 사용자 입력은 글자로만 그리고, 정제된 본문(contentHtml)만 HTML로 넣는다(PRD 5.3). 삭제는 Task 080, 본문 직접 넣기는 Task 111에서 붙인다. */
+/** 읽기 화면(시안 read.html). 요약과 사용자 입력은 글자로만 그리고, 정제된 본문(contentHtml)만 HTML로 넣는다(PRD 5.3). 삭제는 Task 080에서 붙인다. */
 export function ReadPage() {
   const user = useCurrentUser()
   const loaderData = useLoaderData() as ReadLoaderData
@@ -67,6 +71,20 @@ function ArticleView({ article, canChange }: ArticleViewProps) {
   const readLabel = isRead ? '읽음' : '안 읽음'
   const title = article.title ?? article.originalUrl // 수집 전·실패로 제목이 없으면 원래 URL을 보인다
   const summary = buildSummaryView(article)
+  const aiLocked = article.summaryStatus === 'PROCESSING'
+  const [manualOpen, setManualOpen] = useState(false)
+  const openerRef = useRef<HTMLElement | null>(null) // 상자를 연 버튼(닫을 때 포커스를 돌려준다)
+
+  function openManualBox(opener: HTMLElement) {
+    openerRef.current = opener
+    setManualOpen(true)
+  }
+
+  function closeManualBox() {
+    setManualOpen(false)
+    // 저장 성공으로 버튼이 사라졌으면(수집 실패 → 완료) 돌려줄 곳이 없다
+    if (openerRef.current?.isConnected) openerRef.current.focus()
+  }
 
   return (
     <>
@@ -162,6 +180,13 @@ function ArticleView({ article, canChange }: ArticleViewProps) {
                 <strong>본문을 수집하지 못했습니다</strong>
               </div>
               <p>정적 HTML에서 본문을 찾을 수 없거나 페이지 응답을 읽지 못해 본문과 요약을 만들 수 없습니다. 위 원문 링크에서 직접 확인할 수 있습니다.</p>
+              {canChange && (
+                <div className="notice-actions">
+                  <button type="button" className="btn btn-primary" onClick={(event) => openManualBox(event.currentTarget)}>
+                    본문 직접 넣기
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             // contentHtml은 서버가 Jsoup Safelist로 정제한 결과만 온다(PRD 5.3). 요약·제목 등 다른 값은 절대 여기에 넣지 않는다
@@ -173,6 +198,28 @@ function ArticleView({ article, canChange }: ArticleViewProps) {
           <div className="notice notice--warn">
             <p>본문이 길어 앞부분 일부만 저장했습니다. 전체 내용은 위 원문 링크에서 확인할 수 있습니다.</p>
           </div>
+        )}
+
+        {/* 본문 다시 넣기 링크: 수집이 끝난 글에서 관리자·회원에게만. AI가 요약하는 중이면 잠근다(서버도 409로 막는다). 요약 대기는 잠그지 않는다 */}
+        {canChange && article.extractStatus === 'COMPLETED' && (
+          <p className="form-help" title={aiLocked ? AI_LOCK_MESSAGE : undefined}>
+            본문이 원문과 다른가요?{' '}
+            <button
+              type="button"
+              className="btn btn-link"
+              disabled={aiLocked}
+              aria-describedby={aiLocked ? 'manual-lock-note' : undefined}
+              onClick={(event) => openManualBox(event.currentTarget)}
+            >
+              본문 다시 넣기
+            </button>
+            {/* 마우스 없는 환경(휴대폰·키보드)에서도 보이도록 같은 문장을 글자로도 둔다 */}
+            {aiLocked && <span id="manual-lock-note">{AI_LOCK_MESSAGE}</span>}
+          </p>
+        )}
+
+        {canChange && manualOpen && (
+          <ManualContentBox hasContent={article.extractStatus === 'COMPLETED'} onClose={closeManualBox} />
         )}
       </article>
     </>

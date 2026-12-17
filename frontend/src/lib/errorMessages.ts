@@ -18,7 +18,7 @@ const MESSAGES: Record<string, string> = {
   MEMBER_NOT_FOUND: '회원을 찾을 수 없습니다. 목록을 새로 불러와 확인해 주세요.',
   USERNAME_ALREADY_EXISTS: '이미 사용 중인 아이디입니다. 다른 아이디를 입력해 주세요.',
   INVALID_MEMBER_STATUS: '현재 상태에서는 할 수 없는 작업입니다. 목록을 새로 불러와 확인해 주세요.',
-  ARTICLE_CONTENT_LOCKED: '해당 글은 수집 중이거나 AI가 작업 중에 있어 수정이 불가능합니다.',
+  ARTICLE_CONTENT_LOCKED: '해당 글은 AI가 작업 중에 있어 수정이 불가능합니다.', // SCREENS 6.3. 수집 중 글에는 버튼을 두지 않는다
   LOGIN_RATE_LIMITED: '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.',
   SIGNUP_TEMPORARILY_UNAVAILABLE: '지금은 가입 신청을 받을 수 없습니다. 잠시 뒤 다시 시도해 주세요.',
   NETWORK_ERROR: '서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',

@@ -1,5 +1,5 @@
 import { apiRequest } from './client'
-import type { ArticleDetail, ArticleListData, ReadStatus } from './types'
+import type { ArticleDetail, ArticleListData, ManualContentRequest, ReadStatus } from './types'
 
 export interface ArticleListParams {
   q?: string // 제목·출처 검색어(최대 100자)
@@ -30,6 +30,14 @@ export async function setArticleRead(articleId: string, isRead: boolean): Promis
   await apiRequest<{ id: number; isRead: boolean }>(`/api/articles/${encodeURIComponent(articleId)}/read`, {
     method: 'PATCH',
     body: { isRead },
+  })
+}
+
+/** 본문을 직접 넣는다(API.md 22번). 응답은 글 상세(9번)와 같지만 화면은 loader 재조회로 갱신하므로 쓰지 않는다. */
+export async function saveManualContent(articleId: string, request: ManualContentRequest): Promise<void> {
+  await apiRequest<ArticleDetail>(`/api/articles/${encodeURIComponent(articleId)}/content`, {
+    method: 'PUT',
+    body: request,
   })
 }
 
