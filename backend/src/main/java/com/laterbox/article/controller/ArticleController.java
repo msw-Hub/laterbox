@@ -64,17 +64,19 @@ public class ArticleController {
      * 잘못된 page·size는 400이다: 숫자가 아니면 형식 오류, 범위 밖이면 제약 위반(Spring 기본 Pageable은 조용히 고쳐서 쓰지 않는다).
      * q는 제목·출처 검색어다. @Size를 붙이지 않고 서비스에서 앞뒤 공백을 지운 뒤 길이를 잰다(지우면 100자인 값이 400이 되지 않게).
      * readStatus는 ALL(기본)·UNREAD·READ이고 다른 값은 400이다.
-     * 아직 받지 않는 파라미터: tag(태그 필터, Task 067). 지금은 보내도 무시된다.
+     * tag는 AI 태그 하나의 정확 일치 필터다(Task 067). q처럼 서비스에서 다듬은 뒤 길이를 잰다.
      */
     @GetMapping
     public CommonResponse<ArticleListResponse> findArticles(
             @AuthenticationPrincipal LoginUser loginUser,
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "ALL") ReadStatus readStatus,
+            @RequestParam(required = false) String tag,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "페이지는 0 이상이어야 합니다.") int page,
             @RequestParam(defaultValue = "20") @Min(value = 1, message = "페이지 크기는 1에서 50 사이여야 합니다.")
             @Max(value = 50, message = "페이지 크기는 1에서 50 사이여야 합니다.") int size) {
-        return CommonResponse.of(articleQueryService.findMyArticles(loginUser.userId(), q, readStatus, page, size));
+        return CommonResponse.of(
+                articleQueryService.findMyArticles(loginUser.userId(), q, readStatus, tag, page, size));
     }
 
     /** 내 글 하나를 읽는다. 사용자 ID는 세션에서만 얻는다. */

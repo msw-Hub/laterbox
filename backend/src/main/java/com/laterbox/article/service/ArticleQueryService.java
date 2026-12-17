@@ -21,7 +21,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -34,6 +36,7 @@ import java.util.Optional;
 public class ArticleQueryService {
 
     private static final int MAX_KEYWORD_LENGTH = 100; // PRD 6.2
+    private static final int MAX_TAG_LENGTH = 30;      // PRD 6.3, article_tags.name 길이(글자 수)
 
     private final ArticleRepository articleRepository;
     private final ArticleListRepository articleListRepository;
@@ -42,23 +45,52 @@ public class ArticleQueryService {
 
     /**
      * 로그인한 사용자의 글 목록 한 페이지(PRD FR-06, FR-08, 6.2, Task 060·062). 조건에 사용자 ID를 넣고 삭제한 글은 뺀다.
-     * keyword는 제목·출처 검색어이며 없거나 공백뿐이면 전체를 본다. readStatus는 읽음 필터이고 검색과 함께 걸린다.
+     * keyword는 제목·출처 검색어, tag는 정확히 일치해야 하는 AI 태그 하나이며 없거나 공백뿐이면 거르지 않는다.
+     * readStatus는 읽음 필터이고 세 조건은 모두 함께 걸린다.
      */
-    public ArticleListResponse findMyArticles(Long userId, String keyword, ReadStatus readStatus, int page, int size) {
-        // 1. 검색어를 다듬고 길이를 확인한 뒤 LIKE 무늬로 바꾼다
+    public ArticleListResponse findMyArticles(Long userId, String keyword, ReadStatus readStatus, String tag,
+                                              int page, int size) {
+        // 1. 검색어와 태그를 다듬고 확인한다. 검색어는 LIKE 무늬로 바꾼다
         String pattern = toPattern(keyword);
+        String tagName = toTagName(tag);
 
         // 2. 한 페이지를 가져온다. offset은 long으로 계산해 큰 page에서 넘치지 않게 한다
         long offset = (long) page * size;
-        List<ArticleSummaryResponse> items = articleListRepository.findPage(userId, pattern, readStatus, size, offset);
+        List<ArticleSummaryResponse> items =
+                articleListRepository.findPage(userId, pattern, readStatus, tagName, size, offset);
 
-        // 3. 전체 개수를 센다. 검색이나 읽음 필터를 걸었을 때만 조건에 맞는 개수를 따로 센다
-        long unfilteredTotal = articleListRepository.count(userId, null, ReadStatus.ALL);
+        // 3. 그 페이지의 AI 요약 글에 태그를 채운다
+        items = attachTags(items);
+
+        // 4. 전체 개수를 센다. 조건을 하나라도 걸었을 때만 조건에 맞는 개수를 따로 센다
+        long unfilteredTotal = articleListRepository.count(userId, null, ReadStatus.ALL, null);
         long total = unfilteredTotal;
-        if (pattern != null || readStatus != ReadStatus.ALL) {
-            total = articleListRepository.count(userId, pattern, readStatus);
+        if (pattern != null || readStatus != ReadStatus.ALL || tagName != null) {
+            total = articleListRepository.count(userId, pattern, readStatus, tagName);
         }
         return ArticleListResponse.of(items, page, size, total, unfilteredTotal);
+    }
+
+    // 페이지의 글 ID를 모아 태그를 한 번의 조회로 읽는다(글마다 조회하지 않는다)
+    private List<ArticleSummaryResponse> attachTags(List<ArticleSummaryResponse> items) {
+        // 1. AI 요약 글만 태그가 있다. 다시 요약을 기다리는 글에 남은 옛 태그는 읽지 않는다
+        List<Long> summarizedIds = new ArrayList<>();
+        for (ArticleSummaryResponse item : items) {
+            if (item.hasAiSummary()) {
+                summarizedIds.add(item.id());
+            }
+        }
+        if (summarizedIds.isEmpty()) {
+            return items;
+        }
+
+        // 2. 한 번에 읽어 글마다 나눠 담는다. 순서는 목록 순서 그대로다
+        Map<Long, List<String>> tagsByArticle = articleSummaryRepository.findTagNamesByArticleIds(summarizedIds);
+        List<ArticleSummaryResponse> result = new ArrayList<>();
+        for (ArticleSummaryResponse item : items) {
+            result.add(item.withTags(tagsByArticle.getOrDefault(item.id(), List.of())));
+        }
+        return result;
     }
 
     // 검색어를 LIKE 무늬로 바꾼다. 검색하지 않으면 null이다. 길이는 앞뒤 공백을 지운 뒤 잰다(D4)
@@ -68,18 +100,34 @@ public class ArticleQueryService {
             return null;
         }
         if (normalized.length() > MAX_KEYWORD_LENGTH) {
-            throw invalidKeyword("검색어는 100자 이하로 입력해 주세요.");
+            throw invalidInput("q", "검색어는 100자 이하로 입력해 주세요.");
         }
         // PostgreSQL은 NUL 글자를 담지 못해 그대로 넘기면 500이 된다
         if (normalized.indexOf('\u0000') >= 0) {
-            throw invalidKeyword("검색어에 사용할 수 없는 문자가 있습니다.");
+            throw invalidInput("q", "검색어에 사용할 수 없는 문자가 있습니다.");
         }
         return SearchKeyword.toLikePattern(normalized);
     }
 
-    private FieldBusinessException invalidKeyword(String message) {
-        return new FieldBusinessException(ErrorCode.VALIDATION_ERROR, "검색어 검증 실패",
-                new FieldErrorDetail("q", message));
+    // 태그를 검색어와 같은 방식으로 다듬는다. 거르지 않으면 null이다.
+    // 길이는 저장할 때(SummaryAnswer)와 같이 코드 포인트로 센다. 그래야 저장된 태그는 모두 거를 수 있다
+    private String toTagName(String tag) {
+        String normalized = SearchKeyword.normalize(tag);
+        if (normalized == null) {
+            return null;
+        }
+        if (normalized.codePointCount(0, normalized.length()) > MAX_TAG_LENGTH) {
+            throw invalidInput("tag", "태그는 30자 이하로 입력해 주세요.");
+        }
+        if (normalized.indexOf('\u0000') >= 0) {
+            throw invalidInput("tag", "태그에 사용할 수 없는 문자가 있습니다.");
+        }
+        return normalized;
+    }
+
+    private FieldBusinessException invalidInput(String field, String message) {
+        return new FieldBusinessException(ErrorCode.VALIDATION_ERROR, "목록 조건 검증 실패: " + field,
+                new FieldErrorDetail(field, message));
     }
 
     /**
