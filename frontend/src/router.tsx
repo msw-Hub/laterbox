@@ -1,11 +1,13 @@
 import { createBrowserRouter, redirect } from 'react-router'
 import type { LoaderFunctionArgs, ShouldRevalidateFunctionArgs } from 'react-router'
-import { fetchCurrentUser, logout } from './api/auth'
+import { fetchCurrentUser } from './api/auth'
 import { ensureCsrf } from './api/client'
+import { logoutAction } from './components/logoutAction'
 import { RootError, RootLayout, RootLoading } from './components/RootLayout'
 import { AdminPage } from './pages/admin/AdminPage'
 import { ListPage } from './pages/list/ListPage'
 import { LoginPage } from './pages/login/LoginPage'
+import { loginAction } from './pages/login/loginAction'
 import { ReadPage } from './pages/read/ReadPage'
 import { SignupPage } from './pages/signup/SignupPage'
 
@@ -37,11 +39,6 @@ function shouldRevalidateRoot({ formMethod, currentUrl, nextUrl }: ShouldRevalid
   return wasPublic !== willBePublic
 }
 
-/** 로그아웃 요청을 처리하고 로그인 화면으로 보낸다(사용자가 직접 한 것이라 만료 안내를 붙이지 않는다). */
-async function logoutAction() {
-  await logout()
-  return redirect('/login')
-}
 
 export const router = createBrowserRouter([
   {
@@ -52,7 +49,7 @@ export const router = createBrowserRouter([
     loader: rootLoader,
     shouldRevalidate: shouldRevalidateRoot,
     children: [
-      { path: 'login', Component: LoginPage },
+      { path: 'login', Component: LoginPage, action: loginAction },
       { path: 'signup', Component: SignupPage },
       // 주소창에서 /logout을 GET으로 열면 빈 화면 대신 목록으로 보낸다(로그아웃은 POST로만 한다)
       { path: 'logout', action: logoutAction, loader: () => redirect('/'), Component: RootLoading },

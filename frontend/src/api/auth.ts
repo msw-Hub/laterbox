@@ -21,3 +21,21 @@ export async function logout(): Promise<void> {
   }
   await refreshCsrf()
 }
+
+/** 아이디·비밀번호로 로그인하고 새 CSRF 토큰을 받는다(로그인이 기존 토큰을 지우므로, API.md 2장). 실패는 ApiError로 던진다. */
+export async function login(username: string, password: string): Promise<CurrentUser> {
+  const { data } = await apiRequest<CurrentUser>('/api/auth/login', {
+    method: 'POST',
+    body: { username, password },
+    allowUnauthorized: true, // 401 INVALID_CREDENTIALS는 로그인 실패 안내로 보여 준다
+  })
+  await refreshCsrf()
+  return data
+}
+
+/** 읽기 전용 데모 계정으로 로그인하고 새 CSRF 토큰을 받는다. */
+export async function demoLogin(): Promise<CurrentUser> {
+  const { data } = await apiRequest<CurrentUser>('/api/auth/demo', { method: 'POST', allowUnauthorized: true })
+  await refreshCsrf()
+  return data
+}
