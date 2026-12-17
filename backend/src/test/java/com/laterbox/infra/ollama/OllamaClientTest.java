@@ -105,7 +105,7 @@ class OllamaClientTest {
 
     private OllamaClient client(Duration timeout) {
         String baseUrl = "http://" + server.getHostName() + ":" + server.getPort();
-        return new OllamaClient(new OllamaProperties(baseUrl, "test-model", timeout, 8192, 512));
+        return new OllamaClient(new OllamaProperties(baseUrl, "test-model", timeout, 8192, 512, 4000));
     }
 
     private static List<ChatMessage> messages() {
