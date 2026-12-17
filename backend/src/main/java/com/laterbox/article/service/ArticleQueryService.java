@@ -3,9 +3,11 @@ package com.laterbox.article.service;
 import com.laterbox.article.domain.entity.Article;
 import com.laterbox.article.domain.entity.ArticleContent;
 import com.laterbox.article.domain.enums.ReadStatus;
+import com.laterbox.article.domain.enums.SummaryStatus;
 import com.laterbox.article.domain.repository.ArticleContentRepository;
 import com.laterbox.article.domain.repository.ArticleListRepository;
 import com.laterbox.article.domain.repository.ArticleRepository;
+import com.laterbox.article.domain.repository.ArticleSummaryRepository;
 import com.laterbox.article.domain.rule.SearchKeyword;
 import com.laterbox.article.dto.response.ArticleDetailResponse;
 import com.laterbox.article.dto.response.ArticleListResponse;
@@ -15,6 +17,7 @@ import com.laterbox.global.error.ErrorCode;
 import com.laterbox.global.error.FieldBusinessException;
 import com.laterbox.global.error.FieldErrorDetail;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +27,7 @@ import java.util.Optional;
 /**
  * 글 조회. 다른 사용자의 글은 없는 글과 같은 404로 답한다(SEC-07).
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -34,6 +38,7 @@ public class ArticleQueryService {
     private final ArticleRepository articleRepository;
     private final ArticleListRepository articleListRepository;
     private final ArticleContentRepository articleContentRepository;
+    private final ArticleSummaryRepository articleSummaryRepository;
 
     /**
      * 로그인한 사용자의 글 목록 한 페이지(PRD FR-06, FR-08, 6.2, Task 060·062). 조건에 사용자 ID를 넣고 삭제한 글은 뺀다.
@@ -87,6 +92,19 @@ public class ArticleQueryService {
         }
         // 주인 확인을 마친 뒤 본문을 읽는다. 수집 전에는 행이 없다
         Optional<ArticleContent> content = articleContentRepository.findById(articleId);
-        return ArticleDetailResponse.from(found.get(), content.orElse(null));
+
+        // AI 요약과 태그는 요약이 끝난 글에서만 읽는다. 다시 요약을 기다리는 동안 남은 옛 값은 보여 주지 않는다
+        ArticleSummaryRepository.StoredSummary summary = null;
+        List<String> tags = List.of();
+        if (found.get().getSummaryStatus() == SummaryStatus.COMPLETED) {
+            summary = articleSummaryRepository.findSummary(articleId).orElse(null);
+            if (summary == null) {
+                // 상태를 읽은 직후 본문 직접 넣기가 요약을 지운 순간이다. 대체 요약으로 답한다
+                log.warn("요약 완료 상태인데 요약이 없음: articleId={}", articleId);
+            } else {
+                tags = articleSummaryRepository.findTagNames(articleId);
+            }
+        }
+        return ArticleDetailResponse.from(found.get(), content.orElse(null), summary, tags);
     }
 }

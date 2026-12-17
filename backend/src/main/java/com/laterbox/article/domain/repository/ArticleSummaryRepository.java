@@ -1,0 +1,107 @@
+package com.laterbox.article.domain.repository;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * AI 요약(article_summaries)과 태그(article_tags) SQL. 쓰기는 결과 반영이나 본문 직접 넣기의 트랜잭션 안에서 불린다.
+ * 스스로는 트랜잭션을 열지 않아 부르는 쪽의 트랜잭션에 참여한다.
+ */
+@Repository
+@RequiredArgsConstructor
+public class ArticleSummaryRepository {
+
+    private final JdbcClient jdbcClient;
+
+    /** 화면에 보여 줄 저장된 요약. partial은 본문 앞부분 기반인지다. */
+    public record StoredSummary(String line1, String line2, String line3, boolean partial) {
+    }
+
+    /** 요약을 저장한다. 이미 있으면 모든 값을 덮어쓴다(요약한 시각 포함). */
+    public void upsertSummary(Long articleId, List<String> lines, boolean partial, String model,
+                              int promptTokens, int outputTokens, long durationMs, Instant now) {
+        jdbcClient.sql("""
+                        INSERT INTO article_summaries (article_id, line1, line2, line3, is_partial, model,
+                                                       prompt_tokens, output_tokens, duration_ms, created_at)
+                        VALUES (:articleId, :line1, :line2, :line3, :partial, :model,
+                                :promptTokens, :outputTokens, :durationMs, :now)
+                        ON CONFLICT (article_id) DO UPDATE
+                           SET line1 = EXCLUDED.line1, line2 = EXCLUDED.line2, line3 = EXCLUDED.line3,
+                               is_partial = EXCLUDED.is_partial, model = EXCLUDED.model,
+                               prompt_tokens = EXCLUDED.prompt_tokens, output_tokens = EXCLUDED.output_tokens,
+                               duration_ms = EXCLUDED.duration_ms, created_at = EXCLUDED.created_at
+                        """)
+                .param("articleId", articleId)
+                .param("line1", lines.get(0))
+                .param("line2", lines.get(1))
+                .param("line3", lines.get(2))
+                .param("partial", partial)
+                .param("model", model)
+                .param("promptTokens", promptTokens)
+                .param("outputTokens", outputTokens)
+                .param("durationMs", durationMs)
+                .param("now", Timestamp.from(now))
+                .update();
+    }
+
+    /** 태그 하나를 넣는다. position은 1부터다. */
+    public void insertTag(Long articleId, int position, String name) {
+        jdbcClient.sql("INSERT INTO article_tags (article_id, position, name) VALUES (:articleId, :position, :name)")
+                .param("articleId", articleId)
+                .param("position", position)
+                .param("name", name)
+                .update();
+    }
+
+    /** 그 글의 태그를 모두 지운다. */
+    public void deleteTags(Long articleId) {
+        jdbcClient.sql("DELETE FROM article_tags WHERE article_id = :articleId")
+                .param("articleId", articleId)
+                .update();
+    }
+
+    /** 그 글의 요약을 지운다. */
+    public void deleteSummary(Long articleId) {
+        jdbcClient.sql("DELETE FROM article_summaries WHERE article_id = :articleId")
+                .param("articleId", articleId)
+                .update();
+    }
+
+    /**
+     * 요약이 끝난 글의 상태를 PRD 4.2 표의 완료 행으로 바꾼다. 삭제된 글은 건드리지 않으며, 바꾼 건수를 돌려준다.
+     */
+    public int markSummarized(Long articleId, Instant now) {
+        return jdbcClient.sql("""
+                        UPDATE articles SET extract_status = 'COMPLETED', summary_status = 'COMPLETED', updated_at = :now
+                         WHERE id = :articleId AND deleted_at IS NULL
+                        """)
+                .param("articleId", articleId)
+                .param("now", Timestamp.from(now))
+                .update();
+    }
+
+    /** 저장된 요약. 없으면 빈 값이다. 주인 확인은 부르는 쪽이 먼저 한다. */
+    public Optional<StoredSummary> findSummary(Long articleId) {
+        return jdbcClient.sql("""
+                        SELECT line1, line2, line3, is_partial FROM article_summaries WHERE article_id = :articleId
+                        """)
+                .param("articleId", articleId)
+                .query((rs, rowNum) -> new StoredSummary(rs.getString("line1"), rs.getString("line2"),
+                        rs.getString("line3"), rs.getBoolean("is_partial")))
+                .optional();
+    }
+
+    /** 태그 이름을 position 순서로 돌려준다. 주인 확인은 부르는 쪽이 먼저 한다. */
+    public List<String> findTagNames(Long articleId) {
+        return jdbcClient.sql("SELECT name FROM article_tags WHERE article_id = :articleId ORDER BY position")
+                .param("articleId", articleId)
+                .query(String.class)
+                .list();
+    }
+}

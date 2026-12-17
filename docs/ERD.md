@@ -139,6 +139,8 @@ API의 `summaryType`은 저장하지 않고 계산한다. `summary_status`가 `C
 | `ck_article_contents_source` | 본문 출처는 `AUTO`(자동 수집)와 `MANUAL`(직접 넣기)만 허용한다. 기본값 `'AUTO'`는 남겨 두고, 자동 수집 INSERT는 `'AUTO'`를 명시하며 직접 넣기만 `'MANUAL'`로 덮어쓴다(V7) | PRD FR-18, Task 111 |
 | `ck_jobs_processing_owner` | `PROCESSING` 작업에는 `worker_id`, `lock_token`, `lease_until`이 반드시 있다 | PRD 4.3 |
 | `ux_article_tags_article_name` | `(article_id, name)` 유니크. 한 글에 같은 태그가 두 번 저장되지 않는다 | PRD 6.3 |
+| `ck_article_tags_position`, `ck_article_tags_name` | 태그 위치는 1~5(글마다 최대 5개), 이름은 공백만일 수 없다 | PRD 6.3 |
+| `article_summaries`의 CHECK | `prompt_tokens`, `output_tokens`, `duration_ms`는 0 이상이다(V8) | Task 067 |
 | 상태·종류 컬럼의 CHECK | `docs/API.md` 5.1의 값만 허용한다. 아래 두 컬럼은 허용 값이 다르다 | API 5.1 |
 | `articles.fallback_type`의 CHECK | `META_DESCRIPTION`, `EXCERPT`, `NONE`만 허용한다. `AI`는 저장하지 않고 계산한다 | API 5.1 |
 | `jobs.error_type`의 CHECK | PRD 4.6의 15종을 모두 허용한다(글 삭제로 취소된 `CANCELLED_BY_DELETE` 포함). 오류가 없으면 `NULL` | PRD 4.6 |
