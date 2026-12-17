@@ -12,6 +12,7 @@ import { loginAction } from './pages/login/loginAction'
 import { ReadPage } from './pages/read/ReadPage'
 import { readAction, readLoader } from './pages/read/readData'
 import { SignupPage } from './pages/signup/SignupPage'
+import { signupAction } from './pages/signup/signupAction'
 
 // 로그인하지 않아도 볼 수 있는 화면
 const PUBLIC_PATHS = ['/login', '/signup']
@@ -55,7 +56,7 @@ export const router = createBrowserRouter([
     shouldRevalidate: shouldRevalidateRoot,
     children: [
       { path: 'login', Component: LoginPage, action: loginAction },
-      { path: 'signup', Component: SignupPage },
+      { path: 'signup', Component: SignupPage, action: signupAction },
       // 주소창에서 /logout을 GET으로 열면 빈 화면 대신 목록으로 보낸다(로그아웃은 POST로만 한다)
       { path: 'logout', action: logoutAction, loader: () => redirect('/'), Component: RootLoading },
       { index: true, Component: ListPage, loader: listLoader, action: listAction },

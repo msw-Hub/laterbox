@@ -20,7 +20,7 @@ const MESSAGES: Record<string, string> = {
   INVALID_MEMBER_STATUS: '현재 상태에서는 할 수 없는 작업입니다. 목록을 새로 불러와 확인해 주세요.',
   ARTICLE_CONTENT_LOCKED: '해당 글은 AI가 작업 중에 있어 수정이 불가능합니다.', // SCREENS 6.3. 수집 중 글에는 버튼을 두지 않는다
   LOGIN_RATE_LIMITED: '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.',
-  SIGNUP_TEMPORARILY_UNAVAILABLE: '지금은 가입 신청을 받을 수 없습니다. 잠시 뒤 다시 시도해 주세요.',
+  SIGNUP_TEMPORARILY_UNAVAILABLE: '지금은 가입 신청이 많아 잠시 받지 않고 있습니다. 잠시 후 다시 시도해 주세요.',
   NETWORK_ERROR: '서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',
   INTERNAL_SERVER_ERROR: '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.',
 }
