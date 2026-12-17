@@ -54,6 +54,8 @@ erDiagram
         text line1
         text line2
         text line3
+        text line4 "없을 수 있음"
+        text line5 "없을 수 있음"
         boolean is_partial "앞부분 기반 요약인지"
         varchar model "사용한 모델"
         int prompt_tokens "입력 토큰 수"

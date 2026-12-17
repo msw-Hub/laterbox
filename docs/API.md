@@ -498,7 +498,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 | `summaryStatus` | string | 아니오 | `WAITING` / `PENDING` / `PROCESSING` / `COMPLETED` / `FAILED` / `NOT_AVAILABLE` |
 | `summaryType` | string | 아니오 | `AI` / `META_DESCRIPTION` / `EXCERPT` / `NONE`. 수집이 끝나지 않았거나 실패한 글도 `NONE`이므로, 화면은 `extractStatus`가 `COMPLETED`일 때만 요약 종류를 보여 준다(FR-06) |
 | `summaryPartial` | boolean | 아니오 | 본문 앞부분 기반 AI 요약 여부 (`true`이면 화면에 "앞부분 기반 요약" 표시) |
-| `summaryLines` | string[] | 아니오 | AI 요약 핵심 3줄(일반 텍스트). `summaryType`이 `AI`가 아니면 빈 배열 `[]` |
+| `summaryLines` | string[] | 아니오 | AI 요약 3~5문장(일반 텍스트). `summaryType`이 `AI`가 아니면 빈 배열 `[]` |
 | `fallbackSummary` | string | 예 | 대체 요약(일반 텍스트, 메타 설명 또는 본문 발췌). 없으면 `null`이고 안내 문구는 화면이 정한다 |
 | `tags` | string[] | 아니오 | AI 요약 완료 글의 키워드 전체(최대 5개, 30자를 넘는 키워드는 제외되므로 0개일 수 있음), 그 외 빈 배열 `[]` |
 | `contentHtml` | string | 예 | Jsoup Safelist로 정제된 본문 HTML (이미지 없음, 수집 전·실패 시 `null`) |

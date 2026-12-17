@@ -198,7 +198,7 @@ function ArticleView({ article, canChange }: ArticleViewProps) {
                 <span className="status-pill status-pill--error">수집 실패</span>
                 <strong>본문을 수집하지 못했습니다</strong>
               </div>
-              <p>정적 HTML에서 본문을 찾을 수 없거나 페이지 응답을 읽지 못해 본문과 요약을 만들 수 없습니다. 위 원문 링크에서 직접 확인할 수 있습니다.</p>
+              <p>정적 HTML에서 본문을 찾을 수 없거나 페이지 응답을 읽지 못해 본문과 요약을 만들 수 없습니다. 위 원문 링크에서 본문을 복사해 ‘본문 직접 넣기’로 넣으면 본문과 요약을 만들 수 있습니다.</p>
               {canChange && (
                 <div className="notice-actions">
                   <button type="button" className="btn btn-primary" onClick={(event) => openManualBox(event.currentTarget)}>

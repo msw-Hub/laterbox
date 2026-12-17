@@ -25,7 +25,7 @@ public record ArticleDetailResponse(
         SummaryStatus summaryStatus,
         String summaryType,          // AI, META_DESCRIPTION, EXCERPT, NONE
         boolean summaryPartial,      // 본문 앞부분 기반 AI 요약 여부
-        List<String> summaryLines,   // AI 요약 3줄. AI 요약이 아니면 빈 목록
+        List<String> summaryLines,   // AI 요약 3~5문장. AI 요약이 아니면 빈 목록
         String fallbackSummary,      // 대체 요약(일반 텍스트). 없으면 null
         List<String> tags,           // 키워드(position 순). AI 요약이 아니면 빈 목록
         String contentHtml,          // 정제 본문. 수집 전·실패 시 null
@@ -46,7 +46,7 @@ public record ArticleDetailResponse(
         if (article.getSummaryStatus() == SummaryStatus.COMPLETED && summary != null) {
             summaryType = "AI";
             summaryPartial = summary.partial();
-            summaryLines = List.of(summary.line1(), summary.line2(), summary.line3());
+            summaryLines = summary.lines();
             summaryTags = tags;
         }
 

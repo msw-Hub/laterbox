@@ -34,6 +34,7 @@ class SummaryAnswerTest {
             "{\"lines\":[\"1\",\"2\"],\"keywords\":[\"a\",\"b\",\"c\"]}",
             "{\"lines\":[\"1\",\" \",\"3\"],\"keywords\":[\"a\",\"b\",\"c\"]}",
             "{\"lines\":[\"1\",\"2\",3],\"keywords\":[\"a\",\"b\",\"c\"]}",
+            "{\"lines\":[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\"],\"keywords\":[\"a\",\"b\",\"c\"]}",
             "{\"lines\":[\"1\",\"2\",\"3\"],\"keywords\":[\"a\"]}"
     })
     void rejectsInvalidShape(String content) {

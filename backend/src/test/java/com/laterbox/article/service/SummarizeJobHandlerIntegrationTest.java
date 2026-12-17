@@ -108,7 +108,7 @@ class SummarizeJobHandlerIntegrationTest extends IntegrationTestSupport {
         Member member = newMember();
         long articleId = insertArticle(member.id(), "PENDING");
         long jobId = insertJob(articleId);
-        enqueueAnswer(List.of("<script>alert(1)</script>", "[링크](https://evil.example)", "셋째 줄"),
+        enqueueAnswer(List.of("<script>alert(1)</script>", "[링크](https://evil.example)", "셋째 줄", "넷째 줄", "다섯째 줄"),
                 List.of("<b>태그</b>", "Java", "큐"));
 
         // when
@@ -129,7 +129,8 @@ class SummarizeJobHandlerIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.summaryType").value("AI"))
                 .andExpect(jsonPath("$.data.summaryPartial").value(true))
                 .andExpect(jsonPath("$.data.summaryLines",
-                        contains("<script>alert(1)</script>", "[링크](https://evil.example)", "셋째 줄")))
+                        contains("<script>alert(1)</script>", "[링크](https://evil.example)", "셋째 줄",
+                                "넷째 줄", "다섯째 줄")))
                 .andExpect(jsonPath("$.data.tags", contains("<b>태그</b>", "Java", "큐")));
     }
 
@@ -255,6 +256,8 @@ class SummarizeJobHandlerIntegrationTest extends IntegrationTestSupport {
         long articleId = insertArticle(member.id(), "PENDING");
         insertJob(articleId);
         insertOldSummary(articleId);
+        jdbcClient.sql("UPDATE article_summaries SET line4 = '옛 넷째' WHERE article_id = :id")
+                .param("id", articleId).update(); // 3문장으로 다시 요약하면 옛 넷째 문장이 남으면 안 된다
         // 쓸 수 있는 태그가 하나도 없는 답(모두 30자 초과)
         enqueueAnswer(List.of("새 첫째", "새 둘째", "새 셋째"),
                 List.of("가".repeat(31), "나".repeat(31), "다".repeat(31)));
@@ -343,7 +346,7 @@ class SummarizeJobHandlerIntegrationTest extends IntegrationTestSupport {
 
     private void useHandlerWithTimeout(Duration timeout) {
         String baseUrl = "http://" + server.getHostName() + ":" + server.getPort();
-        OllamaProperties properties = new OllamaProperties(baseUrl, "test-model", timeout, 8192, 512, MAX_INPUT_CHARS);
+        OllamaProperties properties = new OllamaProperties(baseUrl, "test-model", timeout, 8192, 512, MAX_INPUT_CHARS, 0.2);
         handler = new SummarizeJobHandler(articleRepository, articleContentRepository, articleSummaryRepository,
                 new OllamaClient(properties), properties, testClock);
         DefaultListableBeanFactory beanFactory = new DefaultListableBeanFactory();

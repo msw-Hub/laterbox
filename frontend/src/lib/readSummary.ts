@@ -41,7 +41,7 @@ export function buildSummaryView(article: ArticleDetail): SummaryView | null {
       : 'AI 요약이 완료되기 전까지 대체 요약을 먼저 보여 줍니다.'
   } else if (summaryStatus === 'PROCESSING') {
     badge = { label: 'AI 요약 중', tone: 'active' }
-    note = 'AI 요약이 끝나면 이 자리에 핵심 3줄이 표시됩니다.'
+    note = 'AI 요약이 끝나면 이 자리에 핵심 요약이 표시됩니다.'
   } else if (isAi && summaryPartial) {
     badge = { label: '앞부분 기반 요약', tone: 'warn' }
     note = '본문이 길어 앞부분을 입력으로 만든 요약입니다.'

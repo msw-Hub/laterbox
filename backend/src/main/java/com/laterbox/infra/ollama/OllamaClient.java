@@ -53,7 +53,7 @@ public class OllamaClient {
     /** 말 목록을 보내고 정한 모양(format)의 답을 받는다. 실패하면 {@link OllamaException}을 던진다. */
     public ChatResult chat(List<ChatMessage> messages, Map<String, Object> format) {
         ChatRequest request = new ChatRequest(properties.model(), messages, false, false, format,
-                new ChatRequest.Options(properties.numCtx(), properties.numPredict()));
+                new ChatRequest.Options(properties.numCtx(), properties.numPredict(), properties.temperature()));
 
         // 1. 요청을 보내고 답을 다 받는다
         long startedAt = System.nanoTime();

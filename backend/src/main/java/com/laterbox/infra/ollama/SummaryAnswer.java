@@ -13,12 +13,13 @@ import java.util.Map;
 /**
  * 모델의 답을 검사해 저장할 수 있는 값으로 만든다(PRD 6.3). 값은 글자로만 쓰고 어떤 동작에도 쓰지 않는다(5.4).
  *
- * @param lines    핵심 3줄
+ * @param lines    핵심 요약 3~5문장
  * @param keywords 태그로 저장할 키워드(0~5개). 30자를 넘는 것과 중복은 빠진다
  */
 public record SummaryAnswer(List<String> lines, List<String> keywords) {
 
-    private static final int LINE_COUNT = 3;
+    private static final int MIN_LINES = 3;
+    private static final int MAX_LINES = 5;
     private static final int MIN_KEYWORDS = 3;
     private static final int MAX_KEYWORDS = 5;
     private static final int MAX_KEYWORD_LENGTH = 30; // article_tags.name 길이(글자 수)
@@ -39,9 +40,9 @@ public record SummaryAnswer(List<String> lines, List<String> keywords) {
             throw invalid("AI 답이 JSON이 아닙니다");
         }
 
-        // 3. 줄은 정확히 3개이고 모두 글자가 있어야 한다
+        // 3. 요약 문장은 3~5개이고 모두 글자가 있어야 한다
         List<String> lines = strings(root.get("lines"));
-        if (lines.size() != LINE_COUNT || lines.stream().anyMatch(String::isEmpty)) {
+        if (lines.size() < MIN_LINES || lines.size() > MAX_LINES || lines.stream().anyMatch(String::isEmpty)) {
             throw invalid("AI 답의 요약 줄이 형식에 맞지 않습니다");
         }
 

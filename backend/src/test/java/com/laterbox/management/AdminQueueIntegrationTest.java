@@ -362,7 +362,7 @@ class AdminQueueIntegrationTest extends IntegrationTestSupport {
     private JobWorker summaryWorker(JobClaimService claimService, MockWebServer server) {
         String baseUrl = "http://" + server.getHostName() + ":" + server.getPort();
         OllamaProperties properties = new OllamaProperties(baseUrl, "test-model", Duration.ofSeconds(10),
-                8192, 512, 1000);
+                8192, 512, 1000, 0.2);
         SummarizeJobHandler handler = new SummarizeJobHandler(articleRepository, articleContentRepository,
                 articleSummaryRepository, new OllamaClient(properties), properties, testClock);
         DefaultListableBeanFactory beanFactory = new DefaultListableBeanFactory();
