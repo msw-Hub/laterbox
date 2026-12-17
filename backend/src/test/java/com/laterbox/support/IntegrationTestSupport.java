@@ -1,8 +1,11 @@
 package com.laterbox.support;
 
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * 통합 테스트의 공통 부모. 같은 설정을 쓰는 테스트가 스프링 컨텍스트와 DB 컨테이너를 함께 쓰게 해 느려지지 않게 한다.
@@ -27,4 +30,13 @@ public abstract class IntegrationTestSupport {
 
     public static final String ADMIN_USERNAME = "owner";            // 테스트용 관리자 아이디
     public static final String ADMIN_PASSWORD = "test-admin-pass-1"; // 테스트용 관리자 비밀번호
+
+    @Autowired
+    private JdbcClient supportJdbcClient;
+
+    // 테스트들이 DB와 시계를 함께 쓰므로, 앞 테스트가 연 회로 차단이 다음 테스트의 요약 가져오기를 막지 않게 비운다
+    @BeforeEach
+    void closeCircuitBreakers() {
+        supportJdbcClient.sql("DELETE FROM circuit_breakers").update();
+    }
 }

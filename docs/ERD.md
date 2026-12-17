@@ -133,6 +133,7 @@ API의 `summaryType`은 저장하지 않고 계산한다. `summary_status`가 `C
 | `users.username` 유니크 | 같은 아이디로 두 번 가입할 수 없다 | FR-14 |
 | `ux_articles_user_url_active` | `(user_id, normalized_url) WHERE deleted_at IS NULL` 유니크. 같은 글을 두 번 저장할 수 없고, 삭제한 뒤에는 다시 저장할 수 있다 | PRD 6.1 |
 | `ux_jobs_article_type_active` | `(article_id, job_type) WHERE status IN ('PENDING','PROCESSING')` 유니크. 한 글에 같은 작업이 동시에 두 개 생기지 않는다 | PRD 4.3 |
+| `circuit_breakers` PK | `name`. 차단은 `INSERT ... ON CONFLICT DO UPDATE` 한 문장으로 열고, 이미 열려 있으면 더 늦은 끝 시각(`GREATEST`)을 남긴다 | PRD 4.5 |
 | `daily_save_counts` PK | `(user_id, day)` | PRD 6.2 |
 | `request_limits` PK | `(limit_type, limit_key)`. 횟수는 `INSERT ... ON CONFLICT DO UPDATE` 한 문장으로 올려 동시에 실패해도 빠지지 않는다 | SEC-02, SEC-10 |
 | `ck_articles_status_pair` | 추출 상태와 요약 상태는 PRD 4.2 표의 7가지 조합만 허용한다 | PRD 4.2 |
