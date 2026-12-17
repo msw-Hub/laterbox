@@ -28,7 +28,7 @@ public class LeaseRecoveryRepository {
      */
     public List<ExpiredJob> lockExpired(Instant now, int limit) {
         return jdbcClient.sql("""
-                        SELECT j.id, j.article_id, j.job_type, j.lock_token, j.attempt_count,
+                        SELECT j.id, j.article_id, j.job_type, j.lock_token, j.attempt_count, j.run_mode,
                                a.deleted_at IS NOT NULL AS deleted
                           FROM jobs j
                           JOIN articles a ON a.id = j.article_id
@@ -41,7 +41,8 @@ public class LeaseRecoveryRepository {
                 .param("limit", limit)
                 .query((rs, rowNum) -> new ExpiredJob(rs.getLong("id"), rs.getLong("article_id"),
                         JobType.valueOf(rs.getString("job_type")), rs.getObject("lock_token", UUID.class),
-                        rs.getInt("attempt_count"), rs.getBoolean("deleted")))
+                        rs.getInt("attempt_count"), rs.getString("run_mode"),
+                        rs.getBoolean("deleted")))
                 .list();
     }
 

@@ -1,6 +1,8 @@
 package com.laterbox.job;
 
 import com.laterbox.job.domain.enums.JobType;
+import com.laterbox.job.domain.repository.JobClaimRepository;
+import com.laterbox.job.domain.rule.BatchWindow;
 import com.laterbox.job.dto.ClaimedJob;
 import com.laterbox.job.service.JobClaimService;
 import com.laterbox.support.IntegrationTestSupport;
@@ -17,8 +19,11 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +46,9 @@ class JobClaimIntegrationTest extends IntegrationTestSupport {
 
     @Autowired
     JobClaimService jobClaimService;
+
+    @Autowired
+    JobClaimRepository jobClaimRepository;
 
     @Autowired
     UserRepository userRepository;
@@ -211,6 +219,25 @@ class JobClaimIntegrationTest extends IntegrationTestSupport {
             claimDone.countDown();
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void 일괄_처리_시간대_밖에서는_요약은_수동_실행만_가져가고_본문_수집은_제한이_없다() {
+        // given: 오래 기다린 자동 요약, 그 뒤의 수동 요약, 수집 작업
+        long auto = insertJob(insertArticle(newMember(), "COMPLETED", "PENDING"), "SUMMARIZE", "AUTO", Duration.ofMinutes(5));
+        long manual = insertJob(insertArticle(newMember(), "COMPLETED", "PENDING"), "SUMMARIZE", "MANUAL", Duration.ZERO);
+        long extract = insertJob(insertArticle(newMember(), "PENDING", "WAITING"), "EXTRACT", "AUTO", Duration.ZERO);
+        // 컨텍스트의 시간대는 하루 전체라, 정오(01:00~07:00 밖)에 멈춘 시계로 서비스를 직접 만든다
+        JobClaimService outsideWindow = new JobClaimService(jobClaimRepository,
+                new BatchWindow(LocalTime.of(1, 0), LocalTime.of(7, 0)),
+                Clock.fixed(Instant.parse("2100-01-01T03:00:00Z"), ZoneOffset.UTC));
+
+        // when, then
+        assertThat(outsideWindow.claim(JobType.SUMMARIZE, "worker-1").orElseThrow().id()).isEqualTo(manual);
+        assertThat(outsideWindow.claim(JobType.SUMMARIZE, "worker-1")).isEmpty();
+        assertThat(job(auto).get("status")).isEqualTo("PENDING");
+        assertThat(job(auto).get("attempt_count")).isEqualTo(0);
+        assertThat(outsideWindow.claim(JobType.EXTRACT, "worker-1").orElseThrow().id()).isEqualTo(extract);
     }
 
     // 워커 count개가 CountDownLatch로 한꺼번에 가져간다

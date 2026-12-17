@@ -13,6 +13,7 @@ public record ExpiredJob(
         JobType jobType,
         UUID lockToken,       // 만료된 실행의 번호표. 복구 갱신의 조건으로 쓴다
         int attemptCount,
+        String runMode,       // AUTO, MANUAL. 재시도 시각에 일괄 처리 시간대를 적용할지 가른다
         boolean articleDeleted
 ) {
 }
