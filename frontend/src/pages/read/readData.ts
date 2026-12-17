@@ -1,5 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router'
-import { fetchArticle, setArticleRead } from '../../api/articles'
+import { fetchArticle, saveManualContent, setArticleRead } from '../../api/articles'
 import { ApiError } from '../../api/client'
 import type { ArticleDetail } from '../../api/types'
 import { errorMessage } from '../../lib/errorMessages'
@@ -10,7 +10,18 @@ export type ReadLoaderData =
   | { status: 'error' }
 
 export interface ReadActionResult {
-  message?: string // 읽음 바꾸기 실패 안내. 성공이면 없다
+  message?: string // 읽음 바꾸기·본문 넣기 실패 안내. 성공이면 없다
+  manualSaved?: boolean // 본문 직접 넣기가 성공했다(상자를 닫는 신호)
+}
+
+/** 본문 넣기 429는 SCREENS 6.3 문구에 서버가 준 한도 숫자를 넣는다. 나머지는 공통 문구를 쓴다. */
+function manualErrorMessage(error: ApiError): string {
+  if (error.errorCode === 'DAILY_SAVE_LIMIT_EXCEEDED') {
+    return error.dailyLimit === undefined
+      ? '오늘 저장할 수 있는 개수를 모두 사용했습니다.'
+      : `오늘 저장할 수 있는 개수(${error.dailyLimit}개)를 모두 사용했습니다.`
+  }
+  return errorMessage(error)
 }
 
 /** 읽기 loader: 글 상세를 불러온다. 글을 여는 것만으로는 읽음이 바뀌지 않는다(API.md 9번). */
@@ -24,9 +35,22 @@ export async function readLoader({ params, request }: LoaderFunctionArgs): Promi
   }
 }
 
-/** 읽기 action: 버튼으로 누른 읽음 상태만 서버에 보낸다. 성공하면 loader가 다시 불려 화면이 갱신된다. */
+/** 읽기 action: 읽음 상태 바꾸기, 본문 직접 넣기(intent=manualContent)를 서버에 보낸다. 성공하면 loader가 다시 불려 화면이 갱신된다. */
 export async function readAction({ params, request }: ActionFunctionArgs): Promise<ReadActionResult> {
   const form = await request.formData()
+  if (form.get('intent') === 'manualContent') {
+    try {
+      await saveManualContent(String(params.articleId), {
+        text: String(form.get('text') ?? ''),
+        html: form.get('html') ? String(form.get('html')) : undefined,
+        title: form.get('title') ? String(form.get('title')) : undefined,
+      })
+      return { manualSaved: true }
+    } catch (error) {
+      if (error instanceof ApiError) return { message: manualErrorMessage(error) }
+      throw error
+    }
+  }
   try {
     await setArticleRead(String(params.articleId), form.get('isRead') === 'true')
     return {}
