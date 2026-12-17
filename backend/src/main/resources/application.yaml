@@ -87,6 +87,7 @@ laterbox:
     timeout: 20m                      # 전체 마감 시간. 요약 점유 30분보다 짧아야 한다
     num-ctx: 8192
     num-predict: 512
+    max-input-chars: 4000             # 본문 앞부분만 넣는다. 토큰 수를 보고 조정한다(PRD 6.3)
   # 역할별 하루 저장 한도 (PRD 6.2)
   daily-save-limit:
     admin: 50

@@ -13,6 +13,7 @@ public record OllamaProperties(
         String model,     // 요약에 쓰는 모델 이름
         Duration timeout, // 요청 하나의 전체 마감 시간(20분). 요약 점유 30분보다 짧아야 한다
         int numCtx,       // 모델이 한 번에 읽고 쓰는 토큰 수
-        int numPredict    // 출력 토큰 상한
+        int numPredict,   // 출력 토큰 상한
+        int maxInputChars // 요약 입력으로 넣는 본문 앞부분 글자 수
 ) {
 }
