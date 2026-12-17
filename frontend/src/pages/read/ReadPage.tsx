@@ -1,46 +1,179 @@
-import { Link } from 'react-router'
+import { Link, useFetcher, useLoaderData, useRevalidator } from 'react-router'
+import type { ArticleDetail } from '../../api/types'
 import { SiteHeader } from '../../components/SiteHeader'
+import { formatDate } from '../../lib/format'
+import { buildSummaryView } from '../../lib/readSummary'
 import { useCurrentUser } from '../../lib/useCurrentUser'
+import type { ReadActionResult, ReadLoaderData } from './readData'
 
-/** 읽기 화면의 골격(시안 read.html). 글 조회, 요약, 정제 본문, 읽음 변경, 삭제는 Task 079에서, 본문 직접 넣기는 Task 111에서 붙인다. */
+/** 원문 주소가 http(s)일 때만 링크로 만든다. 저장 때 서버가 이미 막지만, 화면에서도 다른 스킴은 글자로만 둔다. */
+function isHttpUrl(url: string): boolean {
+  return /^https?:\/\//i.test(url)
+}
+
+/** 읽기 화면(시안 read.html). 요약과 사용자 입력은 글자로만 그리고, 정제된 본문(contentHtml)만 HTML로 넣는다(PRD 5.3). 삭제는 Task 080, 본문 직접 넣기는 Task 111에서 붙인다. */
 export function ReadPage() {
   const user = useCurrentUser()
-  const canChange = user.role !== 'DEMO'
+  const loaderData = useLoaderData() as ReadLoaderData
+  const revalidator = useRevalidator()
+
+  let content
+  if (loaderData.status === 'notFound') {
+    content = (
+      <section className="state-panel" role="alert">
+        <h1 className="state-panel-title">글을 찾을 수 없습니다</h1>
+        <p className="state-panel-desc">삭제되었거나 볼 수 없는 글입니다.</p>
+        <Link className="btn" to="/">목록으로 돌아가기</Link>
+      </section>
+    )
+  } else if (loaderData.status === 'error') {
+    content = (
+      <section className="state-panel" role="alert">
+        <h1 className="state-panel-title">글을 불러오지 못했습니다</h1>
+        <p className="state-panel-desc">일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.</p>
+        <div className="notice-actions" style={{ justifyContent: 'center' }}>
+          <button type="button" className="btn" disabled={revalidator.state !== 'idle'} onClick={() => revalidator.revalidate()}>
+            다시 시도
+          </button>
+          <Link className="btn" to="/">목록으로 돌아가기</Link>
+        </div>
+      </section>
+    )
+  } else {
+    content = <ArticleView article={loaderData.article} canChange={user.role !== 'DEMO'} />
+  }
 
   return (
     <>
       <SiteHeader user={user} current="read" />
       <main id="main-content" className="page-main page-main--reading">
-        <div className="reading-topbar">
-          <Link to="/">목록으로 돌아가기</Link>
-          <div className="reading-topbar-actions">
-            {canChange && (
-              <>
-                <button type="button" className="read-toggle" aria-pressed="false" disabled>
-                  <span className="read-toggle-box" aria-hidden="true"></span>
-                  <span>안 읽음</span>
+        {content}
+      </main>
+    </>
+  )
+}
+
+interface ArticleViewProps {
+  article: ArticleDetail
+  canChange: boolean // 관리자·회원만 읽음을 바꿀 수 있다(데모는 글자로만 표시). 차단은 서버가 한다
+}
+
+/** 글 한 건: 위쪽 줄(읽음·삭제), 머리말, 요약 상자, 정제 본문. */
+function ArticleView({ article, canChange }: ArticleViewProps) {
+  const fetcher = useFetcher<ReadActionResult>()
+  // 저장이 끝나기 전에도 누른 값으로 먼저 보여 준다(끝나면 loader 결과로 바뀐다)
+  const isRead = fetcher.formData ? fetcher.formData.get('isRead') === 'true' : article.isRead
+  const readLabel = isRead ? '읽음' : '안 읽음'
+  const title = article.title ?? article.originalUrl // 수집 전·실패로 제목이 없으면 원래 URL을 보인다
+  const summary = buildSummaryView(article)
+
+  return (
+    <>
+      <div className="reading-topbar">
+        <Link to="/">목록으로 돌아가기</Link>
+        <div className="reading-topbar-actions">
+          {canChange ? (
+            <>
+              <fetcher.Form method="post">
+                <input type="hidden" name="isRead" value={String(!isRead)} />
+                <button type="submit" className="read-toggle" aria-pressed={isRead} aria-label={`${title} — ${readLabel}`}>
+                  <span className="read-toggle-box" aria-hidden="true">{isRead ? '✓' : ''}</span>
+                  <span>{readLabel}</span>
                 </button>
-                <button type="button" className="btn btn-danger" disabled>삭제</button>
-              </>
+              </fetcher.Form>
+              {/* 삭제 동작은 Task 080에서 붙인다 */}
+              <button type="button" className="btn btn-danger" disabled>삭제</button>
+            </>
+          ) : (
+            <span className="read-status-text">{readLabel}</span>
+          )}
+        </div>
+      </div>
+
+      {fetcher.data?.message && (
+        <div className="notice notice--error" role="alert"><p>{fetcher.data.message}</p></div>
+      )}
+
+      <article aria-labelledby="article-title">
+        <header className="reading-header">
+          <h1 id="article-title" className="reading-title">{title}</h1>
+          <div className="reading-meta">
+            <span>{article.source}</span>
+            {article.author && <span>작성: {article.author}</span>}
+            <span>저장: {formatDate(article.savedAt)}</span>
+            {article.contentSource === 'MANUAL' && <span>직접 넣은 본문</span>}
+          </div>
+          <div className="reading-origin">
+            원문:{' '}
+            {isHttpUrl(article.originalUrl) ? (
+              <a href={article.originalUrl} target="_blank" rel="noopener noreferrer">{article.originalUrl}</a>
+            ) : (
+              article.originalUrl
             )}
           </div>
-        </div>
+        </header>
 
-        <article aria-labelledby="article-title">
-          <header className="reading-header">
-            <h1 id="article-title" className="reading-title">글 제목이 여기에 표시됩니다</h1>
-            <div className="reading-meta"></div>
-          </header>
-
-          <section className="summary-box" aria-labelledby="summary-heading">
+        {summary && (
+          <section
+            className={summary.tone === 'default' ? 'summary-box' : `summary-box summary-box--${summary.tone}`}
+            aria-labelledby="summary-heading"
+          >
             <div className="summary-header">
               <h2 id="summary-heading" className="summary-heading">요약</h2>
+              <div className="summary-tags-meta">
+                <span>{summary.typeLabel}</span>
+                {summary.badge && (
+                  <span className={`status-pill status-pill--${summary.badge.tone}`}>{summary.badge.label}</span>
+                )}
+              </div>
             </div>
+            {summary.lines.length > 0 && (
+              <ul className="summary-list">
+                {summary.lines.map((line, index) => <li key={index}>{line}</li>)}
+              </ul>
+            )}
+            {summary.text && <p className="summary-text">{summary.text}</p>}
+            {summary.tags.length > 0 && (
+              <div className="summary-keywords">
+                <span className="summary-keywords-label">AI 태그</span>
+                {summary.tags.map((tag) => (
+                  <Link key={tag} className="tag-chip" to={`/?tag=${encodeURIComponent(tag)}`}>#{tag}</Link>
+                ))}
+              </div>
+            )}
+            {summary.note && <p className="summary-note">{summary.note}</p>}
           </section>
+        )}
 
-          <div className="article-body"></div>
-        </article>
-      </main>
+        <div className="article-body">
+          {article.extractStatus === 'PENDING' || article.extractStatus === 'PROCESSING' ? (
+            <div className="notice notice--info">
+              <div className="notice-head">
+                <span className="status-pill status-pill--active">본문 수집 중</span>
+                <strong>본문을 수집하고 있습니다</strong>
+              </div>
+              <p>수집이 끝나면 정제된 본문과 대체 요약이 먼저 표시되고, 이후 AI 요약이 차례로 채워집니다. 지금 바로 보려면 위 원문 링크를 열어 주세요.</p>
+            </div>
+          ) : article.extractStatus === 'FAILED' ? (
+            <div className="notice notice--error">
+              <div className="notice-head">
+                <span className="status-pill status-pill--error">수집 실패</span>
+                <strong>본문을 수집하지 못했습니다</strong>
+              </div>
+              <p>정적 HTML에서 본문을 찾을 수 없거나 페이지 응답을 읽지 못해 본문과 요약을 만들 수 없습니다. 위 원문 링크에서 직접 확인할 수 있습니다.</p>
+            </div>
+          ) : (
+            // contentHtml은 서버가 Jsoup Safelist로 정제한 결과만 온다(PRD 5.3). 요약·제목 등 다른 값은 절대 여기에 넣지 않는다
+            article.contentHtml && <div dangerouslySetInnerHTML={{ __html: article.contentHtml }} />
+          )}
+        </div>
+
+        {article.contentTruncated && (
+          <div className="notice notice--warn">
+            <p>본문이 길어 앞부분 일부만 저장했습니다. 전체 내용은 위 원문 링크에서 확인할 수 있습니다.</p>
+          </div>
+        )}
+      </article>
     </>
   )
 }
