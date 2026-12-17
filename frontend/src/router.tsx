@@ -5,6 +5,7 @@ import { ensureCsrf } from './api/client'
 import { logoutAction } from './components/logoutAction'
 import { RootError, RootLayout, RootLoading } from './components/RootLayout'
 import { AdminPage } from './pages/admin/AdminPage'
+import { adminAction, adminLoader } from './pages/admin/adminData'
 import { ListPage } from './pages/list/ListPage'
 import { listAction, listLoader } from './pages/list/listData'
 import { LoginPage } from './pages/login/LoginPage'
@@ -61,7 +62,7 @@ export const router = createBrowserRouter([
       { path: 'logout', action: logoutAction, loader: () => redirect('/'), Component: RootLoading },
       { index: true, Component: ListPage, loader: listLoader, action: listAction },
       { path: 'articles/:articleId', Component: ReadPage, loader: readLoader, action: readAction },
-      { path: 'admin', Component: AdminPage },
+      { path: 'admin', Component: AdminPage, loader: adminLoader, action: adminAction },
     ],
   },
 ])
