@@ -310,4 +310,34 @@ class ContentSanitizerTest {
     void 상한_이하이면_자르지_않는다() {
         assertThat(sanitize("<p>짧은 글</p>", LIMIT).truncated()).isFalse();
     }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "<div hidden>숨긴 지시</div>",
+            "<p style=\"display:none\">숨긴 지시</p>",
+            "<div style=\"color:red; DISPLAY : none !important\"><p>숨긴 지시</p></div>",
+            "<span style=\"visibility:hidden;\">숨긴 지시</span>"
+    })
+    void 숨긴_요소의_글은_짧은_본문과_긴_본문_모두에서_빠진다(String hidden) {
+        assertThat(sanitize("<p>보이는 글</p>" + ARTICLE_BODY + hidden, LIMIT).html())
+                .contains("보이는 글").doesNotContain("숨긴 지시");
+        assertThat(ContentSanitizer.sanitizeHtml("<p>보이는 글</p>" + hidden, BASE, LIMIT).html())
+                .contains("보이는 글").doesNotContain("숨긴 지시");
+    }
+
+    @Test
+    void 접힌_본문과_서서히_나타나는_글은_남긴다() {
+        String html = sanitize("<p>글</p><div hidden=\"until-found\"><p>접힌 글</p></div>"
+                + "<p style=\"opacity:0\">나타나는 글</p>", LIMIT).html();
+
+        assertThat(html).contains("접힌 글", "나타나는 글");
+    }
+
+    @Test
+    void 보이는_글이_적어도_숨긴_글은_되살아나지_않는다() {
+        assertThat(sanitize("<p>짧은 글</p><p style=\"display:none\">숨긴 지시</p>", LIMIT).html())
+                .isEqualTo("<p>짧은 글</p>");
+        assertThat(sanitize("<div style=\"display:none\">" + ARTICLE_BODY + "</div>", LIMIT).empty()).isTrue();
+    }
+
 }
