@@ -40,7 +40,8 @@ export function ReadPage() {
       </section>
     )
   } else {
-    content = <ArticleView article={loaderData.article} canChange={user.role !== 'DEMO'} />
+    // 글이 바뀌면 화면 부품을 새로 만들어 앞 글의 읽음 실패 안내가 남지 않게 한다
+    content = <ArticleView key={loaderData.article.id} article={loaderData.article} canChange={user.role !== 'DEMO'} />
   }
 
   return (
