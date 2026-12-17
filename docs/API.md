@@ -24,7 +24,6 @@
 | 관리 포트 | `/internal/**` (위 `auth` 제외) | 작업 큐 관측, 수동 AI 요약 실행 | Tailscale 전용, 관리자 로그인 필요, 화면 없음, Cloudflare Tunnel 제외 (SEC-06) |
 
 - **공개 포트에서 `/internal/**`은 응답하지 않는다**(SEC-06, ROADMAP Task 027). 공개 포트로 이 경로를 호출하면 어떤 엔드포인트도 처리하지 않고 `404`를 돌려준다. 관리 포트의 `/internal/**`은 이 계약의 4장만 제공한다.
-- **관리 포트 골격 확인용 `GET /internal/ping`**(ROADMAP Task 027): 관리 포트에서 로그인한 관리자에게 `{"data":{"status":"OK"}}`를 돌려준다. 화면은 쓰지 않으며, 작업 큐 상태 조회(20번)가 생기면 지운다.
 - **두 포트의 로그인은 이어지지 않는다**(SEC-06). 공개 주소(`/api/auth/login`)의 세션 쿠키는 관리 포트(tailnet 주소)로 보내지지 않으므로, 관리 포트에서는 4장의 로그인으로 따로 로그인한다.
 
 ### 1.2 성공 응답 형식 (`CommonResponse`)
@@ -433,7 +432,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
 - **응답 필드 (`data`)**
   - `items`: 글 요약 배열 (`id`, `title`(nullable — 수집 전·실패 시 `null`), `originalUrl`, `source`, `savedAt`, `isRead`, `extractStatus`, `summaryStatus`, `summaryType`, `tags`(AI 요약 완료 글만 최대 5개, 30자를 넘는 키워드는 저장하지 않으므로 0개일 수 있다. 나머지는 `[]`))
   - `page`, `size`, `totalElements`(검색·필터를 적용한 글 수), `unfilteredTotalElements`(검색·필터를 적용하지 않은 내 전체 글 수. 화면이 "조건에 맞는 글 X개 / 전체 Y개"를 표시한다), `totalPages`, `hasNext`, `hasPrevious`
-- **상태 코드**: `200 OK`, `400 VALIDATION_ERROR`(`q` 100자 초과·NUL 문자, `tag` 30자 초과, `size` 범위 밖, `page < 0`, 잘못된 `readStatus`), `401 UNAUTHORIZED`, `500 INTERNAL_SERVER_ERROR`
+- **상태 코드**: `200 OK`, `400 VALIDATION_ERROR`(`q` 100자 초과·NUL 문자, `tag` 30자 초과·NUL 문자, `size` 범위 밖, `page < 0`, 잘못된 `readStatus`), `401 UNAUTHORIZED`, `500 INTERNAL_SERVER_ERROR`
 - **성공 예시 (`200 OK`)**
 ```json
 {
