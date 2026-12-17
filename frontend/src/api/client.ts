@@ -52,6 +52,12 @@ export function readCsrfToken(cookieString: string | undefined = globalThis.docu
 }
 
 let csrfRequested = false // 앱을 연 뒤 토큰을 한 번이라도 받았는지
+let sessionActive = false // 이 화면이 로그인된 세션을 확인했는지(만료 안내를 보일지 정하는 데 쓴다)
+
+/** 로그인한 세션을 확인했거나(me 성공, 로그인) 잃었을 때(로그아웃, me 401) 알린다. */
+export function setSessionActive(active: boolean): void {
+  sessionActive = active
+}
 
 /** GET /api/auth/csrf를 불러 새 XSRF-TOKEN 쿠키를 받는다. 로그인·데모 로그인·로그아웃 직후에도 부른다. */
 export async function refreshCsrf(signal?: AbortSignal): Promise<void> {
@@ -121,7 +127,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   // 6. 로그인이 풀렸으면(401 UNAUTHORIZED) 로그인 화면으로 보낸다.
   //    로그인 실패(401 INVALID_CREDENTIALS)는 errorCode가 달라 여기에 걸리지 않는다
   if (response.status === 401 && errorCode === 'UNAUTHORIZED' && !options.allowUnauthorized) {
-    throw redirect('/login?expired=1')
+    // 로그인했던 세션이 끝난 경우에만 만료 안내를 붙인다. 처음부터 로그인하지 않았다면 안내 없이 로그인 화면으로 보낸다
+    // (첫 화면에서는 목록 loader의 401과 최상위 loader의 이동이 동시에 일어나므로, 이 구분이 없으면 안내가 잘못 붙는다)
+    throw redirect(sessionActive ? '/login?expired=1' : '/login')
   }
   throw new ApiError(response.status, errorCode, problem.detail ?? '요청을 처리하지 못했습니다.', problem)
 }

@@ -1,13 +1,17 @@
-import { ApiError, apiRequest, refreshCsrf } from './client'
+import { ApiError, apiRequest, refreshCsrf, setSessionActive } from './client'
 import type { CurrentUser } from './types'
 
 /** 로그인한 사용자를 조회한다. 로그인 전(401)이면 null이다. 로그인·회원가입 화면이 이동 없이 보이게 401을 오류로 두지 않는다. */
 export async function fetchCurrentUser(signal?: AbortSignal): Promise<CurrentUser | null> {
   try {
     const { data } = await apiRequest<CurrentUser>('/api/auth/me', { signal, allowUnauthorized: true })
+    setSessionActive(true)
     return data
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) return null
+    if (error instanceof ApiError && error.status === 401) {
+      setSessionActive(false)
+      return null
+    }
     throw error
   }
 }
@@ -19,6 +23,7 @@ export async function logout(): Promise<void> {
   } catch (error) {
     if (!(error instanceof ApiError && error.status === 401)) throw error
   }
+  setSessionActive(false)
   await refreshCsrf()
 }
 
@@ -29,6 +34,7 @@ export async function login(username: string, password: string): Promise<Current
     body: { username, password },
     allowUnauthorized: true, // 401 INVALID_CREDENTIALS는 로그인 실패 안내로 보여 준다
   })
+  setSessionActive(true)
   await refreshCsrf()
   return data
 }
@@ -36,6 +42,7 @@ export async function login(username: string, password: string): Promise<Current
 /** 읽기 전용 데모 계정으로 로그인하고 새 CSRF 토큰을 받는다. */
 export async function demoLogin(): Promise<CurrentUser> {
   const { data } = await apiRequest<CurrentUser>('/api/auth/demo', { method: 'POST', allowUnauthorized: true })
+  setSessionActive(true)
   await refreshCsrf()
   return data
 }

@@ -1,0 +1,34 @@
+import { apiRequest } from './client'
+import type { ArticleListData, ReadStatus } from './types'
+
+export interface ArticleListParams {
+  q?: string // 제목·출처 검색어(최대 100자)
+  readStatus?: ReadStatus // 기본 ALL
+  tag?: string // AI 태그 하나
+  page?: number // 0부터 시작(API.md 1.4)
+}
+
+/** 글 목록 요청 주소를 만든다. 기본값인 값은 보내지 않아 주소를 짧게 둔다. */
+export function articlesListPath(params: ArticleListParams): string {
+  const search = new URLSearchParams()
+  if (params.q) search.set('q', params.q)
+  if (params.readStatus && params.readStatus !== 'ALL') search.set('readStatus', params.readStatus)
+  if (params.tag) search.set('tag', params.tag)
+  if (params.page) search.set('page', String(params.page))
+  const query = search.toString()
+  return query ? `/api/articles?${query}` : '/api/articles'
+}
+
+/** 검색·읽음·태그 조건으로 글 목록을 조회한다(API.md 8번). */
+export async function fetchArticles(params: ArticleListParams, signal?: AbortSignal): Promise<ArticleListData> {
+  const { data } = await apiRequest<ArticleListData>(articlesListPath(params), { signal })
+  return data
+}
+
+/** 글의 읽음 상태를 바꾼다(API.md 10번). 데모는 서버가 403 DEMO_READ_ONLY로 막는다. */
+export async function setArticleRead(articleId: string, isRead: boolean): Promise<void> {
+  await apiRequest<{ id: number; isRead: boolean }>(`/api/articles/${encodeURIComponent(articleId)}/read`, {
+    method: 'PATCH',
+    body: { isRead },
+  })
+}
