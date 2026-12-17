@@ -1,5 +1,5 @@
 import { apiRequest } from './client'
-import type { ArticleListData, ReadStatus } from './types'
+import type { ArticleDetail, ArticleListData, ReadStatus } from './types'
 
 export interface ArticleListParams {
   q?: string // 제목·출처 검색어(최대 100자)
@@ -31,4 +31,10 @@ export async function setArticleRead(articleId: string, isRead: boolean): Promis
     method: 'PATCH',
     body: { isRead },
   })
+}
+
+/** 글 한 건의 상세(요약·태그·정제 본문)를 조회한다(API.md 9번). 조회만으로는 읽음이 바뀌지 않는다. */
+export async function fetchArticle(articleId: string, signal?: AbortSignal): Promise<ArticleDetail> {
+  const { data } = await apiRequest<ArticleDetail>(`/api/articles/${encodeURIComponent(articleId)}`, { signal })
+  return data
 }
