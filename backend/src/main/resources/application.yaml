@@ -42,6 +42,9 @@ laterbox:
   batch-window:
     start: "01:00"
     end: "07:00"
+  # AI 호출이 타임아웃되면 이 시간 동안 요약 작업을 가져가지 않는다(PRD 4.5, Task 069). 0보다 커야 한다
+  circuit-breaker:
+    open-duration: 10m
   # 관리자 계정은 이 값으로만 만든다(PRD FR-01). 이미 있으면 바꾸지 않는다
   admin:
     username: ${ADMIN_USERNAME:}

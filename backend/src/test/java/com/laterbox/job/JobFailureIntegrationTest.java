@@ -6,6 +6,7 @@ import com.laterbox.job.domain.repository.JobResultRepository;
 import com.laterbox.job.domain.rule.BatchWindow;
 import com.laterbox.job.dto.ClaimedJob;
 import com.laterbox.job.dto.FailureOutcome;
+import com.laterbox.job.service.CircuitBreakerService;
 import com.laterbox.job.service.JobClaimService;
 import com.laterbox.job.service.JobFailureService;
 import com.laterbox.support.IntegrationTestSupport;
@@ -52,6 +53,9 @@ class JobFailureIntegrationTest extends IntegrationTestSupport {
 
     @Autowired
     JobFailureRepository jobFailureRepository;
+
+    @Autowired
+    CircuitBreakerService circuitBreakerService;
 
     @Autowired
     UserRepository userRepository;
@@ -167,7 +171,7 @@ class JobFailureIntegrationTest extends IntegrationTestSupport {
 
         // then: 시도 1회로 세고 대기로 돌아가지만, 재시도 시각이 지나도 다시 허용될 때까지 가져가지 않는다
         assertThat(job(jobId).get("attempt_count")).isEqualTo(1);
-        testClock.advance(Duration.ofMinutes(2));
+        testClock.advance(Duration.ofMinutes(11)); // 재시도 시각(1분)과 타임아웃 회로 차단(10분)이 모두 지난 뒤
         assertThat(jobClaimService.claim(JobType.SUMMARIZE, "worker-1")).isEmpty();
         setUserStatus(member, "APPROVED");
         assertThat(jobClaimService.claim(JobType.SUMMARIZE, "worker-1").orElseThrow().id()).isEqualTo(jobId);
@@ -261,7 +265,7 @@ class JobFailureIntegrationTest extends IntegrationTestSupport {
         // 1회째: MODEL_TIMEOUT은 4회까지 허용이라 재시도 예약
         ClaimedJob first = jobClaimService.claim(JobType.SUMMARIZE, "worker-1").orElseThrow();
         assertThat(jobFailureService.fail(first, "MODEL_TIMEOUT", "20분 제한")).isEqualTo(FailureOutcome.RETRY_SCHEDULED);
-        testClock.advance(Duration.ofMinutes(1));
+        testClock.advance(Duration.ofMinutes(11)); // 타임아웃 회로 차단(10분)이 지난 뒤
 
         // 2회째: MODEL_INVALID_OUTPUT은 2회까지라 attempt 2 >= 2 이므로 바로 최종 실패
         ClaimedJob second = jobClaimService.claim(JobType.SUMMARIZE, "worker-1").orElseThrow();
@@ -291,7 +295,7 @@ class JobFailureIntegrationTest extends IntegrationTestSupport {
         ClaimedJob manual = jobClaimService.claim(JobType.SUMMARIZE, "worker-1").orElseThrow();
         // 한국 시각 정오(01:00~07:00 밖)에 실패한 것으로 본다
         JobFailureService outsideWindow = new JobFailureService(jobResultRepository, jobFailureRepository,
-                new BatchWindow(LocalTime.of(1, 0), LocalTime.of(7, 0)),
+                new BatchWindow(LocalTime.of(1, 0), LocalTime.of(7, 0)), circuitBreakerService,
                 Clock.fixed(Instant.parse("2100-01-01T03:00:00Z"), ZoneOffset.UTC));
 
         // when

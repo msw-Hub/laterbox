@@ -4,6 +4,7 @@ import com.laterbox.job.domain.enums.JobType;
 import com.laterbox.job.domain.repository.JobClaimRepository;
 import com.laterbox.job.domain.rule.BatchWindow;
 import com.laterbox.job.dto.ClaimedJob;
+import com.laterbox.job.service.CircuitBreakerService;
 import com.laterbox.job.service.JobClaimService;
 import com.laterbox.support.IntegrationTestSupport;
 import com.laterbox.support.TestClock;
@@ -49,6 +50,9 @@ class JobClaimIntegrationTest extends IntegrationTestSupport {
 
     @Autowired
     JobClaimRepository jobClaimRepository;
+
+    @Autowired
+    CircuitBreakerService circuitBreakerService;
 
     @Autowired
     UserRepository userRepository;
@@ -229,7 +233,7 @@ class JobClaimIntegrationTest extends IntegrationTestSupport {
         long extract = insertJob(insertArticle(newMember(), "PENDING", "WAITING"), "EXTRACT", "AUTO", Duration.ZERO);
         // 컨텍스트의 시간대는 하루 전체라, 정오(01:00~07:00 밖)에 멈춘 시계로 서비스를 직접 만든다
         JobClaimService outsideWindow = new JobClaimService(jobClaimRepository,
-                new BatchWindow(LocalTime.of(1, 0), LocalTime.of(7, 0)),
+                new BatchWindow(LocalTime.of(1, 0), LocalTime.of(7, 0)), circuitBreakerService,
                 Clock.fixed(Instant.parse("2100-01-01T03:00:00Z"), ZoneOffset.UTC));
 
         // when, then
