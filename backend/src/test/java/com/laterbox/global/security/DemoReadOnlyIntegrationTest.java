@@ -50,6 +50,7 @@ class DemoReadOnlyIntegrationTest extends IntegrationTestSupport {
             "POST,   /api/articles",
             "PATCH,  /api/articles/1/read",
             "DELETE, /api/articles/1",
+            "PUT,    /api/articles/1/content",
             "PUT,    /api/anything"
     })
     void 데모_세션의_변경_요청은_403_DEMO_READ_ONLY다(String method, String path) throws Exception {
@@ -62,20 +63,25 @@ class DemoReadOnlyIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.errorCode").value("DEMO_READ_ONLY"));
     }
 
-    @Test
-    void 변경_요청의_검사_순서는_CSRF_Origin_다음_로그인_다음_데모다() throws Exception {
+    @ParameterizedTest
+    @CsvSource({
+            "POST, /api/articles",
+            "PUT,  /api/articles/1/content"
+    })
+    void 변경_요청의_검사_순서는_CSRF_Origin_다음_로그인_다음_데모다(String method, String path) throws Exception {
         // given
         Cookie demo = loginAsDemo();
+        HttpMethod httpMethod = HttpMethod.valueOf(method);
 
         // when, then: 로그인하지 않았으면 데모 검사 전에 401이다
-        mockMvc.perform(post("/api/articles").with(CsrfSupport.validToken(mockMvc)).header("Origin", ORIGIN))
+        mockMvc.perform(request(httpMethod, path).with(CsrfSupport.validToken(mockMvc)).header("Origin", ORIGIN))
                 .andExpect(status().isUnauthorized());
 
         // when, then: 데모라도 토큰이나 출처가 어긋나면 DEMO_READ_ONLY보다 CSRF_INVALID가 먼저다
-        mockMvc.perform(post("/api/articles").header("Origin", ORIGIN).cookie(demo))
+        mockMvc.perform(request(httpMethod, path).header("Origin", ORIGIN).cookie(demo))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("CSRF_INVALID"));
-        mockMvc.perform(post("/api/articles").with(CsrfSupport.validToken(mockMvc)).header("Origin", "https://evil.example").cookie(demo))
+        mockMvc.perform(request(httpMethod, path).with(CsrfSupport.validToken(mockMvc)).header("Origin", "https://evil.example").cookie(demo))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("CSRF_INVALID"));
     }

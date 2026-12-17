@@ -1,6 +1,9 @@
 package com.laterbox.article.domain.entity;
 
+import com.laterbox.article.domain.enums.ContentSource;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
@@ -25,4 +28,7 @@ public class ArticleContent {
     private boolean contentTruncated; // 길어서 잘렸는지
 
     private String fallbackSummary;  // 대체 요약(일반 텍스트). 없으면 null
+
+    @Enumerated(EnumType.STRING)
+    private ContentSource contentSource; // 자동 수집인지 직접 넣었는지
 }

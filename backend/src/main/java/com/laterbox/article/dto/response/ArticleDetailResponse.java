@@ -28,7 +28,8 @@ public record ArticleDetailResponse(
         String fallbackSummary,      // 대체 요약(일반 텍스트). 없으면 null
         List<String> tags,           // 키워드. 아직 없음
         String contentHtml,          // 정제 본문. 수집 전·실패 시 null
-        boolean contentTruncated     // 본문 상한으로 잘렸는지
+        boolean contentTruncated,    // 본문 상한으로 잘렸는지
+        String contentSource         // AUTO(자동 수집), MANUAL(직접 넣은 본문). 본문이 없으면 null
 ) {
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
@@ -43,14 +44,16 @@ public record ArticleDetailResponse(
         String fallbackSummary = null;
         String contentHtml = null;
         boolean contentTruncated = false;
+        String contentSource = null;
         if (content != null) {
             fallbackSummary = content.getFallbackSummary();
             contentHtml = content.getContentHtml();
             contentTruncated = content.isContentTruncated();
+            contentSource = content.getContentSource().name();
         }
         return new ArticleDetailResponse(article.getId(), article.getTitle(), article.getOriginalUrl(),
                 article.getSource(), article.getAuthor(), article.getCreatedAt().atZone(SEOUL).toOffsetDateTime(),
                 article.isRead(), article.getExtractStatus(), article.getSummaryStatus(), summaryType,
-                false, List.of(), fallbackSummary, List.of(), contentHtml, contentTruncated);
+                false, List.of(), fallbackSummary, List.of(), contentHtml, contentTruncated, contentSource);
     }
 }

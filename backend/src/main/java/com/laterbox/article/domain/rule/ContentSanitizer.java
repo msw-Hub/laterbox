@@ -30,7 +30,8 @@ public final class ContentSanitizer {
         FALLBACK_NULL,    // Readability가 본문을 찾지 못함
         FALLBACK_SHORT,   // Readability 결과가 최소 글자 수 미만
         FALLBACK_LIMIT,   // 문서가 처리량 상한을 넘음(예상 가능한 실패)
-        FALLBACK_ERROR    // 그 밖의 Readability 실행 중 예외(라이브러리 버그 등 예외 상황)
+        FALLBACK_ERROR,   // 그 밖의 Readability 실행 중 예외(라이브러리 버그 등 예외 상황)
+        MANUAL            // 사용자가 붙여넣은 HTML(본문 고르기를 하지 않음, Task 111)
     }
 
     private ContentSanitizer() {
@@ -65,25 +66,43 @@ public final class ContentSanitizer {
         // 2. 본문 영역을 고른다(PRD FR-03, Task 110). 못 고르면 기존 규칙으로 되돌린다
         Picked picked = pick(document);
 
-        // 3. Safelist로 정제한다. 상대 링크는 baseUri로 절대 주소가 된다(preserveRelativeLinks=false)
+        // 3. Safelist로 정제하고 빈 본문 판정·상한 자르기를 한다
         String cleaned = clean(picked.html(), document.location());
+        return finish(cleaned, document.location(), maxLength, picked.method(), picked.reason());
+    }
 
-        // 4. 보이는 글자가 없으면 빈 본문이다(PRD 4.6 EMPTY_CONTENT)
+    /**
+     * 사용자가 붙여넣은 HTML을 같은 Safelist로 정제한다(PRD FR-18, Task 111). 본문 고르기(Readability)는 하지 않는다.
+     * 상대 링크는 문서의 위치가 아니라 넘겨 준 baseUri(글의 원래 주소) 기준 절대 주소가 된다.
+     */
+    public static Result sanitizeHtml(String html, String baseUri, int maxLength) {
+        // 1. 상한이 0 이하이면 자를 수 없으므로 설정 오류다
+        if (maxLength <= 0) {
+            throw new IllegalArgumentException("본문 상한은 1 이상이어야 한다: " + maxLength);
+        }
+        // 2. 정제하고 빈 본문 판정·상한 자르기를 한다
+        String cleaned = clean(html, baseUri);
+        return finish(cleaned, baseUri, maxLength, PickMethod.MANUAL, null);
+    }
+
+    // 정제한 결과의 빈 본문 판정과 상한 자르기(자동 수집과 직접 넣기가 같이 쓴다)
+    private static Result finish(String cleaned, String baseUri, int maxLength, PickMethod method, String reason) {
+        // 1. 보이는 글자가 없으면 빈 본문이다(PRD 4.6 EMPTY_CONTENT)
         if (isBlankText(cleaned)) {
-            return new Result("", false, true, picked.method(), picked.reason());
+            return new Result("", false, true, method, reason);
         }
 
-        // 5. 상한 이하이면 그대로 돌려준다
+        // 2. 상한 이하이면 그대로 돌려준다
         if (cleaned.length() <= maxLength) {
-            return new Result(cleaned, false, false, picked.method(), picked.reason());
+            return new Result(cleaned, false, false, method, reason);
         }
 
-        // 6. 상한을 넘으면 자른다(PRD 6.2). 잘라낸 앞부분이 공백뿐일 수 있어 한 번 더 빈 본문인지 본다
-        String truncated = truncate(cleaned, document.location(), maxLength);
+        // 3. 상한을 넘으면 자른다(PRD 6.2). 잘라낸 앞부분이 공백뿐일 수 있어 한 번 더 빈 본문인지 본다
+        String truncated = truncate(cleaned, baseUri, maxLength);
         if (isBlankText(truncated)) {
-            return new Result("", false, true, picked.method(), picked.reason());
+            return new Result("", false, true, method, reason);
         }
-        return new Result(truncated, true, false, picked.method(), picked.reason());
+        return new Result(truncated, true, false, method, reason);
     }
 
     // 본문 영역 고르기: Readability → (없음·짧음·예외면) 원본 문서에 기존 규칙
