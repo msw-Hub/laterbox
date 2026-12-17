@@ -47,6 +47,7 @@ erDiagram
         text content_html "정제한 본문"
         boolean content_truncated "길어서 잘렸는지"
         text fallback_summary "대체 요약"
+        varchar content_source "AUTO, MANUAL"
     }
     article_summaries {
         bigint article_id PK, FK
@@ -113,7 +114,7 @@ erDiagram
 | `users` | 관리자, 회원, 데모 계정. 거절한 신청은 행을 지운다 | 022 |
 | 세션 테이블 2개 | 로그인 세션 | 023 |
 | `articles` | 글의 기본 정보와 상태. 목록에 필요한 값 | 029에서 최소로, 033에서 확장. 읽음 표시 칸(`is_read`)은 029의 `V4`에 이미 있고 Task 100은 API만 더한다(2026-12-16 확인). 029의 `V4`는 컬럼, 외래 키, `ux_articles_user_url_active`, 값 CHECK까지 만들었고 `ck_articles_status_pair`와 `ix_articles_user_latest`는 033의 `V5`에서 더했다(정규화 주소 컬럼도 2,000자로 맞춤) |
-| `article_contents` | 정제한 본문과 대체 요약. 본문 수집이 끝난 글에만 있다 | 057 |
+| `article_contents` | 정제한 본문과 대체 요약. 본문 수집이 끝났거나 본문을 직접 넣은 글에만 있다 | 057. 본문 출처 칸(`content_source`)은 111의 `V7` |
 | `article_summaries` | AI 요약 3줄과 실행 기록. AI 요약이 끝난 글에만 있다 | 067 |
 | `article_tags` | AI 요약의 키워드 | 067 |
 | `daily_save_counts` | 사용자별 하루 저장 수 | 033 |
@@ -135,6 +136,7 @@ API의 `summaryType`은 저장하지 않고 계산한다. `summary_status`가 `C
 | `daily_save_counts` PK | `(user_id, day)` | PRD 6.2 |
 | `request_limits` PK | `(limit_type, limit_key)`. 횟수는 `INSERT ... ON CONFLICT DO UPDATE` 한 문장으로 올려 동시에 실패해도 빠지지 않는다 | SEC-02, SEC-10 |
 | `ck_articles_status_pair` | 추출 상태와 요약 상태는 PRD 4.2 표의 7가지 조합만 허용한다 | PRD 4.2 |
+| `ck_article_contents_source` | 본문 출처는 `AUTO`(자동 수집)와 `MANUAL`(직접 넣기)만 허용한다. 기본값 `'AUTO'`는 남겨 두고, 자동 수집 INSERT는 `'AUTO'`를 명시하며 직접 넣기만 `'MANUAL'`로 덮어쓴다(V7) | PRD FR-18, Task 111 |
 | `ck_jobs_processing_owner` | `PROCESSING` 작업에는 `worker_id`, `lock_token`, `lease_until`이 반드시 있다 | PRD 4.3 |
 | `ux_article_tags_article_name` | `(article_id, name)` 유니크. 한 글에 같은 태그가 두 번 저장되지 않는다 | PRD 6.3 |
 | 상태·종류 컬럼의 CHECK | `docs/API.md` 5.1의 값만 허용한다. 아래 두 컬럼은 허용 값이 다르다 | API 5.1 |

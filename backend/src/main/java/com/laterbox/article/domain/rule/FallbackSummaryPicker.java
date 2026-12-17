@@ -56,6 +56,18 @@ public final class FallbackSummaryPicker {
         return new Result(FallbackType.NONE, null);
     }
 
+    /**
+     * meta 없이 정제 본문의 앞 문단 발췌만으로 대체 요약을 고른다(직접 넣은 본문, PRD FR-18).
+     * 문단이 없으면 (NONE, null)이다.
+     */
+    public static Result pickExcerpt(String sanitizedHtml) {
+        String excerpt = excerpt(sanitizedHtml);
+        if (excerpt == null) {
+            return new Result(FallbackType.NONE, null);
+        }
+        return new Result(FallbackType.EXCERPT, truncate(excerpt));
+    }
+
     // 선택한 meta의 content를 앞뒤 공백을 지워 돌려준다. 없거나 비어 있으면 null
     private static String metaContent(Document document, String cssQuery) {
         Element element = document.selectFirst(cssQuery);

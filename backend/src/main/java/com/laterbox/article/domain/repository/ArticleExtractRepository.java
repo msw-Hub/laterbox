@@ -39,8 +39,8 @@ public class ArticleExtractRepository {
     /** 정제한 본문과 대체 요약을 저장한다. 글 하나에 한 행이라 이미 있으면 예외로 전체를 되돌린다. */
     public void insertContent(Long articleId, String contentHtml, boolean contentTruncated, String fallbackSummary) {
         jdbcClient.sql("""
-                        INSERT INTO article_contents (article_id, content_html, content_truncated, fallback_summary)
-                        VALUES (:articleId, :contentHtml, :contentTruncated, :fallbackSummary)
+                        INSERT INTO article_contents (article_id, content_html, content_truncated, fallback_summary, content_source)
+                        VALUES (:articleId, :contentHtml, :contentTruncated, :fallbackSummary, 'AUTO')
                         """)
                 .param("articleId", articleId)
                 .param("contentHtml", contentHtml)
