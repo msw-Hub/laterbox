@@ -13,6 +13,9 @@ import jakarta.validation.constraints.Min;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import com.laterbox.article.dto.request.ManualContentRequest;
+import com.laterbox.article.service.ArticleManualContentService;
 import org.springframework.web.bind.annotation.RequestBody;
 import com.laterbox.article.dto.response.ArticleDetailResponse;
 import com.laterbox.article.dto.response.ArticleListResponse;
@@ -31,7 +34,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 글 API (docs/API.md 3.2). 저장(Task 036), 목록·검색(Task 060·062), 읽기(Task 061), 삭제(Task 059), 읽음 표시(Task 100).
+ * 글 API (docs/API.md 3.2). 저장(Task 036), 목록·검색(Task 060·062), 읽기(Task 061), 삭제(Task 059), 읽음 표시(Task 100), 본문 직접 넣기(Task 111).
  */
 @RestController
 @RequestMapping("/api/articles")
@@ -42,6 +45,7 @@ public class ArticleController {
     private final ArticleSaveService articleSaveService;
     private final ArticleDeleteService articleDeleteService;
     private final ArticleReadStatusService articleReadStatusService;
+    private final ArticleManualContentService articleManualContentService;
 
     /** 주소를 저장한다. 새 글이면 202, 이미 저장한 주소면 기존 글과 200이다. */
     @PostMapping
@@ -86,6 +90,14 @@ public class ArticleController {
                                                                @PathVariable Long articleId,
                                                                @Valid @RequestBody ReadStatusRequest request) {
         return CommonResponse.of(articleReadStatusService.change(loginUser.userId(), articleId, request.isRead()));
+    }
+
+    /** 내 글에 본문을 직접 넣는다(docs/API.md 3.2의 22번). 데모는 보안 설정이 403으로 막는다. */
+    @PutMapping("/{articleId}/content")
+    public CommonResponse<ArticleDetailResponse> putContent(@AuthenticationPrincipal LoginUser loginUser,
+                                                            @PathVariable Long articleId,
+                                                            @Valid @RequestBody ManualContentRequest request) {
+        return CommonResponse.of(articleManualContentService.putContent(loginUser, articleId, request));
     }
 
     /** 내 글 하나를 지운다(소프트 삭제). 남의 글·없는 글·이미 지운 글은 404다. */
