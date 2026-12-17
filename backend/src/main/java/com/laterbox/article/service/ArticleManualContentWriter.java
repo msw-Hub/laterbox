@@ -8,6 +8,7 @@ import com.laterbox.article.domain.repository.ArticleContentRepository;
 import com.laterbox.article.domain.repository.ArticleManualContentRepository;
 import com.laterbox.article.domain.repository.ArticleRepository;
 import com.laterbox.article.domain.repository.ArticleSaveRepository;
+import com.laterbox.article.domain.repository.ArticleSummaryRepository;
 import com.laterbox.article.domain.rule.FallbackSummaryPicker;
 import com.laterbox.article.domain.rule.ManualContentBuilder;
 import com.laterbox.article.dto.response.ArticleDetailResponse;
@@ -25,6 +26,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 
 /**
  * 본문 직접 넣기의 저장(PRD FR-18, 4.1(5), Task 111). 글 행 잠금부터 요약 작업 생성까지 한 트랜잭션이다.
@@ -42,6 +44,7 @@ public class ArticleManualContentWriter {
     private final ArticleSaveRepository articleSaveRepository;
     private final ArticleRepository articleRepository;
     private final ArticleContentRepository articleContentRepository;
+    private final ArticleSummaryRepository articleSummaryRepository;
     private final DailySaveLimitProperties dailySaveLimitProperties;
     private final Clock clock;
 
@@ -87,8 +90,9 @@ public class ArticleManualContentWriter {
         FallbackSummaryPicker.Result fallback = FallbackSummaryPicker.pickExcerpt(built.html());
         manualContentRepository.upsertManualContent(articleId, built.html(), built.truncated(), fallback.summary());
 
-        // 6. 이전 AI 요약·태그 삭제는 두 테이블이 생기는 Task 067에서 이 자리에 더한다(지금은 없음).
-        //    아래 7단계에서 요약 상태가 PENDING이 되어 화면에는 AI 요약이 나오지 않는다
+        // 6. 옛 본문으로 만든 AI 요약·태그를 지운다(FR-18). 같은 트랜잭션이라 뒤 단계가 실패하면 되살아난다
+        articleSummaryRepository.deleteTags(articleId);
+        articleSummaryRepository.deleteSummary(articleId);
 
         // 7. 글 상태를 수집 완료·요약 대기로 바꾼다. 0건이면 잠근 글이 사라진 것이라 예외로 되돌린다
         int updated = manualContentRepository.markManualContent(articleId, title, fallback.type(), now);
@@ -106,7 +110,8 @@ public class ArticleManualContentWriter {
                 .orElseThrow(() -> new IllegalStateException("방금 바꾼 글을 읽지 못함: articleId=" + articleId));
         ArticleContent content = articleContentRepository.findById(articleId)
                 .orElseThrow(() -> new IllegalStateException("방금 넣은 본문을 읽지 못함: articleId=" + articleId));
-        return ArticleDetailResponse.from(article, content);
+        // 요약을 지웠고 상태가 요약 대기라 AI 요약과 태그는 비어 있다
+        return ArticleDetailResponse.from(article, content, null, List.of());
     }
 
     // 로그용: 붙여넣은 서식을 썼는지
