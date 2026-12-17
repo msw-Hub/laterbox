@@ -23,8 +23,10 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class ArticleSaveRepository {
 
+    // has_summary: 요약 행이 있어야 summaryType이 AI다(Task 067)
     private static final String SUMMARY_COLUMNS =
-            "id, title, original_url, source, created_at, is_read, extract_status, summary_status, fallback_type";
+            "id, title, original_url, source, created_at, is_read, extract_status, summary_status, fallback_type, "
+                    + "EXISTS (SELECT 1 FROM article_summaries s WHERE s.article_id = articles.id) AS has_summary";
 
     private final JdbcClient jdbcClient;
 
@@ -101,6 +103,6 @@ public class ArticleSaveRepository {
                 rs.getString("source"), rs.getTimestamp("created_at").toInstant(), rs.getBoolean("is_read"),
                 ExtractStatus.valueOf(rs.getString("extract_status")),
                 SummaryStatus.valueOf(rs.getString("summary_status")),
-                FallbackType.valueOf(rs.getString("fallback_type")));
+                FallbackType.valueOf(rs.getString("fallback_type")), rs.getBoolean("has_summary"));
     }
 }

@@ -1,6 +1,7 @@
 package com.laterbox.article.service;
 
 import com.laterbox.article.domain.repository.ArticleSaveRepository;
+import com.laterbox.article.domain.repository.ArticleSummaryRepository;
 import com.laterbox.article.domain.rule.SaveUrlValidator;
 import com.laterbox.article.dto.response.ArticleSummaryResponse;
 import com.laterbox.global.config.DailySaveLimitProperties;
@@ -31,6 +32,7 @@ public class ArticleSaveService {
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul"); // 하루 한도의 날짜 기준
 
     private final ArticleSaveRepository articleSaveRepository;
+    private final ArticleSummaryRepository articleSummaryRepository;
     private final DailySaveLimitProperties dailySaveLimitProperties;
     private final Clock clock;
 
@@ -55,6 +57,10 @@ public class ArticleSaveService {
                     .findActive(loginUser.userId(), validUrl.normalizedUrl())
                     .orElseThrow(() -> new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR,
                             "중복으로 넣지 못한 글을 다시 찾지 못함"));
+            // 요약이 끝난 글은 태그도 함께 돌려준다(docs/API.md 3.2의 7번)
+            if (existing.hasAiSummary()) {
+                existing = existing.withTags(articleSummaryRepository.findTagNames(existing.id()));
+            }
             return new SaveResult(existing, false);
         }
         ArticleSummaryResponse article = inserted.get();

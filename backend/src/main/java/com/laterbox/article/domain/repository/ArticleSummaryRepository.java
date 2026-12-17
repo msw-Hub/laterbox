@@ -6,7 +6,10 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -103,5 +106,34 @@ public class ArticleSummaryRepository {
                 .param("articleId", articleId)
                 .query(String.class)
                 .list();
+    }
+
+    /**
+     * 여러 글의 태그를 한 번에 읽어 글 ID별 position 순 목록으로 돌려준다. 태그가 없는 글은 담지 않는다.
+     * articleIds는 비어 있으면 안 되고(IN () 문법 오류), 주인 확인은 부르는 쪽이 먼저 한다.
+     */
+    public Map<Long, List<String>> findTagNamesByArticleIds(List<Long> articleIds) {
+        List<TagRow> rows = jdbcClient.sql("""
+                        SELECT article_id, name FROM article_tags
+                         WHERE article_id IN (:articleIds)
+                         ORDER BY article_id, position
+                        """)
+                .param("articleIds", articleIds)
+                .query((rs, rowNum) -> new TagRow(rs.getLong("article_id"), rs.getString("name")))
+                .list();
+
+        Map<Long, List<String>> tagsByArticle = new HashMap<>();
+        for (TagRow row : rows) {
+            List<String> names = tagsByArticle.get(row.articleId());
+            if (names == null) {
+                names = new ArrayList<>();
+                tagsByArticle.put(row.articleId(), names);
+            }
+            names.add(row.name());
+        }
+        return tagsByArticle;
+    }
+
+    private record TagRow(Long articleId, String name) {
     }
 }

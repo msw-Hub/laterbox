@@ -103,6 +103,9 @@ class ArticleListIntegrationTest extends IntegrationTestSupport {
         long done = insertArticle(me.id(), "요약 끝난 글", BASE.plusSeconds(60), true);
         jdbcClient.sql("UPDATE articles SET extract_status = 'COMPLETED', summary_status = 'COMPLETED' WHERE id = :id")
                 .param("id", done).update();
+        jdbcClient.sql("INSERT INTO article_summaries (article_id, line1, line2, line3, is_partial, created_at) "
+                        + "VALUES (:id, '첫째', '둘째', '셋째', false, now())")
+                .param("id", done).update();
         long deleted = insertArticle(me.id(), "지운 글", BASE.plusSeconds(120), false);
         jdbcClient.sql("UPDATE articles SET deleted_at = now() WHERE id = :id").param("id", deleted).update();
         insertArticle(other.id(), "남의 글", BASE.plusSeconds(180), false);
