@@ -1,5 +1,6 @@
+import { redirect } from 'react-router'
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router'
-import { fetchArticle, saveManualContent, setArticleRead } from '../../api/articles'
+import { deleteArticle, fetchArticle, saveManualContent, setArticleRead } from '../../api/articles'
 import { ApiError } from '../../api/client'
 import type { ArticleDetail } from '../../api/types'
 import { errorMessage } from '../../lib/errorMessages'
@@ -35,9 +36,19 @@ export async function readLoader({ params, request }: LoaderFunctionArgs): Promi
   }
 }
 
-/** 읽기 action: 읽음 상태 바꾸기, 본문 직접 넣기(intent=manualContent)를 서버에 보낸다. 성공하면 loader가 다시 불려 화면이 갱신된다. */
+/** 읽기 action: 읽음 상태 바꾸기, 본문 직접 넣기(intent=manualContent), 삭제(intent=delete)를 서버에 보낸다. 성공하면 loader가 다시 불려 화면이 갱신된다. */
 export async function readAction({ params, request }: ActionFunctionArgs): Promise<ReadActionResult> {
   const form = await request.formData()
+  if (form.get('intent') === 'delete') {
+    try {
+      await deleteArticle(String(params.articleId))
+    } catch (error) {
+      if (error instanceof ApiError) return { message: errorMessage(error) }
+      throw error
+    }
+    // 삭제된 글 주소에 남지 않도록 목록으로 보내고, 목록 위쪽에 안내를 보인다(SCREENS 6.3)
+    throw redirect('/?deleted=1')
+  }
   if (form.get('intent') === 'manualContent') {
     try {
       await saveManualContent(String(params.articleId), {

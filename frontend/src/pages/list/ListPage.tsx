@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Form, Link, useLoaderData, useNavigation, useRevalidator, useSearchParams } from 'react-router'
 import type { ReadStatus } from '../../api/types'
 import { SiteHeader } from '../../components/SiteHeader'
@@ -14,7 +14,7 @@ const READ_FILTERS: { value: ReadStatus; label: string }[] = [
   { value: 'READ', label: '읽음' },
 ]
 
-/** 목록 화면(시안 list.html). 검색어·읽음 필터·태그·쪽은 주소 쿼리에 두고, 글 목록은 loader 결과를 그대로 그린다. 저장 창 동작은 Task 080에서 붙인다. */
+/** 목록 화면(시안 list.html). 검색어·읽음 필터·태그·쪽은 주소 쿼리에 두고, 글 목록은 loader 결과를 그대로 그린다. */
 export function ListPage() {
   const user = useCurrentUser()
   const loaderData = useLoaderData() as ListLoaderData
@@ -23,6 +23,9 @@ export function ListPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   // 읽기 화면의 "+ 글 저장"은 /?save=1로 와서 저장 창을 바로 연다. 데모는 열 수 없다(SCREENS 1.1)
   const [saveOpen, setSaveOpen] = useState(user.role !== 'DEMO' && searchParams.has('save'))
+  const [acceptedNotice, setAcceptedNotice] = useState(false) // 저장 요청이 접수된 뒤 목록 위쪽에 보이는 안내
+  const deleted = searchParams.has('deleted') // 읽기 화면에서 글을 삭제하고 넘어왔다
+  const deletedRef = useRef<HTMLDivElement>(null)
 
   const query = parseListQuery(searchParams)
   const hasCondition = hasListCondition(query)
@@ -46,6 +49,26 @@ export function ListPage() {
     if (buttons && buttons.length > 0) buttons[Math.min(toggled.index, buttons.length - 1)].focus()
     else resetRef.current?.focus()
   }, [loaderData, navigation.state])
+
+  // 삭제 뒤 이 화면으로 오면 포커스가 사라지지 않도록 삭제 안내로 옮긴다(브라우저 기능)
+  useEffect(() => {
+    if (deleted) deletedRef.current?.focus()
+  }, [deleted])
+
+  // 저장이 접수되면 창을 닫고 안내를 보인다
+  const handleAccepted = useCallback(() => {
+    setSaveOpen(false)
+    setAcceptedNotice(true)
+  }, [])
+
+  /** 삭제 안내를 닫는다. 주소의 deleted 표시도 지워 새로고침해도 다시 뜨지 않게 한다. */
+  function closeDeletedNotice() {
+    const next = new URLSearchParams(searchParams)
+    next.delete('deleted')
+    setSearchParams(next, { replace: true })
+    // 포커스를 받던 안내가 사라지므로 검색칸으로 옮긴다(body로 빠지지 않게)
+    document.getElementById('search-query')?.focus()
+  }
 
   /** 조건을 바꿔 첫 쪽부터 다시 본다. */
   function changeQuery(next: Partial<typeof query>) {
@@ -139,6 +162,23 @@ export function ListPage() {
       <main id="main-content" className="page-main">
         <h1 className="sr-only">저장한 글 목록</h1>
 
+        {acceptedNotice && (
+          <div className="notice notice--info" role="status">
+            <div className="notice-row">
+              <p>저장 요청이 접수되었습니다. 목록 맨 위에 수집 대기 상태로 추가되었습니다.</p>
+              <button type="button" className="btn btn-sm" onClick={() => setAcceptedNotice(false)}>닫기</button>
+            </div>
+          </div>
+        )}
+        {deleted && (
+          <div ref={deletedRef} className="notice notice--info" role="status" tabIndex={-1}>
+            <div className="notice-row">
+              <p>글을 삭제했습니다.</p>
+              <button type="button" className="btn btn-sm" onClick={closeDeletedNotice}>닫기</button>
+            </div>
+          </div>
+        )}
+
         <section className="list-controls" aria-label="검색과 필터">
           {/* 읽음·태그 조건을 유지한 채 검색어만 바꾸고 첫 쪽으로 간다 */}
           <Form className="search-form" role="search">
@@ -194,7 +234,7 @@ export function ListPage() {
         {body}
       </main>
 
-      {canChange && <SaveDialog open={saveOpen} onClose={() => setSaveOpen(false)} />}
+      {canChange && <SaveDialog open={saveOpen} onClose={() => setSaveOpen(false)} onAccepted={handleAccepted} />}
     </>
   )
 }

@@ -7,7 +7,7 @@ describe('errorMessage', () => {
   // 막는 사고: 한도 숫자를 화면에 하드코딩해 설정값과 어긋남
   it('하루 저장 한도 초과는 오류에 담긴 한도 숫자를 쓴다', () => {
     const error = new ApiError(429, 'DAILY_SAVE_LIMIT_EXCEEDED', '', { dailyLimit: 20 })
-    expect(errorMessage(error)).toContain('20개')
+    expect(errorMessage(error)).toBe('오늘 저장할 수 있는 개수(20개)를 모두 사용했습니다. 자정(한국 시간 기준)이 지나면 다시 저장할 수 있습니다.')
   })
 
   // 막는 사고: 서버 detail이나 상태 코드 숫자가 화면에 그대로 나감
