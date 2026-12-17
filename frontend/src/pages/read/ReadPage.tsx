@@ -115,7 +115,6 @@ function ArticleView({ article, canChange }: ArticleViewProps) {
                 type="button"
                 className="btn btn-danger"
                 aria-expanded={deleteOpen}
-               
                 onClick={() => setDeleteOpen(true)}
               >
                 삭제

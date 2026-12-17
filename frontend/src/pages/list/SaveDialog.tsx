@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, MutableRefObject, SyntheticEvent } from 'react'
 import { Link, useFetcher } from 'react-router'
 import { BLANK_URL_VIEW } from '../../lib/saveMessages'
 import type { ListActionResult } from './listData'
@@ -13,6 +13,7 @@ interface SaveDialogProps {
 /** 목록 위에 뜨는 글 저장 창(시안 list.html의 dialog). 열려 있는 동안에만 입력 부분을 만들어 열 때마다 처음 상태로 시작한다. */
 export function SaveDialog({ open, onClose, onAccepted }: SaveDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const savingRef = useRef(false) // 저장 요청 중인지(입력 부분이 알려 준다)
 
   // 브라우저 기능(<dialog>.showModal)을 쓰므로 effect를 쓴다. 닫으면 열었던 버튼으로 포커스가 돌아간다
   useEffect(() => {
@@ -26,24 +27,34 @@ export function SaveDialog({ open, onClose, onAccepted }: SaveDialogProps) {
     if (!open && dialog.open) dialog.close()
   }, [open])
 
+  // 저장 중에는 Esc로 닫지 않는다. 닫히면 접수돼도 목록 위 접수 안내가 뜨지 않는다
+  function handleCancel(event: SyntheticEvent<HTMLDialogElement>) {
+    if (savingRef.current) event.preventDefault()
+  }
+
   return (
-    <dialog ref={dialogRef} className="save-dialog" aria-labelledby="save-dialog-title" onClose={onClose}>
+    <dialog ref={dialogRef} className="save-dialog" aria-labelledby="save-dialog-title" onClose={onClose} onCancel={handleCancel}>
       <div className="save-dialog-header">
         <h2 id="save-dialog-title" className="save-dialog-title">글 저장</h2>
         <button type="button" className="btn btn-link" onClick={onClose}>닫기</button>
       </div>
-      {open && <SaveForm onClose={onClose} onAccepted={onAccepted} />}
+      {open && <SaveForm onClose={onClose} onAccepted={onAccepted} savingRef={savingRef} />}
     </dialog>
   )
 }
 
 /** 저장 입력과 결과 안내(이미 저장됨, 잘못된 주소, 하루 한도 초과 등). */
-function SaveForm({ onClose, onAccepted }: Omit<SaveDialogProps, 'open'>) {
+function SaveForm({ onClose, onAccepted, savingRef }: Omit<SaveDialogProps, 'open'> & { savingRef: MutableRefObject<boolean> }) {
   const fetcher = useFetcher<ListActionResult>()
   const inputRef = useRef<HTMLInputElement>(null)
   const noticeRef = useRef<HTMLDivElement>(null)
   const [blank, setBlank] = useState(false) // 주소를 비우고 저장을 눌렀다(서버에 보내지 않는다)
   const saving = fetcher.state !== 'idle'
+
+  // 저장 중인지 창(부모)에 알려 Esc 닫기를 막게 한다
+  useEffect(() => {
+    savingRef.current = saving
+  }, [saving, savingRef])
   const saved = fetcher.data?.saved
   const view = blank ? BLANK_URL_VIEW : fetcher.data?.saveError
 
@@ -52,13 +63,14 @@ function SaveForm({ onClose, onAccepted }: Omit<SaveDialogProps, 'open'>) {
     if (saved?.kind === 'accepted') onAccepted()
   }, [saved, onAccepted])
 
-  // 결과가 나오면 포커스를 옮긴다(브라우저 기능). 잘못된 주소는 입력칸, 나머지는 안내 상자(SCREENS 5.3)
+  // 서버 결과가 새로 오면 포커스를 옮긴다(브라우저 기능). 잘못된 주소는 입력칸, 나머지는 안내 상자(SCREENS 5.3).
+  // 입력 중 빈 주소 안내가 사라질 때는 옮기지 않는다(빈 주소는 handleSubmit에서 입력칸에 포커스를 둔다)
+  const result = fetcher.data
   useEffect(() => {
-    if (saving) return
-    if (saved?.kind === 'duplicate' && !view) noticeRef.current?.focus()
-    else if (view?.kind === 'invalid') inputRef.current?.focus()
-    else if (view) noticeRef.current?.focus()
-  }, [saving, saved, view])
+    if (saving || !result) return
+    if (result.saveError?.kind === 'invalid') inputRef.current?.focus()
+    else if (result.saveError || result.saved?.kind === 'duplicate') noticeRef.current?.focus()
+  }, [saving, result])
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     if (!inputRef.current?.value.trim()) {

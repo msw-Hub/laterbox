@@ -66,6 +66,8 @@ export function ListPage() {
     const next = new URLSearchParams(searchParams)
     next.delete('deleted')
     setSearchParams(next, { replace: true })
+    // 포커스를 받던 안내가 사라지므로 검색칸으로 옮긴다(body로 빠지지 않게)
+    document.getElementById('search-query')?.focus()
   }
 
   /** 조건을 바꿔 첫 쪽부터 다시 본다. */
