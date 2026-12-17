@@ -79,7 +79,11 @@ export function AdminPage() {
           setConfirm({ memberId: member.id, action, resultAtOpen: fetcher.data })
         }}
         onCancelConfirm={cancelConfirm}
-        onSubmit={(action) => { submittedRef.current = { action, memberId: member.id, pendingIndex: index } }}
+        onSubmit={(action) => {
+          submittedRef.current = { action, memberId: member.id, pendingIndex: index }
+          // 다른 줄의 확인 상자가 열려 있으면 닫는다(그 줄이 처리 중인 것처럼 보이지 않게)
+          if (confirm && confirm.memberId !== member.id) setConfirm(null)
+        }}
       />
     ))
   }
@@ -151,16 +155,19 @@ export function AdminPage() {
               <p className="admin-desc">가입 신청을 승인하거나 기존 회원의 이용 상태를 관리합니다.</p>
             </header>
 
-            {!busy && fetcher.data && (
-              <div
-                ref={noticeRef}
-                className={fetcher.data.ok ? 'notice notice--info' : 'notice notice--error'}
-                role={fetcher.data.ok ? 'status' : 'alert'}
-                tabIndex={-1}
-              >
-                <p>{fetcher.data.message}</p>
-              </div>
-            )}
+            {/* 안내 자리는 항상 그려 둔다. 새로 생긴 live region은 화면 낭독기가 읽지 않는 경우가 많다 */}
+            <div aria-live="polite">
+              {!busy && fetcher.data && (
+                <div
+                  ref={noticeRef}
+                  className={fetcher.data.ok ? 'notice notice--info' : 'notice notice--error'}
+                  role={fetcher.data.ok ? undefined : 'alert'}
+                  tabIndex={-1}
+                >
+                  <p>{fetcher.data.message}</p>
+                </div>
+              )}
+            </div>
 
             {body}
           </div>

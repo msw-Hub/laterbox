@@ -18,6 +18,8 @@ export interface AdminActionResult {
 // 이유를 따로 알려 줄 오류. 나머지는 화면 필드표 7.3의 처리 실패 문구를 쓴다
 const SPECIFIC_ERRORS = ['MEMBER_NOT_FOUND', 'INVALID_MEMBER_STATUS', 'MEMBER_NOT_MANAGEABLE', 'ADMIN_REQUIRED', 'CSRF_INVALID']
 
+const FAILED_MESSAGE = '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+
 const DONE_MESSAGES: Record<MemberAction, string> = {
   approve: '님의 가입 신청을 승인했습니다.',
   reject: '님의 가입 신청을 거절하고 신청 정보를 지웠습니다.',
@@ -40,13 +42,17 @@ export async function adminLoader({ request }: LoaderFunctionArgs): Promise<Admi
 export async function adminAction({ request }: ActionFunctionArgs): Promise<AdminActionResult> {
   const form = await request.formData()
   const action = String(form.get('intent')) as MemberAction
+  // 화면에 없는 값이면 요청을 보내지 않는다
+  if (!Object.keys(DONE_MESSAGES).includes(action)) {
+    return { ok: false, message: FAILED_MESSAGE }
+  }
   try {
     await changeMember(String(form.get('memberId') ?? ''), action)
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
     const message = SPECIFIC_ERRORS.includes(error.errorCode)
       ? errorMessage(error)
-      : '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+      : FAILED_MESSAGE
     return { ok: false, message }
   }
   // 거절은 응답에 회원 정보가 없어 화면이 보낸 이름·아이디로 안내를 만든다
