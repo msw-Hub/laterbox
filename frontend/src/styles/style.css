@@ -1500,3 +1500,42 @@ dialog.save-dialog::backdrop {
     justify-content: space-between;
   }
 }
+
+/* ==========================================================================
+   화면 이동 중 진행 막대
+   ========================================================================== */
+
+/* 응답이 빠르면 깜빡이지 않게 150ms 뒤에 나타난다 */
+.nav-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 3px;
+  overflow: hidden;
+  opacity: 0;
+  z-index: 200;
+  animation: nav-progress-show 0s linear 150ms forwards;
+}
+
+.nav-progress::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--color-accent);
+  animation: nav-progress-slide 1.1s ease-in-out infinite;
+}
+
+@keyframes nav-progress-show {
+  to { opacity: 1; }
+}
+
+@keyframes nav-progress-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+/* 움직임 줄이기 설정이면 움직이지 않는 막대로 보인다 */
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress::before {
+    animation: none;
+  }
+}

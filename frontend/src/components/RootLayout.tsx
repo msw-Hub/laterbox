@@ -1,12 +1,16 @@
-import { Outlet, isRouteErrorResponse, useRouteError } from 'react-router'
+import { Outlet, isRouteErrorResponse, useNavigation, useRouteError } from 'react-router'
 import { ApiError } from '../api/client'
 import { errorMessage } from '../lib/errorMessages'
 
-/** 모든 화면 위에 건너뛰기 링크를 두는 최상위 틀. */
+/** 모든 화면 위에 건너뛰기 링크와 화면 이동 중 진행 막대를 두는 최상위 틀. */
 export function RootLayout() {
+  // 다음 화면의 데이터를 불러오는 동안에는 이전 화면이 남아 있으므로, 눌렸다는 표시를 막대로 보인다
+  const isNavigating = useNavigation().state === 'loading'
+
   return (
     <>
       <a className="skip-link" href="#main-content">본문으로 건너뛰기</a>
+      {isNavigating && <div className="nav-progress" role="progressbar" aria-label="화면을 불러오는 중" />}
       <Outlet />
     </>
   )
