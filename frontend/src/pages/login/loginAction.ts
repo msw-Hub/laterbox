@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client'
 import { errorMessage } from '../../lib/errorMessages'
 
 export interface LoginActionResult {
+  intent: 'login' | 'demo' // 어느 버튼으로 시도했는지. 아이디·비밀번호 칸과 안내를 연결할지 고르는 기준
   errorCode: string // 화면이 안내 종류(실패, 승인 대기, 이용 중지)를 고르는 기준
   message: string
 }
@@ -26,7 +27,7 @@ export async function loginAction({ request }: ActionFunctionArgs): Promise<Logi
   } catch (error) {
     // 3. 예상 가능한 실패는 안내 문구로 돌려준다. 그 밖의 오류는 오류 화면으로 넘긴다
     if (error instanceof ApiError) {
-      return { errorCode: error.errorCode, message: errorMessage(error) }
+      return { intent: intent === 'demo' ? 'demo' : 'login', errorCode: error.errorCode, message: errorMessage(error) }
     }
     throw error
   }

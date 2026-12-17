@@ -9,7 +9,7 @@ interface SiteHeaderProps {
 
 /** 목록·읽기·회원 관리가 함께 쓰는 머리글과 그 아래 데모 안내 띠. 역할별 버튼 숨김은 안내일 뿐이고 차단은 서버가 한다(SEC-05, SEC-09). */
 export function SiteHeader({ user, current, onOpenSave }: SiteHeaderProps) {
-  const logoutFetcher = useFetcher()
+  const logoutFetcher = useFetcher<{ message: string }>()
   const isAdmin = user.role === 'ADMIN'
   const canSave = user.role !== 'DEMO'
 
@@ -46,6 +46,11 @@ export function SiteHeader({ user, current, onOpenSave }: SiteHeaderProps) {
           </nav>
         </div>
       </header>
+      {logoutFetcher.state === 'idle' && logoutFetcher.data?.message && (
+        <div className="notice notice--error" role="alert">
+          <p>로그아웃하지 못했습니다. {logoutFetcher.data.message}</p>
+        </div>
+      )}
       {user.role === 'DEMO' && (
         <div className="demo-banner">
           <div className="demo-banner-inner">

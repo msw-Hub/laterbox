@@ -12,7 +12,8 @@ export function LoginPage() {
 
   // 승인 대기·이용 중지는 입력이 틀린 것이 아니므로 로그인 실패일 때만 입력칸을 오류로 표시한다(시안)
   const isCredentialError = result?.errorCode === 'INVALID_CREDENTIALS'
-  const errorId = result ? 'login-error' : undefined
+  // 데모 로그인 실패는 입력칸과 관계없으므로 아이디·비밀번호 로그인 실패일 때만 입력칸과 안내를 연결한다(시안)
+  const errorId = result?.intent === 'login' ? 'login-error' : undefined
 
   return (
     <main id="main-content" className="page-main page-main--narrow">

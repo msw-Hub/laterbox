@@ -40,6 +40,7 @@ describe('loginAction', () => {
     vi.stubGlobal('document', { cookie: 'XSRF-TOKEN=t' })
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(403, { status: 403, errorCode: 'ACCOUNT_PENDING' })))
     expect(await run({ intent: 'login', username: 'u', password: 'p' })).toEqual({
+      intent: 'login',
       errorCode: 'ACCOUNT_PENDING',
       message: '관리자 승인을 기다리는 계정입니다. 승인된 뒤 로그인할 수 있습니다.',
     })

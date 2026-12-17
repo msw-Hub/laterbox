@@ -1,7 +1,8 @@
 import { createBrowserRouter, redirect } from 'react-router'
 import type { LoaderFunctionArgs, ShouldRevalidateFunctionArgs } from 'react-router'
-import { fetchCurrentUser, logout } from './api/auth'
+import { fetchCurrentUser } from './api/auth'
 import { ensureCsrf } from './api/client'
+import { logoutAction } from './components/logoutAction'
 import { RootError, RootLayout, RootLoading } from './components/RootLayout'
 import { AdminPage } from './pages/admin/AdminPage'
 import { ListPage } from './pages/list/ListPage'
@@ -38,11 +39,6 @@ function shouldRevalidateRoot({ formMethod, currentUrl, nextUrl }: ShouldRevalid
   return wasPublic !== willBePublic
 }
 
-/** 로그아웃 요청을 처리하고 로그인 화면으로 보낸다(사용자가 직접 한 것이라 만료 안내를 붙이지 않는다). */
-async function logoutAction() {
-  await logout()
-  return redirect('/login')
-}
 
 export const router = createBrowserRouter([
   {
