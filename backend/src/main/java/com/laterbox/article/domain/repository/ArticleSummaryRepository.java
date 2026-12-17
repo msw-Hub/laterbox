@@ -1,5 +1,6 @@
 package com.laterbox.article.domain.repository;
 
+import com.laterbox.article.domain.enums.ExtractStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -83,6 +84,30 @@ public class ArticleSummaryRepository {
         return jdbcClient.sql("""
                         UPDATE articles SET extract_status = 'COMPLETED', summary_status = 'COMPLETED', updated_at = :now
                          WHERE id = :articleId AND deleted_at IS NULL
+                        """)
+                .param("articleId", articleId)
+                .param("now", Timestamp.from(now))
+                .update();
+    }
+
+    /**
+     * 지우지 않은 글의 행을 잠그고 추출 상태를 읽는다. 없는 글·삭제한 글은 빈 값이다.
+     * 관리자의 수동 요약(PRD 4.3)만 쓰므로 주인 조건이 없다. 공개 포트의 글 요청에는 쓰지 않는다(SEC-07).
+     */
+    public Optional<ExtractStatus> lockExtractStatus(Long articleId) {
+        return jdbcClient.sql("""
+                        SELECT extract_status FROM articles WHERE id = :articleId AND deleted_at IS NULL FOR UPDATE
+                        """)
+                .param("articleId", articleId)
+                .query(ExtractStatus.class)
+                .optional();
+    }
+
+    /** 요약을 다시 예약한 글의 상태를 PRD 4.2 표의 AI 요약 대기 행으로 바꾼다. */
+    public void markSummaryWaiting(Long articleId, Instant now) {
+        jdbcClient.sql("""
+                        UPDATE articles SET extract_status = 'COMPLETED', summary_status = 'PENDING', updated_at = :now
+                         WHERE id = :articleId
                         """)
                 .param("articleId", articleId)
                 .param("now", Timestamp.from(now))

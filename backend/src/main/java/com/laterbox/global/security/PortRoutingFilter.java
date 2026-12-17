@@ -22,7 +22,7 @@ import java.io.IOException;
 public class PortRoutingFilter extends OncePerRequestFilter {
 
     // 관리 경로. Spring MVC가 컨트롤러를 찾는 것과 같은 방식(세그먼트별로 디코딩)으로 비교해야
-    // /%69nternal/ping 같은 인코딩이나 끝 슬래시 없는 /internal 으로 이 검사를 피할 수 없다(PR #49 검수)
+    // /%69nternal/jobs/status 같은 인코딩이나 끝 슬래시 없는 /internal 으로 이 검사를 피할 수 없다(PR #49 검수)
     private static final PathPattern ADMIN_PATHS = PathPatternParser.defaultInstance.parse("/internal/**");
 
     private final AdminPort adminPort;

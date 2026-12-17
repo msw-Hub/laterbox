@@ -72,7 +72,7 @@ class AdminPortIntegrationTest extends IntegrationTestSupport {
         HttpClient client = HttpClient.newHttpClient();
 
         // when, then: 공개 포트로 관리 경로 → 로그인 여부와 상관없이 404
-        HttpResponse<String> publicAdminPath = send(client, publicPort, "/internal/ping");
+        HttpResponse<String> publicAdminPath = send(client, publicPort, "/internal/jobs/status");
         assertThat(publicAdminPath.statusCode()).isEqualTo(404);
         assertThat(publicAdminPath.body()).contains("\"errorCode\":\"NOT_FOUND\"");
 
@@ -81,14 +81,14 @@ class AdminPortIntegrationTest extends IntegrationTestSupport {
         assertThat(adminPublicPath.statusCode()).isEqualTo(404);
 
         // when, then: 관리 포트의 관리 경로는 열려 있고, 로그인하지 않았으면 401
-        HttpResponse<String> adminPath = send(client, adminPort.actualPort(), "/internal/ping");
+        HttpResponse<String> adminPath = send(client, adminPort.actualPort(), "/internal/jobs/status");
         assertThat(adminPath.statusCode()).isEqualTo(401);
         assertThat(adminPath.body()).contains("\"errorCode\":\"UNAUTHORIZED\"");
     }
 
     @ParameterizedTest
     @CsvSource({
-            "/%69nternal/ping",      // %69는 i. 글자를 인코딩해 경로 비교를 피하려는 요청
+            "/%69nternal/jobs/status",      // %69는 i. 글자를 인코딩해 경로 비교를 피하려는 요청
             "/%69nternal/auth/csrf",
             "/internal",             // 끝 슬래시 없음
             "/internal/"             // 관리 경로의 맨 앞
@@ -116,7 +116,7 @@ class AdminPortIntegrationTest extends IntegrationTestSupport {
     @Test
     void 관리_포트에서_로그인한_관리자만_응답을_받는다() throws Exception {
         // given: 로그인하지 않은 요청은 401
-        mockMvc.perform(get("/internal/ping").with(onAdminPort()))
+        mockMvc.perform(get("/internal/jobs/status").with(onAdminPort()))
                 .andExpect(status().isUnauthorized());
 
         // when: 관리 포트에서 관리자로 로그인한다
@@ -128,9 +128,9 @@ class AdminPortIntegrationTest extends IntegrationTestSupport {
 
         // then: 그 세션으로 관리 경로가 응답한다
         Cookie adminSession = lastSessionCookie(login);
-        mockMvc.perform(get("/internal/ping").with(onAdminPort()).cookie(adminSession))
+        mockMvc.perform(get("/internal/jobs/status").with(onAdminPort()).cookie(adminSession))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("OK"));
+                .andExpect(jsonPath("$.data.countsByTypeAndStatus").exists());
 
         // when: 관리 포트에서 로그아웃한다(PR #49 검수 지적 2)
         mockMvc.perform(post("/internal/auth/logout").with(onAdminPort()).with(CsrfSupport.validToken(mockMvc))
@@ -139,7 +139,7 @@ class AdminPortIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data").doesNotExist());
 
         // then: 로그아웃한 세션은 더 이상 통하지 않는다
-        mockMvc.perform(get("/internal/ping").with(onAdminPort()).cookie(adminSession))
+        mockMvc.perform(get("/internal/jobs/status").with(onAdminPort()).cookie(adminSession))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -217,7 +217,7 @@ class AdminPortIntegrationTest extends IntegrationTestSupport {
                 .andReturn();
 
         // when, then: 같은 세션 번호를 관리 포트에 보낸다
-        mockMvc.perform(get("/internal/ping").with(onAdminPort()).cookie(lastSessionCookie(publicLogin)))
+        mockMvc.perform(get("/internal/jobs/status").with(onAdminPort()).cookie(lastSessionCookie(publicLogin)))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -234,9 +234,9 @@ class AdminPortIntegrationTest extends IntegrationTestSupport {
                 .andExpect(status().isOk()).andReturn());
 
         // when, then
-        mockMvc.perform(get("/internal/ping").with(onAdminPort()).cookie(memberSession))
+        mockMvc.perform(get("/internal/jobs/status").with(onAdminPort()).cookie(memberSession))
                 .andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/internal/ping").with(onAdminPort()).cookie(demoSession))
+        mockMvc.perform(get("/internal/jobs/status").with(onAdminPort()).cookie(demoSession))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -260,7 +260,7 @@ class AdminPortIntegrationTest extends IntegrationTestSupport {
         moveLastAccessBack(publicSession, thirtyOneMinutes);
 
         // then: 관리 포트 세션은 끝났고, 공개 포트 세션은 살아 있다
-        mockMvc.perform(get("/internal/ping").with(onAdminPort()).cookie(adminSession))
+        mockMvc.perform(get("/internal/jobs/status").with(onAdminPort()).cookie(adminSession))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/auth/me").cookie(publicSession))
                 .andExpect(status().isOk());
