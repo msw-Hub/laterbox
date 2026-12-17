@@ -1,5 +1,5 @@
 import { ApiError, apiRequest, refreshCsrf, setSessionActive } from './client'
-import type { CurrentUser } from './types'
+import type { CurrentUser, SignupRequest, SignupResponse } from './types'
 
 /** 로그인한 사용자를 조회한다. 로그인 전(401)이면 null이다. 로그인·회원가입 화면이 이동 없이 보이게 401을 오류로 두지 않는다. */
 export async function fetchCurrentUser(signal?: AbortSignal): Promise<CurrentUser | null> {
@@ -44,5 +44,11 @@ export async function demoLogin(): Promise<CurrentUser> {
   const { data } = await apiRequest<CurrentUser>('/api/auth/demo', { method: 'POST', allowUnauthorized: true })
   setSessionActive(true)
   await refreshCsrf()
+  return data
+}
+
+/** 가입을 신청한다. 승인 대기 상태로 만들어질 뿐 로그인되지 않는다(세션이 없어 CSRF 토큰도 그대로다). */
+export async function signup(input: SignupRequest): Promise<SignupResponse> {
+  const { data } = await apiRequest<SignupResponse>('/api/auth/signup', { method: 'POST', body: input })
   return data
 }
