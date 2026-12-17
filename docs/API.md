@@ -528,6 +528,7 @@ Spring MVC `ProblemDetail`(RFC 9457, `Content-Type: application/problem+json`)�
     ],
     "fallbackSummary": "PostgreSQL 작업 큐에서 SKIP LOCKED와 fencing을 함께 쓰는 패턴을 설명합니다.",
     "tags": ["PostgreSQL", "작업 큐", "동시성", "fencing"],
+    "contentSource": "AUTO",
     "contentHtml": "<p>작업 큐에서 여러 워커가 동시에 대기 작업을 가져갈 때...</p>",
     "contentTruncated": false
   }
