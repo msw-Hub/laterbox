@@ -306,6 +306,12 @@ class AdminQueueIntegrationTest extends IntegrationTestSupport {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("CSRF_INVALID"));
 
+        // when, then: 숫자가 아닌 글 ID는 400이다
+        mockMvc.perform(post("/internal/articles/abc/summarize").with(onAdminPort())
+                        .with(CsrfSupport.validToken(mockMvc)).header("Origin", ADMIN_ORIGIN).cookie(adminSession))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
+
         // when, then: 공개 포트에는 경로가 없다
         mockMvc.perform(post(path).with(onPort(publicPort)).with(CsrfSupport.validToken(mockMvc))
                         .header("Origin", PUBLIC_ORIGIN).cookie(publicSession))
