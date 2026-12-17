@@ -82,8 +82,9 @@ function ArticleView({ article, canChange }: ArticleViewProps) {
 
   function closeManualBox() {
     setManualOpen(false)
-    // 저장 성공으로 버튼이 사라졌으면(수집 실패 → 완료) 돌려줄 곳이 없다
+    // 저장 성공으로 버튼이 사라졌으면(수집 실패 → 완료) 글 제목으로 포커스를 옮긴다(body로 빠지지 않게)
     if (openerRef.current?.isConnected) openerRef.current.focus()
+    else document.getElementById('article-title')?.focus()
   }
 
   return (
@@ -115,7 +116,7 @@ function ArticleView({ article, canChange }: ArticleViewProps) {
 
       <article aria-labelledby="article-title">
         <header className="reading-header">
-          <h1 id="article-title" className="reading-title">{title}</h1>
+          <h1 id="article-title" className="reading-title" tabIndex={-1}>{title}</h1>
           <div className="reading-meta">
             <span>{article.source}</span>
             {article.author && <span>작성: {article.author}</span>}

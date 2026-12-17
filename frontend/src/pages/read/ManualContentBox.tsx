@@ -19,7 +19,6 @@ interface ManualContentBoxProps {
 export function ManualContentBox({ hasContent, onClose }: ManualContentBoxProps) {
   const fetcher = useFetcher<ReadActionResult>()
   const textRef = useRef<HTMLTextAreaElement>(null)
-  const skipNextInput = useRef(false) // 붙여넣기로 생기는 input 이벤트가 방금 보관한 서식을 지우지 않게 한 번 건너뛴다
   const [pastedHtml, setPastedHtml] = useState<string | null>(null)
   const [clientError, setClientError] = useState<string | null>(null)
   const saving = fetcher.state !== 'idle'
@@ -54,15 +53,15 @@ export function ManualContentBox({ hasContent, onClose }: ManualContentBoxProps)
       html: event.clipboardData.getData('text/html'),
     })
     setPastedHtml(kept)
-    skipNextInput.current = kept !== null
+    setClientError(null)
   }
 
   /** 2. 붙여넣은 뒤 한 글자라도 고치면 서식을 버린다(고친 내용이 무시되지 않게) */
-  function handleInput() {
-    if (skipNextInput.current) {
-      skipNextInput.current = false
-      return
-    }
+  function handleInput(event: FormEvent<HTMLTextAreaElement>) {
+    // 붙여넣기로 생긴 입력은 방금 보관한 서식을 지우지 않는다.
+    // 플래그로 "다음 입력 한 번"을 건너뛰면, 서식만 있고 글자가 없는 클립보드처럼 입력 이벤트가 오지 않을 때
+    // 플래그가 남아 사용자가 직접 친 첫 글자가 무시되므로 입력 종류로 판단한다
+    if ((event.nativeEvent as InputEvent).inputType === 'insertFromPaste') return
     setPastedHtml(null)
     setClientError(null)
   }
