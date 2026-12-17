@@ -16,7 +16,7 @@ public final class SummarySchema {
                             "type", "array",
                             "items", Map.of("type", "string"),
                             "minItems", 3,
-                            "maxItems", 3),
+                            "maxItems", 5),
                     "keywords", Map.of(
                             "type", "array",
                             "items", Map.of("type", "string", "maxLength", 30),

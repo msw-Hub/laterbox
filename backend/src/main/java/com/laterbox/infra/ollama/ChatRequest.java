@@ -17,7 +17,8 @@ record ChatRequest(
 
     record Options(
             @JsonProperty("num_ctx") int numCtx,
-            @JsonProperty("num_predict") int numPredict
+            @JsonProperty("num_predict") int numPredict,
+            double temperature          // 낮을수록 답이 일정하고 덜 지어낸다(2026-12-18 실험, TROUBLESHOOTING-SUMMARY-QUALITY.md)
     ) {
     }
 }

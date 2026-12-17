@@ -93,9 +93,10 @@ laterbox:
     base-url: ${OLLAMA_BASE_URL:http://ollama:11434}
     model: ${OLLAMA_MODEL:gemma4:e4b} # 최종 모델은 측정 뒤 정한다(Task 072)
     timeout: 20m                      # 전체 마감 시간. 요약 점유 30분보다 짧아야 한다
-    num-ctx: 8192
-    num-predict: 512
-    max-input-chars: 4000             # 본문 앞부분만 넣는다. 토큰 수를 보고 조정한다(PRD 6.3)
+    num-ctx: 16384                    # 1만 자 본문과 지시문, 출력이 모두 들어가야 한다(넘치면 앞이 조용히 잘린다)
+    num-predict: 1024
+    temperature: 0.2                  # 요약은 정확해야 하므로 낮춘다(gemma4 기본값 1). 모델 확정은 Task 072
+    max-input-chars: 10000            # 본문 앞부분만 넣는다. 토큰 수를 보고 조정한다(PRD 6.3)
   # 역할별 하루 저장 한도 (PRD 6.2)
   daily-save-limit:
     admin: 50

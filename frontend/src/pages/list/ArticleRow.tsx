@@ -77,7 +77,7 @@ export function ArticleRow({ article, canChange, activeTag, onToggleTag, onReadT
               key={tag}
               type="button"
               className="tag-chip"
-              aria-pressed={activeTag === tag}
+              aria-pressed={activeTag.toLowerCase() === tag.toLowerCase()}
               onClick={() => onToggleTag(tag)}
             >
               #{tag}

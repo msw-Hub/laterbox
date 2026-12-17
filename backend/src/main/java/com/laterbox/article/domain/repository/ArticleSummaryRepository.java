@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -24,19 +25,29 @@ public class ArticleSummaryRepository {
     private final JdbcClient jdbcClient;
 
     /** 화면에 보여 줄 저장된 요약. partial은 본문 앞부분 기반인지다. */
-    public record StoredSummary(String line1, String line2, String line3, boolean partial) {
+    public record StoredSummary(List<String> lines, boolean partial) {
     }
 
     /** 요약을 저장한다. 이미 있으면 모든 값을 덮어쓴다(요약한 시각 포함). */
     public void upsertSummary(Long articleId, List<String> lines, boolean partial, String model,
                               int promptTokens, int outputTokens, long durationMs, Instant now) {
+        // 넷째·다섯째 문장은 없을 수 있어 NULL로 저장한다
+        String line4 = null;
+        String line5 = null;
+        if (lines.size() > 3) {
+            line4 = lines.get(3);
+        }
+        if (lines.size() > 4) {
+            line5 = lines.get(4);
+        }
         jdbcClient.sql("""
-                        INSERT INTO article_summaries (article_id, line1, line2, line3, is_partial, model,
+                        INSERT INTO article_summaries (article_id, line1, line2, line3, line4, line5, is_partial, model,
                                                        prompt_tokens, output_tokens, duration_ms, created_at)
-                        VALUES (:articleId, :line1, :line2, :line3, :partial, :model,
+                        VALUES (:articleId, :line1, :line2, :line3, :line4, :line5, :partial, :model,
                                 :promptTokens, :outputTokens, :durationMs, :now)
                         ON CONFLICT (article_id) DO UPDATE
                            SET line1 = EXCLUDED.line1, line2 = EXCLUDED.line2, line3 = EXCLUDED.line3,
+                               line4 = EXCLUDED.line4, line5 = EXCLUDED.line5,
                                is_partial = EXCLUDED.is_partial, model = EXCLUDED.model,
                                prompt_tokens = EXCLUDED.prompt_tokens, output_tokens = EXCLUDED.output_tokens,
                                duration_ms = EXCLUDED.duration_ms, created_at = EXCLUDED.created_at
@@ -45,6 +56,8 @@ public class ArticleSummaryRepository {
                 .param("line1", lines.get(0))
                 .param("line2", lines.get(1))
                 .param("line3", lines.get(2))
+                .param("line4", line4, Types.VARCHAR)
+                .param("line5", line5, Types.VARCHAR)
                 .param("partial", partial)
                 .param("model", model)
                 .param("promptTokens", promptTokens)
@@ -117,11 +130,19 @@ public class ArticleSummaryRepository {
     /** 저장된 요약. 없으면 빈 값이다. 주인 확인은 부르는 쪽이 먼저 한다. */
     public Optional<StoredSummary> findSummary(Long articleId) {
         return jdbcClient.sql("""
-                        SELECT line1, line2, line3, is_partial FROM article_summaries WHERE article_id = :articleId
+                        SELECT line1, line2, line3, line4, line5, is_partial FROM article_summaries WHERE article_id = :articleId
                         """)
                 .param("articleId", articleId)
-                .query((rs, rowNum) -> new StoredSummary(rs.getString("line1"), rs.getString("line2"),
-                        rs.getString("line3"), rs.getBoolean("is_partial")))
+                .query((rs, rowNum) -> {
+                    List<String> lines = new ArrayList<>();
+                    for (int number = 1; number <= 5; number++) {
+                        String line = rs.getString("line" + number);
+                        if (line != null) {
+                            lines.add(line);
+                        }
+                    }
+                    return new StoredSummary(lines, rs.getBoolean("is_partial"));
+                })
                 .optional();
     }
 

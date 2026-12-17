@@ -80,10 +80,11 @@ public class ArticleListRepository {
         }
         if (tag != null) {
             // 요약이 끝난 글의 태그만 걸린다. 다시 요약을 기다리거나 실패한 글에 남은 옛 태그는 제외한다.
+            // 대소문자는 구분하지 않는다(Java와 java는 같은 태그, 저장은 AI가 쓴 그대로, 2026-12-18)
             // JOIN 대신 EXISTS라 글이 중복되지 않아 개수와 페이지가 어긋나지 않는다
             where += " AND summary_status = 'COMPLETED' AND EXISTS (SELECT 1 FROM article_tags t"
                     + " JOIN article_summaries s ON s.article_id = t.article_id"
-                    + " WHERE t.article_id = articles.id AND t.name = :tag)";
+                    + " WHERE t.article_id = articles.id AND lower(t.name) = lower(:tag))";
         }
         return where;
     }

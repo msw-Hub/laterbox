@@ -128,7 +128,7 @@ export function ListPage() {
               article={article}
               canChange={canChange}
               activeTag={query.tag}
-              onToggleTag={(tag) => changeQuery({ tag: query.tag === tag ? '' : tag })}
+              onToggleTag={(tag) => changeQuery({ tag: query.tag.toLowerCase() === tag.toLowerCase() ? '' : tag })}
               onReadToggle={() => { toggledRef.current = { id: String(article.id), index } }}
             />
           ))}

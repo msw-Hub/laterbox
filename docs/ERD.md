@@ -54,6 +54,8 @@ erDiagram
         text line1
         text line2
         text line3
+        text line4 "없을 수 있음"
+        text line5 "없을 수 있음"
         boolean is_partial "앞부분 기반 요약인지"
         varchar model "사용한 모델"
         int prompt_tokens "입력 토큰 수"
@@ -142,6 +144,7 @@ API의 `summaryType`은 저장하지 않고 계산한다. `summary_status`가 `C
 | `ux_article_tags_article_name` | `(article_id, name)` 유니크. 한 글에 같은 태그가 두 번 저장되지 않는다 | PRD 6.3 |
 | `ck_article_tags_position`, `ck_article_tags_name` | 태그 위치는 1~5(글마다 최대 5개), 이름은 공백만일 수 없다 | PRD 6.3 |
 | `article_summaries`의 CHECK | `prompt_tokens`, `output_tokens`, `duration_ms`는 0 이상이다(V8) | Task 067 |
+| `ck_article_summaries_line_order` | 다섯째 문장은 넷째 문장이 있을 때만 저장한다(3~5문장, V10) | PRD FR-05, 6.3 |
 | 상태·종류 컬럼의 CHECK | `docs/API.md` 5.1의 값만 허용한다. 아래 두 컬럼은 허용 값이 다르다 | API 5.1 |
 | `articles.fallback_type`의 CHECK | `META_DESCRIPTION`, `EXCERPT`, `NONE`만 허용한다. `AI`는 저장하지 않고 계산한다 | API 5.1 |
 | `jobs.error_type`의 CHECK | PRD 4.6의 15종을 모두 허용한다(글 삭제로 취소된 `CANCELLED_BY_DELETE` 포함). 오류가 없으면 `NULL` | PRD 4.6 |
@@ -151,7 +154,7 @@ API의 `summaryType`은 저장하지 않고 계산한다. `summary_status`가 `C
 | 이름 | 내용 | 쓰는 곳 |
 |---|---|---|
 | `ix_articles_user_latest` | `(user_id, created_at DESC, id DESC) WHERE deleted_at IS NULL` | 내 글 목록(최신순) |
-| `ix_article_tags_name` | `(name, article_id)` | 태그로 거르기 |
+| `ix_article_tags_name` | `(name, article_id)` | 태그로 거르기. 2026-12-18부터 대소문자를 무시하는 `lower(name)` 비교라 지금은 이 인덱스를 쓰지 않는다(글마다 태그 5개 이내라 영향 작음) |
 | `ix_jobs_claim` | `(job_type, next_retry_at) WHERE status = 'PENDING'` | 작업 가져오기 |
 | `ix_request_limits_updated` | `(updated_at)` | 오래된 횟수 기록 지우기 |
 | `ix_jobs_lease` | `(lease_until) WHERE status = 'PROCESSING'` | 만료된 작업 복구 |

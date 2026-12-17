@@ -47,7 +47,7 @@ class OllamaClientTest {
         assertThat(request.getTarget()).isEqualTo("/api/chat");
         assertThat(request.getBody().utf8())
                 .contains("\"model\":\"test-model\"", "\"stream\":false", "\"think\":false")
-                .contains("\"num_ctx\":8192", "\"num_predict\":512")
+                .contains("\"num_ctx\":8192", "\"num_predict\":512", "\"temperature\":0.2")
                 .contains("\"format\":{", "\"keywords\"", "\"role\":\"system\"");
     }
 
@@ -105,7 +105,7 @@ class OllamaClientTest {
 
     private OllamaClient client(Duration timeout) {
         String baseUrl = "http://" + server.getHostName() + ":" + server.getPort();
-        return new OllamaClient(new OllamaProperties(baseUrl, "test-model", timeout, 8192, 512, 4000));
+        return new OllamaClient(new OllamaProperties(baseUrl, "test-model", timeout, 8192, 512, 4000, 0.2));
     }
 
     private static List<ChatMessage> messages() {
