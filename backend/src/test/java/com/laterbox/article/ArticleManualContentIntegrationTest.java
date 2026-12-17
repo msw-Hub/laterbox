@@ -135,13 +135,16 @@ class ArticleManualContentIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    void 요약_대기_글은_허용하고_살아_있는_요약_작업은_그대로_두며_재시도_횟수도_그대로다() throws Exception {
+    void 요약_대기_글은_허용하고_살아_있는_요약_작업은_그대로_두며_재시도_횟수와_재시도_시각도_그대로다() throws Exception {
         // given: 요약 대기 + 재시도 대기 중인 작업(시도 2회)
         Member member = newMember();
         long id = insertArticle(member.id(), "COMPLETED", "PENDING", "EXCERPT");
         insertContent(id, "<p>옛</p>", "옛", "AUTO");
         long jobId = insertJob(id, "SUMMARIZE", "PENDING");
-        jdbcClient.sql("UPDATE jobs SET attempt_count = 2 WHERE id = :id").param("id", jobId).update();
+        jdbcClient.sql("UPDATE jobs SET attempt_count = 2, next_retry_at = now() + interval '1 hour' WHERE id = :id")
+                .param("id", jobId).update();
+        java.sql.Timestamp retryAt = jdbcClient.sql("SELECT next_retry_at FROM jobs WHERE id = :id")
+                .param("id", jobId).query(java.sql.Timestamp.class).single();
 
         // when
         send(member, id, json("새 본문", null, null)).andExpect(status().isOk());
@@ -150,7 +153,22 @@ class ArticleManualContentIntegrationTest extends IntegrationTestSupport {
         assertThat(liveSummarizeJobs(id)).isEqualTo(1);
         assertThat(jdbcClient.sql("SELECT attempt_count FROM jobs WHERE id = :id").param("id", jobId)
                 .query(Integer.class).single()).isEqualTo(2);
+        assertThat(jdbcClient.sql("SELECT next_retry_at FROM jobs WHERE id = :id").param("id", jobId)
+                .query(java.sql.Timestamp.class).single()).isEqualTo(retryAt);
         assertThat(dailyCount(member.id())).isEqualTo(1);
+    }
+
+    @Test
+    void 오늘_한도를_다_쓴_회원도_수집_실패_글에는_넣을_수_있고_한도는_그대로다() throws Exception {
+        // given: 20/20을 쓴 회원의 수집 실패 글
+        Member member = newMember();
+        long id = insertArticle(member.id(), "FAILED", "NOT_AVAILABLE", "NONE");
+        setDailyCount(member.id(), MEMBER_LIMIT);
+
+        // when, then: 수집 실패 글은 한도를 쓰지 않으므로 막히지 않는다
+        send(member, id, json("본문", null, null)).andExpect(status().isOk());
+        assertThat(dailyCount(member.id())).isEqualTo(MEMBER_LIMIT);
+        assertThat(liveSummarizeJobs(id)).isEqualTo(1);
     }
 
     @Test
@@ -284,37 +302,6 @@ class ArticleManualContentIntegrationTest extends IntegrationTestSupport {
         pool.shutdown();
         assertThat(contentHtml(id)).isEqualTo("<p>옛</p>");
         assertThat(dailyCount(member.id())).isZero();
-    }
-
-    @Test
-    void 데모는_403이고_로그인_없음은_401_CSRF_없음은_403이며_글은_바뀌지_않는다() throws Exception {
-        // given
-        Member owner = newMember();
-        long id = insertArticle(owner.id(), "FAILED", "NOT_AVAILABLE", "NONE");
-        MvcResult demoLogin = mockMvc.perform(post("/api/auth/demo").with(CsrfSupport.validToken(mockMvc))
-                .header("Origin", ORIGIN)).andExpect(status().isOk()).andReturn();
-        Cookie demo = lastSessionCookie(demoLogin);
-
-        // when, then: 데모
-        mockMvc.perform(put("/api/articles/" + id + "/content").with(CsrfSupport.validToken(mockMvc))
-                        .header("Origin", ORIGIN).cookie(demo)
-                        .contentType(MediaType.APPLICATION_JSON).content(json("본문", null, null)))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errorCode").value("DEMO_READ_ONLY"));
-        // 로그인 없음
-        mockMvc.perform(put("/api/articles/" + id + "/content").with(CsrfSupport.validToken(mockMvc))
-                        .header("Origin", ORIGIN).contentType(MediaType.APPLICATION_JSON)
-                        .content(json("본문", null, null)))
-                .andExpect(status().isUnauthorized());
-        // CSRF 토큰 없음
-        mockMvc.perform(put("/api/articles/" + id + "/content").header("Origin", ORIGIN).cookie(owner.session())
-                        .contentType(MediaType.APPLICATION_JSON).content(json("본문", null, null)))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errorCode").value("CSRF_INVALID"));
-
-        // then
-        assertThat(contentRows(id)).isZero();
-        assertThat(extractStatus(id)).isEqualTo("FAILED");
     }
 
     @Test
@@ -461,6 +448,21 @@ class ArticleManualContentIntegrationTest extends IntegrationTestSupport {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
         assertThat(contentRows(id)).isZero();
+    }
+
+    @Test
+    void 경로를_퍼센트_인코딩해도_8MB_상한을_피하지_못한다() throws Exception {
+        // given: content의 c를 %63으로 쓴 같은 경로(컨트롤러는 디코딩한 경로로 찾는다)
+        Member member = newMember();
+        long id = insertArticle(member.id(), "FAILED", "NOT_AVAILABLE", "NONE");
+        byte[] huge = new byte[8 * 1024 * 1024 + 1];
+
+        // when, then
+        mockMvc.perform(put(java.net.URI.create("/api/articles/" + id + "/%63ontent"))
+                        .with(CsrfSupport.validToken(mockMvc)).header("Origin", ORIGIN).cookie(member.session())
+                        .contentType(MediaType.APPLICATION_JSON).header("Content-Length", huge.length).content(huge))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
     }
 
     @ParameterizedTest

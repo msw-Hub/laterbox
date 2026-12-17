@@ -10,6 +10,7 @@ import com.laterbox.global.error.FieldBusinessException;
 import com.laterbox.global.error.FieldErrorDetail;
 import com.laterbox.global.security.LoginUser;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Service;
 
@@ -19,6 +20,7 @@ import java.util.regex.Pattern;
  * 본문 직접 넣기(PRD FR-18, Task 111)의 앞 단계. 트랜잭션 없이 입력을 다듬고 본문을 만든 뒤(CPU 작업),
  * 저장은 ArticleManualContentWriter의 트랜잭션에 넘긴다. 큰 입력을 정제하는 동안 글 행 잠금을 쥐지 않기 위해서다.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @EnableConfigurationProperties(ContentProperties.class)
@@ -48,6 +50,10 @@ public class ArticleManualContentService {
         // 3. 본문을 만든다(트랜잭션 밖). 쓸 글자가 없으면 400이다
         ManualContentBuilder.Built built = ManualContentBuilder.build(request.text(), request.html(), originalUrl,
                 contentProperties.maxSanitizedLength());
+        if (built.htmlError() != null) {
+            // 예외 클래스 이름만 남긴다. 본문·제목은 남기지 않는다(SEC-08)
+            log.warn("붙여넣은 HTML 처리 실패, 텍스트로 저장: articleId={}, reason={}", articleId, built.htmlError());
+        }
         if (built.html().isEmpty()) {
             throw new FieldBusinessException(ErrorCode.VALIDATION_ERROR, "직접 넣은 본문에 쓸 글자가 없음",
                     new FieldErrorDetail("text", "본문을 입력해 주세요."));

@@ -10,7 +10,6 @@ import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
@@ -19,15 +18,13 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 
 /**
- * 본문 직접 넣기(PUT /api/articles/{id}/content) 요청 크기를 상한으로 막는다(docs/API.md 22번, 기본 8MB).
+ * 본문 직접 넣기(PUT /api/articles/** , 지금은 본문 넣기뿐) 요청 크기를 상한으로 막는다(docs/API.md 22번, 기본 8MB).
  * Tomcat에는 JSON 본문 상한 설정이 없어(form 전용 max-http-form-post-size만 있음) 직접 둔다.
  * 가장 먼저 도는 서블릿 필터로 등록해 FormContentFilter·Spring Security보다 앞에서 본문을 읽기 전에 센다.
  * 상한을 넘으면 400 VALIDATION_ERROR다(깨진 JSON과 달리 길이 오류이므로).
  */
 public class RequestBodyLimitFilter extends OncePerRequestFilter {
 
-    private static final String PATH_PATTERN = "/api/articles/*/content";
-    private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
     private static final int MAX_CAUSE_DEPTH = 10; // 원인 예외를 따라갈 최대 깊이(순환 방지)
 
     private final long maxBytes;
@@ -40,7 +37,9 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !"PUT".equals(request.getMethod()) || !PATH_MATCHER.match(PATH_PATTERN, request.getRequestURI());
+        // 경로를 비교하지 않고 등록한 패턴(/api/articles/*) 아래 PUT 전체에 건다. 디코딩하지 않은 주소를 비교하면
+        // /api/articles/1/%63ontent처럼 퍼센트 인코딩한 경로로 상한을 피할 수 있다(Task 111 검수). 지금 이 아래의 PUT은 본문 넣기뿐이다
+        return !"PUT".equals(request.getMethod());
     }
 
     @Override

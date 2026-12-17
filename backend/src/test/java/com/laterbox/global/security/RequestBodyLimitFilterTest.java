@@ -120,16 +120,13 @@ class RequestBodyLimitFilterTest {
     }
 
     @Test
-    void 다른_경로와_다른_메서드는_건드리지_않는다() throws Exception {
+    void PUT이_아닌_요청은_건드리지_않는다() throws Exception {
         // given
         RequestBodyLimitFilter filter = new RequestBodyLimitFilter(10, resolver);
-        MockHttpServletRequest other = new MockHttpServletRequest("PUT", "/api/articles/42/read");
-        other.setContent(new byte[100]);
         MockHttpServletRequest post = new MockHttpServletRequest("POST", PATH);
         post.setContent(new byte[100]);
 
         // when, then
-        assertThat(readAll(filter, other, new MockHttpServletResponse()).get()).isEqualTo(100);
         assertThat(readAll(filter, post, new MockHttpServletResponse()).get()).isEqualTo(100);
     }
 }
