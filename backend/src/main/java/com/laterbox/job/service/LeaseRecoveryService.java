@@ -2,6 +2,7 @@ package com.laterbox.job.service;
 
 import com.laterbox.job.domain.repository.JobFailureRepository;
 import com.laterbox.job.domain.repository.LeaseRecoveryRepository;
+import com.laterbox.job.domain.rule.BatchWindow;
 import com.laterbox.job.domain.rule.JobRetryPolicy;
 import com.laterbox.job.dto.ExpiredJob;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,7 @@ public class LeaseRecoveryService {
 
     private final LeaseRecoveryRepository leaseRecoveryRepository;
     private final JobFailureRepository jobFailureRepository;
+    private final BatchWindow batchWindow;
     private final Clock clock;
 
     /**
@@ -57,7 +59,9 @@ public class LeaseRecoveryService {
             }
 
             // 4. 아니면 실패 뒤 재시도와 같은 간격으로 대기로 돌리고 글은 대기 행으로
+            //    자동 실행 요약은 그 시각이 일괄 처리 시간대 밖이면 다음 시간대 시작으로 미룬다(PRD 4.3)
             Instant nextRetryAt = now.plus(JobRetryPolicy.retryDelay(job.attemptCount()));
+            nextRetryAt = batchWindow.adjustRetryAt(job.jobType(), job.runMode(), nextRetryAt);
             leaseRecoveryRepository.scheduleRetry(job.id(), job.lockToken(), nextRetryAt, now);
             jobFailureRepository.markArticleWaiting(job.articleId(), job.jobType(), now);
             log.warn("만료 복구: 재시도 예약: jobId={}, jobType={}, attempt={}, nextRetryAt={}",

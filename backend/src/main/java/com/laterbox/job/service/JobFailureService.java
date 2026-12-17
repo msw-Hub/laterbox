@@ -2,6 +2,7 @@ package com.laterbox.job.service;
 
 import com.laterbox.job.domain.repository.JobFailureRepository;
 import com.laterbox.job.domain.repository.JobResultRepository;
+import com.laterbox.job.domain.rule.BatchWindow;
 import com.laterbox.job.domain.rule.JobRetryPolicy;
 import com.laterbox.job.dto.ClaimedJob;
 import com.laterbox.job.dto.FailureOutcome;
@@ -16,7 +17,7 @@ import java.util.Optional;
 
 /**
  * 작업 실패 처리와 재시도 예약(PRD 4.3, 4.4, Task 039). 결과 반영과 같은 번호표·삭제 확인을 거친다.
- * 요약의 재시도 시각이 일괄 처리 시간대 밖이면 다음 시간대로 미루는 규칙은 Task 068에서 더한다.
+ * 자동 실행 요약의 재시도 시각이 일괄 처리 시간대 밖이면 다음 시간대로 미룬다(Task 068).
  */
 @Slf4j
 @Service
@@ -30,6 +31,7 @@ public class JobFailureService {
 
     private final JobResultRepository jobResultRepository;
     private final JobFailureRepository jobFailureRepository;
+    private final BatchWindow batchWindow;
     private final Clock clock;
 
     /** Retry-After가 없는 실패를 반영한다. 잠금을 쓰므로 읽기 전용이 아닌 트랜잭션을 건다. */
@@ -84,6 +86,8 @@ public class JobFailureService {
 
         // 5. 아니면 재시도 시각(429는 Retry-After 반영)을 정해 대기로 돌리고 글을 대기 행으로 되돌린다
         Instant nextRetryAt = JobRetryPolicy.nextRetryAt(job.attemptCount(), errorType, retryAfter, now);
+        //    자동 실행 요약은 그 시각이 일괄 처리 시간대 밖이면 다음 시간대 시작으로 미룬다(PRD 4.3)
+        nextRetryAt = batchWindow.adjustRetryAt(job.jobType(), job.runMode(), nextRetryAt);
         jobFailureRepository.scheduleRetry(job.id(), job.lockToken(), storedType, lastError, nextRetryAt, now);
         jobFailureRepository.markArticleWaiting(job.articleId(), job.jobType(), now);
         log.warn("작업 실패, 재시도 예약: jobId={}, jobType={}, attempt={}, errorType={}, nextRetryAt={}",

@@ -1,6 +1,9 @@
 package com.laterbox.job;
 
 import com.laterbox.job.domain.enums.JobType;
+import com.laterbox.job.domain.repository.JobFailureRepository;
+import com.laterbox.job.domain.repository.LeaseRecoveryRepository;
+import com.laterbox.job.domain.rule.BatchWindow;
 import com.laterbox.job.dto.ClaimedJob;
 import com.laterbox.job.dto.CompletionOutcome;
 import com.laterbox.job.service.JobClaimService;
@@ -19,8 +22,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +49,12 @@ class LeaseRecoveryIntegrationTest extends IntegrationTestSupport {
 
     @Autowired
     LeaseRecoveryService leaseRecoveryService;
+
+    @Autowired
+    LeaseRecoveryRepository leaseRecoveryRepository;
+
+    @Autowired
+    JobFailureRepository jobFailureRepository;
 
     @Autowired
     UserRepository userRepository;
@@ -158,6 +170,29 @@ class LeaseRecoveryIntegrationTest extends IntegrationTestSupport {
         assertThat(jobClaimService.claim(JobType.SUMMARIZE, "worker-1")).isEmpty();
         setUserStatus(member, "APPROVED");
         assertThat(jobClaimService.claim(JobType.SUMMARIZE, "worker-1").orElseThrow().id()).isEqualTo(jobId);
+    }
+
+    @Test
+    void 만료된_자동_요약은_다음_일괄_처리_시간대로_미루고_수동_실행은_미루지_않는다() {
+        // given: 자동·수동 요약을 가져간 채 서버가 꺼졌다
+        long autoJob = insertJob(insertArticle(newMember(), "COMPLETED", "PENDING"), "SUMMARIZE", 0);
+        long manualJob = insertJob(insertArticle(newMember(), "COMPLETED", "PENDING"), "SUMMARIZE", 0);
+        jdbcClient.sql("UPDATE jobs SET run_mode = 'MANUAL' WHERE id = :id").param("id", manualJob).update();
+        jobClaimService.claim(JobType.SUMMARIZE, "worker-1").orElseThrow();
+        jobClaimService.claim(JobType.SUMMARIZE, "worker-2").orElseThrow();
+        // 한국 시각 정오(01:00~07:00 밖)에 복구한다
+        LeaseRecoveryService outsideWindow = new LeaseRecoveryService(leaseRecoveryRepository, jobFailureRepository,
+                new BatchWindow(LocalTime.of(1, 0), LocalTime.of(7, 0)),
+                Clock.fixed(Instant.parse("2100-01-01T03:00:00Z"), ZoneOffset.UTC));
+
+        // when
+        outsideWindow.recoverExpired();
+
+        // then: 자동은 다음 날 01:00(한국 시각), 수동은 1분 뒤
+        assertThat(((Timestamp) job(autoJob).get("next_retry_at")).toInstant())
+                .isEqualTo(Instant.parse("2100-01-01T16:00:00Z"));
+        assertThat(((Timestamp) job(manualJob).get("next_retry_at")).toInstant())
+                .isEqualTo(Instant.parse("2100-01-01T03:01:00Z"));
     }
 
     private Long newMember() {

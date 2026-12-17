@@ -1,6 +1,9 @@
 package com.laterbox.job;
 
 import com.laterbox.job.domain.enums.JobType;
+import com.laterbox.job.domain.repository.JobFailureRepository;
+import com.laterbox.job.domain.repository.JobResultRepository;
+import com.laterbox.job.domain.rule.BatchWindow;
 import com.laterbox.job.dto.ClaimedJob;
 import com.laterbox.job.dto.FailureOutcome;
 import com.laterbox.job.service.JobClaimService;
@@ -19,8 +22,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.UUID;
 
@@ -40,6 +46,12 @@ class JobFailureIntegrationTest extends IntegrationTestSupport {
 
     @Autowired
     JobFailureService jobFailureService;
+
+    @Autowired
+    JobResultRepository jobResultRepository;
+
+    @Autowired
+    JobFailureRepository jobFailureRepository;
 
     @Autowired
     UserRepository userRepository;
@@ -267,6 +279,30 @@ class JobFailureIntegrationTest extends IntegrationTestSupport {
         ClaimedJob first = jobClaimService.claim(JobType.SUMMARIZE, "worker-1").orElseThrow();
 
         assertThat(jobFailureService.fail(first, "MODEL_INVALID_OUTPUT", "형식 오류")).isEqualTo(FailureOutcome.RETRY_SCHEDULED);
+    }
+
+    @Test
+    void 자동_요약의_재시도는_다음_일괄_처리_시간대로_미루고_수동_실행은_미루지_않는다() {
+        // given: 자동·수동 요약을 하나씩 가져갔다
+        long autoJob = insertJob(insertArticle(newMember(), "COMPLETED", "PENDING", "NONE"), "SUMMARIZE", 0);
+        ClaimedJob auto = jobClaimService.claim(JobType.SUMMARIZE, "worker-1").orElseThrow();
+        long manualJob = insertJob(insertArticle(newMember(), "COMPLETED", "PENDING", "NONE"), "SUMMARIZE", 0);
+        jdbcClient.sql("UPDATE jobs SET run_mode = 'MANUAL' WHERE id = :id").param("id", manualJob).update();
+        ClaimedJob manual = jobClaimService.claim(JobType.SUMMARIZE, "worker-1").orElseThrow();
+        // 한국 시각 정오(01:00~07:00 밖)에 실패한 것으로 본다
+        JobFailureService outsideWindow = new JobFailureService(jobResultRepository, jobFailureRepository,
+                new BatchWindow(LocalTime.of(1, 0), LocalTime.of(7, 0)),
+                Clock.fixed(Instant.parse("2100-01-01T03:00:00Z"), ZoneOffset.UTC));
+
+        // when
+        outsideWindow.fail(auto, "MODEL_ERROR", "모델 오류");
+        outsideWindow.fail(manual, "MODEL_ERROR", "모델 오류");
+
+        // then: 자동은 다음 날 01:00(한국 시각), 수동은 1분 뒤
+        assertThat(((Timestamp) job(autoJob).get("next_retry_at")).toInstant())
+                .isEqualTo(Instant.parse("2100-01-01T16:00:00Z"));
+        assertThat(((Timestamp) job(manualJob).get("next_retry_at")).toInstant())
+                .isEqualTo(Instant.parse("2100-01-01T03:01:00Z"));
     }
 
     private Long newMember() {

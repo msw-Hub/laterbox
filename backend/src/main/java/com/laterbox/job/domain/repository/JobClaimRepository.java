@@ -42,8 +42,10 @@ public class JobClaimRepository {
      * 작업과 글을 함께 잠근다. 글 삭제처럼 글을 먼저 잠근 트랜잭션이 있으면 기다리지 않고 건너뛴다:
      * 작업만 잠그고 나중에 글을 잠그면, 글 → 작업 순서로 잠그는 삭제와 서로 기다리는 교착 상태가 된다(Task 059 검수).
      * 이용 중지된 회원의 글은 후보에서 빼기만 하고 작업은 그대로 둔다(PRD 4.3, 결정 2026-12-13).
+     * manualOnly가 true면 수동 실행(MANUAL) 작업만 후보다. 일괄 처리 시간대 밖의 요약에 쓴다(PRD 4.3).
      */
-    public Optional<ClaimedJob> claimOne(JobType jobType, String workerId, UUID lockToken, Instant now) {
+    public Optional<ClaimedJob> claimOne(JobType jobType, boolean manualOnly, String workerId, UUID lockToken,
+                                         Instant now) {
         Instant leaseUntil = now.plus(jobType.getLease());
         return jdbcClient.sql("""
                         WITH candidate AS (
@@ -54,6 +56,7 @@ public class JobClaimRepository {
                              WHERE j.job_type = :jobType
                                AND j.status = 'PENDING'
                                AND j.next_retry_at <= :now
+                               AND (:manualOnly = false OR j.run_mode = 'MANUAL')
                                AND a.deleted_at IS NULL
                                AND u.status = 'APPROVED'
                              ORDER BY j.next_retry_at, j.id
@@ -68,6 +71,7 @@ public class JobClaimRepository {
                         RETURNING jobs.id, jobs.article_id, jobs.attempt_count, jobs.run_mode
                         """)
                 .param("jobType", jobType.name())
+                .param("manualOnly", manualOnly)
                 .param("now", Timestamp.from(now))
                 .param("workerId", workerId)
                 .param("lockToken", lockToken)

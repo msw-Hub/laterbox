@@ -68,7 +68,7 @@ public class JobWorker {
         drain(JobType.EXTRACT);
     }
 
-    /** AI 요약 작업을 일감이 없을 때까지 처리한다. 요약의 일괄 처리 시간대 조건은 Task 068에서 가져오기에 더한다. */
+    /** AI 요약 작업을 일감이 없을 때까지 처리한다. 요약의 일괄 처리 시간대 조건은 가져오기(JobClaimService)가 본다. */
     @Scheduled(fixedDelayString = "${laterbox.worker.poll-interval}")
     public void runSummarize() {
         drain(JobType.SUMMARIZE);
