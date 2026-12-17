@@ -183,7 +183,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(
             HttpMessageNotReadableException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        // 1. 원인 예외 중 필드 경로를 가진 형식 불일치를 찾는다
+        // 1. 크기 상한을 넘겨 읽다가 끊긴 요청은 길이 오류(VALIDATION_ERROR)다. 원인 예외 중 필드 경로를 가진 형식 불일치를 찾는다
+        if (hasBodyTooLargeCause(ex)) {
+            List<FieldErrorDetail> sizeErrors = new ArrayList<>();
+            sizeErrors.add(new FieldErrorDetail("body", "요청이 너무 큽니다."));
+            return respondValidation(ex, sizeErrors, headers, status, request);
+        }
         String fieldName = findFieldName(ex);
 
         // 2. 필드를 알 수 없으면 일반 잘못된 요청이다
@@ -253,6 +258,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (request instanceof ServletWebRequest servletWebRequest) {
             HttpServletResponse response = servletWebRequest.getResponse();
             return response != null && response.isCommitted();
+        }
+        return false;
+    }
+
+    // 원인 예외 중에 요청 크기 상한 초과가 있는지 본다
+    private boolean hasBodyTooLargeCause(Throwable ex) {
+        Throwable cause = ex.getCause();
+        int depth = 0;
+        while (cause != null && depth < MAX_CAUSE_DEPTH) {
+            if (cause instanceof com.laterbox.global.security.RequestBodyTooLargeException) {
+                return true;
+            }
+            cause = cause.getCause();
+            depth++;
         }
         return false;
     }
