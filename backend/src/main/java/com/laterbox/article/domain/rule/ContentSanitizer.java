@@ -9,6 +9,8 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.safety.Safelist;
 
+import java.util.regex.Pattern;
+
 /**
  * 수집한 문서에서 본문 요소를 골라 XSS가 없는 HTML로 정제한다(PRD 5.3, FR-03, Task 056·110).
  * 스프링·DB 없이 입력만으로 결과가 정해진다. 허용 목록(Safelist)은 기본 프리셋을 쓰지 않고 태그·속성·스킴을 모두 직접 적는다.
@@ -23,6 +25,10 @@ public final class ContentSanitizer {
     // 비정상적으로 큰 문서에서 CPU·메모리를 오래 쓰지 않도록 두는 상한. 넘으면 기존 규칙으로 되돌린다
     static final int MAX_ELEMS_TO_PARSE = 50_000;
     static final long MAX_TEXT_SCANNED = 10_000_000L;
+
+    // 요소를 화면에서 완전히 감추는 인라인 스타일. opacity:0은 서서히 나타나는 효과에도 쓰여 넣지 않는다
+    private static final Pattern HIDING_STYLE = Pattern.compile(
+            "(?i)(^|;)\\s*(display\\s*:\\s*none|visibility\\s*:\\s*hidden)\\s*(!\\s*important\\s*)?(;|$)");
 
     /** 본문 영역을 어떻게 골랐는지. 추출 로그와 측정(DEVLOG)에 쓴다. */
     public enum PickMethod {
@@ -63,8 +69,10 @@ public final class ContentSanitizer {
             throw new IllegalArgumentException("본문 상한은 1 이상이어야 한다: " + maxLength);
         }
 
-        // 2. 본문 영역을 고른다(PRD FR-03, Task 110). 못 고르면 기존 규칙으로 되돌린다
-        Picked picked = pick(document);
+        // 2. 화면에서 숨긴 글을 뺀 뒤 본문 영역을 고른다(PRD FR-03, Task 110). 못 고르면 기존 규칙으로 되돌린다
+        Document visible = document.clone(); // 호출한 쪽의 문서는 고치지 않는다
+        removeHidden(visible);
+        Picked picked = pick(visible);
 
         // 3. Safelist로 정제하고 빈 본문 판정·상한 자르기를 한다
         String cleaned = clean(picked.html(), document.location());
@@ -80,9 +88,28 @@ public final class ContentSanitizer {
         if (maxLength <= 0) {
             throw new IllegalArgumentException("본문 상한은 1 이상이어야 한다: " + maxLength);
         }
-        // 2. 정제하고 빈 본문 판정·상한 자르기를 한다
-        String cleaned = clean(html, baseUri);
+        // 2. 화면에서 숨긴 글을 뺀다
+        Document document = Jsoup.parseBodyFragment(html, baseUri);
+        document.outputSettings().prettyPrint(false);
+        removeHidden(document);
+        // 3. 정제하고 빈 본문 판정·상한 자르기를 한다
+        String cleaned = clean(document.body().html(), baseUri);
         return finish(cleaned, baseUri, maxLength, PickMethod.MANUAL, null);
+    }
+
+    // 숨긴 요소를 지운다. 정제는 style·hidden 속성만 지우고 안의 글자는 남기므로, 그 전에 요소째 뺀다.
+    // 보이지 않는 글은 읽는 사람 모르게 요약 AI에게 지시를 넣는 데 쓰인다(PRD 5.4). 스타일시트로 숨긴 것은 알 수 없다.
+    // hidden="until-found"는 접힌 본문에 쓰여 남긴다.
+    // 지운 뒤 남는 글이 적어도 원본으로 되돌리지 않는다. 보이는 글을 짧게 써서 방어를 끄는 길이 되기 때문이다.
+    // 본문 전체를 숨겨 두는 페이지는 EMPTY_CONTENT가 되고 사용자가 직접 넣는다(개발자 결정 2026-12-18)
+    private static void removeHidden(Document document) {
+        for (Element element : document.body().select("[hidden], [style]")) {
+            boolean hidden = (element.hasAttr("hidden") && !element.attr("hidden").equalsIgnoreCase("until-found"))
+                    || HIDING_STYLE.matcher(element.attr("style")).find();
+            if (hidden && element != document.body()) {
+                element.remove();
+            }
+        }
     }
 
     // 정제한 결과의 빈 본문 판정과 상한 자르기(자동 수집과 직접 넣기가 같이 쓴다)
