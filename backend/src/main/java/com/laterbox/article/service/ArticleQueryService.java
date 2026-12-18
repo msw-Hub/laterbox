@@ -45,7 +45,7 @@ public class ArticleQueryService {
 
     /**
      * 로그인한 사용자의 글 목록 한 페이지(PRD FR-06, FR-08, 6.2, Task 060·062). 조건에 사용자 ID를 넣고 삭제한 글은 뺀다.
-     * keyword는 제목·출처 검색어, tag는 정확히 일치해야 하는 AI 태그 하나이며 없거나 공백뿐이면 거르지 않는다.
+     * keyword는 제목·출처 검색어, tag는 대소문자를 구분하지 않고 일치시키는 AI 태그 하나이며 없거나 공백뿐이면 거르지 않는다.
      * readStatus는 읽음 필터이고 세 조건은 모두 함께 걸린다.
      */
     public ArticleListResponse findMyArticles(Long userId, String keyword, ReadStatus readStatus, String tag,
