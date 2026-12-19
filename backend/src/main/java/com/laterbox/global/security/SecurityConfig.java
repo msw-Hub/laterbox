@@ -51,7 +51,7 @@ public class SecurityConfig {
     // 브라우저에 "우리 서버의 것만 실행·불러오라"고 알리는 규칙표(CSP, PRD 5.3, SEC-11).
     // 읽기 화면은 외부 글의 정제 HTML을 그리므로, 정제에 구멍이 나도 인라인·외부 스크립트가 실행되지 않게 한 겹 더 막는다.
     // 본문 이미지는 저장·표시하지 않으므로 img-src도 우리 서버로 좁힌다(docs/TECH.md 2절).
-    // 화면 빌드본 확인용 frontend/vite.config.ts의 preview.headers에 같은 값이 있다. 바꾸면 함께 바꾼다
+    // 화면도 이 서버가 함께 주므로(Task 105) 화면 HTML 응답에도 같은 값이 붙는다
     static final String CONTENT_SECURITY_POLICY = "default-src 'self'; "
             + "script-src 'self'; "
             + "style-src 'self'; "
@@ -118,6 +118,15 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT).access(notDemo())
                         .requestMatchers(HttpMethod.PATCH).access(notDemo())
                         .requestMatchers(HttpMethod.DELETE).access(notDemo())
+                        // 오류 처리 주소를 밖에서 직접 부르는 것은 계속 막는다. 컨테이너가 넘긴 오류(ERROR 디스패치)만 맨 위에서 연다
+                        // 아래 화면 규칙보다 먼저 두어야 로그인 없이 /error를 불러 500과 error 로그를 만들 수 없다(Task 105 계획 검수 [1])
+                        .requestMatchers("/error").authenticated()
+                        // API 조회는 지금처럼 로그인이 필요하다. 끝 슬래시 없는 /api와 /%61pi 같은 인코딩 주소도
+                        // 경로를 해석한 뒤 비교하므로 여기에 걸린다
+                        .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
+                        // 그 밖의 GET은 화면 파일과 화면 주소다. 로그인 화면도 받아야 하므로 로그인 없이 연다(Task 105).
+                        // 내용은 누구에게나 같은 화면 코드이고, 데이터는 위의 /api 규칙이 지킨다
+                        .requestMatchers(HttpMethod.GET, "/**").permitAll()
                         .anyRequest().authenticated());
         return http.build();
     }
@@ -138,7 +147,7 @@ public class SecurityConfig {
                 .logout(logout -> logout.disable())
                 // 로그인하지 않은 요청을 세션에 저장해 두지 않는다. 저장하면 401마다 빈 세션이 DB에 생긴다
                 .requestCache(cache -> cache.requestCache(new NullRequestCache()))
-                // 기본 보안 헤더(X-Frame-Options 등)는 그대로 두고 CSP만 더한다. 화면을 함께 제공하는 Task 105부터 HTML 응답에도 붙는다
+                // 기본 보안 헤더(X-Frame-Options 등)는 그대로 두고 CSP만 더한다. 화면 HTML 응답에도 붙는다(Task 105)
                 .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY)))
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 // 로그인하지 않은 요청은 /error로 넘겨 401 UNAUTHORIZED 형식으로 응답한다(ApiErrorController)

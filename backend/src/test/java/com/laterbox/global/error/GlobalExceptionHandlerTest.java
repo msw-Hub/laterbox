@@ -164,7 +164,9 @@ class GlobalExceptionHandlerTest {
         // given
         // when
         // then
-        mockMvc.perform(get("/test/nothing"))
+        // 없는 API 주소로 본다. /api 밖의 확장자 없는 주소는 화면 주소라 index.html이 나간다(Task 105, SpaResourceConfig)
+        // mockMvc.perform(get("/test/nothing"))
+        mockMvc.perform(get("/api/nothing"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.errorCode").value("NOT_FOUND"))
                 .andExpect(jsonPath("$.instance").doesNotExist());

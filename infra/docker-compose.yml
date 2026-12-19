@@ -25,7 +25,10 @@ services:
     restart: "no"  # 서버로 쓸 때만 띄운다(IC-07)
 
   api:
-    build: ../backend
+    # 화면(frontend)도 함께 빌드하므로 기준 폴더는 저장소 맨 위다. 보낼 파일은 맨 위 .dockerignore가 정한다(Task 105)
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
     image: laterbox-api:local  # 직접 빌드한 이미지라 저장소에서 받지 않는다
     environment:
       DB_URL: jdbc:postgresql://db:5432/laterbox

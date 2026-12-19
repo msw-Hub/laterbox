@@ -113,6 +113,7 @@
 |---|---|---|---|
 | `postgres` | 18.7 | DB, Testcontainers 테스트 DB(같은 태그) | Docker Hub. PostgreSQL 19도 나왔지만 Flyway 12.11.0이 검증한 최신 버전은 18이다(context7 `/flyway/flyway`, Flyway 12.11.0 소스). 18 지원 종료는 2030-11-14([endoflife.date](https://endoflife.date/postgresql)) |
 | `amazoncorretto` | 17.0.21-al2023 (빌드), 17.0.21-al2023-headless (실행) | 백엔드 이미지(`backend/Dockerfile`) | Docker Hub(2026-12-15 확인). 개발 PC·GitHub Actions와 같은 Corretto 17.0.21. 빌드 이미지에는 `gradlew`가 쓰는 `xargs`가 없어 `findutils`를 설치한다 |
+| `node` | 24.19.0-bookworm-slim | 백엔드 이미지를 만들 때 화면을 빌드하는 첫 단계(`backend/Dockerfile`). 최종 이미지에는 들어가지 않는다 | Docker Hub(2026-12-19 확인, linux/amd64). 개발 PC·GitHub Actions와 같은 Node 24.19.0. alpine(musl) 대신 Debian 판을 쓴다: Vite의 네이티브 실행 파일이 `package-lock.json`에 glibc용으로 들어 있다(Task 105 계획 검수에서 확인) |
 | `ollama/ollama` | 0.40.21 | 로컬 LLM | 0단계에서 모델 속도를 잰 버전(`infra/stage0/ollama/compose.yaml`, DEVLOG Task 012) |
 | `cloudflare/cloudflared` | 2026.12.0 | 공개 통로 | 0단계에서 동작 확인(`infra/stage0/compose.yaml`, DEVLOG Task 008) |
 | `tailscale/tailscale` | v1.104.7 | 관리 통로 | 0단계에서 동작 확인(`infra/stage0/compose.yaml`, DEVLOG Task 009) |
