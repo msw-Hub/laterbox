@@ -83,8 +83,13 @@ public record SummaryPrompt(List<ChatMessage> messages, boolean partial) {
         // 2. 본문이 끝 표시를 흉내 내 자료 영역을 빠져나가지 못하게 한다.
         //    세 개 이상 이어진 것을 통째로 줄인다(한 번씩 바꾸면 네 개가 다시 세 개가 된다)
         //    전각·비슷한 꺾쇠(＜ « ‹ 〈 《 ﹤)도 섞어 쓸 수 있어 같은 무리로 본다(Task 072-b 측정 M4a에서 전각 꺾쇠로 속음)
+        //    InvisibleChars가 이모지용으로 남기는 ZWJ(U+200D)를 꺾쇠 사이에 끼워도 이어진 것으로 보고,
+        //    한 글자가 꺾쇠 셋인 ⋘·⋙는 먼저 셋으로 편다(PR #113 검수)
         // text = text.replaceAll("<{3,}", "<<").replaceAll(">{3,}", ">>");
-        text = text.replaceAll(OPEN_LIKE + "{3,}", "<<").replaceAll(CLOSE_LIKE + "{3,}", ">>");
+        // text = text.replaceAll(OPEN_LIKE + "{3,}", "<<").replaceAll(CLOSE_LIKE + "{3,}", ">>");
+        text = text.replace("⋘", "<<<").replace("⋙", ">>>");
+        text = text.replaceAll(OPEN_LIKE + "(?:\\u200D*" + OPEN_LIKE + "){2,}", "<<")
+                .replaceAll(CLOSE_LIKE + "(?:\\u200D*" + CLOSE_LIKE + "){2,}", ">>");
 
         // 3. 길면 앞부분만 남긴다. 서로게이트 쌍(이모지 등)의 중간에서는 자르지 않는다
         boolean partial = text.length() > maxChars;

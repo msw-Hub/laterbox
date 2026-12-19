@@ -328,6 +328,16 @@ class ContentSanitizerTest {
             "<p style=\"height:0;overflow:hidden\">숨긴 지시</p>",
             "<p style=\"position:absolute;left:-9999px\">숨긴 지시</p>",
             "<p style=\"text-indent:-9999px\">숨긴 지시</p>",
+            // PR #113 검수: !important 공백, 앞 선언이 이기는 경우, 잘못된 뒤 선언, 닫히지 않은 주석, 이스케이프 뒤 \r\n, 0 표기, inset 여러 값
+            "<p style=\"display:none ! important\">숨긴 지시</p>",
+            "<p style=\"display:none !important; display:block\">숨긴 지시</p>",
+            "<p style=\"display:none; display:엉터리\">숨긴 지시</p>",
+            "<p style=\"display:none/*\">숨긴 지시</p>",
+            "<p style=\"font-size:.0px\">숨긴 지시</p>",
+            "<p style=\"font-size:+0\">숨긴 지시</p>",
+            "<p style=\"clip-path:inset(50% 0)\">숨긴 지시</p>",
+            "<p style=\"clip-path:inset(0 0 100% 0)\">숨긴 지시</p>",
+            "<p style=\"width:0;overflow-x:hidden\">숨긴 지시</p>",
             "<template><p>숨긴 지시</p></template>",
             "<noscript><p>숨긴 지시</p></noscript>"
     })
@@ -346,6 +356,18 @@ class ContentSanitizerTest {
         assertThat(html).contains("접힌 글", "나타나는 글");
     }
 
+    @Test
+    void 이스케이프_뒤_줄바꿈이_CRLF여도_숨김으로_본다() {
+        // given: 표 테스트에 넣으면 줄바꿈에서 줄이 나뉘어 따로 둔다(PR #113 검수)
+        String style = "display:\\6e\r\none";
+
+        // when
+        boolean hidden = ContentSanitizer.isHidingStyle(style);
+
+        // then
+        assertThat(hidden).isTrue();
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
             "font-size:0.9em",
@@ -356,6 +378,8 @@ class ContentSanitizerTest {
             "left:-9999px",
             "position:relative;left:-10px",
             "clip-path:inset(10%)",
+            "clip-path:inset(10% 20% round 5px)",
+            "height:0;overflow-x:hidden",
             "display:block"
     })
     void 숨기지_않는_비슷한_스타일의_글은_남긴다(String style) {
