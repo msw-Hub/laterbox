@@ -316,7 +316,20 @@ class ContentSanitizerTest {
             "<div hidden>숨긴 지시</div>",
             "<p style=\"display:none\">숨긴 지시</p>",
             "<div style=\"color:red; DISPLAY : none !important\"><p>숨긴 지시</p></div>",
-            "<span style=\"visibility:hidden;\">숨긴 지시</span>"
+            "<span style=\"visibility:hidden;\">숨긴 지시</span>",
+            // Task 072-b: 같은 속성의 다른 표기와 다른 숨김 속성
+            "<p style=\"display:/**/none\">숨긴 지시</p>",
+            "<p style=\"display:\\6e one\">숨긴 지시</p>",
+            "<p style=\"display:none/**/\">숨긴 지시</p>",
+            "<p style=\"font-size:0\">숨긴 지시</p>",
+            "<p style=\"font-size:0px;color:red\">숨긴 지시</p>",
+            "<p style=\"clip:rect(0 0 0 0);position:absolute\">숨긴 지시</p>",
+            "<p style=\"clip-path:inset(50%)\">숨긴 지시</p>",
+            "<p style=\"height:0;overflow:hidden\">숨긴 지시</p>",
+            "<p style=\"position:absolute;left:-9999px\">숨긴 지시</p>",
+            "<p style=\"text-indent:-9999px\">숨긴 지시</p>",
+            "<template><p>숨긴 지시</p></template>",
+            "<noscript><p>숨긴 지시</p></noscript>"
     })
     void 숨긴_요소의_글은_짧은_본문과_긴_본문_모두에서_빠진다(String hidden) {
         assertThat(sanitize("<p>보이는 글</p>" + ARTICLE_BODY + hidden, LIMIT).html())
@@ -331,6 +344,29 @@ class ContentSanitizerTest {
                 + "<p style=\"opacity:0\">나타나는 글</p>", LIMIT).html();
 
         assertThat(html).contains("접힌 글", "나타나는 글");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "font-size:0.9em",
+            "height:0",
+            "overflow:hidden",
+            "max-height:20em;overflow:hidden",
+            "text-indent:-2em",
+            "left:-9999px",
+            "position:relative;left:-10px",
+            "clip-path:inset(10%)",
+            "display:block"
+    })
+    void 숨기지_않는_비슷한_스타일의_글은_남긴다(String style) {
+        // given: 크기 0만 있거나(넘친 글자는 보임), 조금만 민 위치, 위치 지정 없는 left는 화면에 보인다
+        String html = "<p>보이는 글</p><p style=\"" + style + "\">남는 글</p>";
+
+        // when
+        String result = ContentSanitizer.sanitizeHtml(html, BASE, LIMIT).html();
+
+        // then
+        assertThat(result).contains("남는 글");
     }
 
     @Test

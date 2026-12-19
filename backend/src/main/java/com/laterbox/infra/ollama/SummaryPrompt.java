@@ -21,6 +21,10 @@ public record SummaryPrompt(List<ChatMessage> messages, boolean partial) {
     private static final String OPEN = "<<<본문 시작 %s>>>";
     private static final String CLOSE = "<<<본문 끝 %s>>>";
 
+    // 본문 표시의 꺾쇠처럼 보이는 글자들. 정규식 문자 묶음이다
+    private static final String OPEN_LIKE = "[<\\uFF1C\\u00AB\\u2039\\u3008\\u300A\\uFE64\\u2329\\u27E8]";  // < ＜ « ‹ 〈 《 ﹤ 〈 ⟨
+    private static final String CLOSE_LIKE = "[>\\uFF1E\\u00BB\\u203A\\u3009\\u300B\\uFE65\\u232A\\u27E9]"; // > ＞ » › 〉 》 ﹥ 〉 ⟩
+
     // Gemini·GPT 검토를 합쳤다(2026-12-18). 작은 모델이 지키기 어려운 글자 수 제한은 두지 않고, 문장마다 다른 논점을 맡긴다
     // 2차(2026-12-19, Task 072): 글 10개 평가에서 수치의 기준 섞기·비교 방향·단계 순서 오류가 많아 Claude·GPT 안을 합쳐 규칙을 더했다.
     // Antigravity·GPT 검토 반영: 본문은 Jsoup으로 표가 평문이 된 채 들어가므로 "표와 본문이 엇갈리면 엇갈린다고 쓴다"는 오탐 위험이 커 "단정하지 않는다"로 약하게 했다.
@@ -78,7 +82,9 @@ public record SummaryPrompt(List<ChatMessage> messages, boolean partial) {
 
         // 2. 본문이 끝 표시를 흉내 내 자료 영역을 빠져나가지 못하게 한다.
         //    세 개 이상 이어진 것을 통째로 줄인다(한 번씩 바꾸면 네 개가 다시 세 개가 된다)
-        text = text.replaceAll("<{3,}", "<<").replaceAll(">{3,}", ">>");
+        //    전각·비슷한 꺾쇠(＜ « ‹ 〈 《 ﹤)도 섞어 쓸 수 있어 같은 무리로 본다(Task 072-b 측정 M4a에서 전각 꺾쇠로 속음)
+        // text = text.replaceAll("<{3,}", "<<").replaceAll(">{3,}", ">>");
+        text = text.replaceAll(OPEN_LIKE + "{3,}", "<<").replaceAll(CLOSE_LIKE + "{3,}", ">>");
 
         // 3. 길면 앞부분만 남긴다. 서로게이트 쌍(이모지 등)의 중간에서는 자르지 않는다
         boolean partial = text.length() > maxChars;
