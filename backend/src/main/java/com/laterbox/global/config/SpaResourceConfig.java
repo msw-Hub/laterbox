@@ -69,7 +69,9 @@ public class SpaResourceConfig implements WebMvcConfigurer {
             return super.getResource(INDEX_HTML, location);
         }
 
-        // "api", "api/…", "internal", "internal/…" 인지 본다. 끝 슬래시 없는 /api 도 빼야 한다(계획 검수 [3])
+        // "api", "api/…", "internal", "internal/…" 인지 본다. 끝 슬래시 없는 /api 도 빼야 한다(계획 검수 [3]).
+        // internal 쪽은 테스트를 두지 않았다. 공개 포트에서는 PortRoutingFilter가 먼저 404로 끝내고, 관리 포트에서 깨져도
+        // 로그인한 관리자가 없는 관리 주소에 404 JSON 대신 화면 HTML을 받는 것뿐이기 때문이다(PR #121 검수 [1], 개발자 결정)
         private static boolean isApiOrAdminPath(String resourcePath) {
             if (resourcePath.equals("api") || resourcePath.startsWith("api/")) {
                 return true;
