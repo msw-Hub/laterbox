@@ -9,6 +9,12 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.safety.Safelist;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -27,8 +33,34 @@ public final class ContentSanitizer {
     static final long MAX_TEXT_SCANNED = 10_000_000L;
 
     // 요소를 화면에서 완전히 감추는 인라인 스타일. opacity:0은 서서히 나타나는 효과에도 쓰여 넣지 않는다
-    private static final Pattern HIDING_STYLE = Pattern.compile(
-            "(?i)(^|;)\\s*(display\\s*:\\s*none|visibility\\s*:\\s*hidden)\\s*(!\\s*important\\s*)?(;|$)");
+    // private static final Pattern HIDING_STYLE = Pattern.compile(
+    //         "(?i)(^|;)\\s*(display\\s*:\\s*none|visibility\\s*:\\s*hidden)\\s*(!\\s*important\\s*)?(;|$)");
+    // Task 072-b 측정에서 같은 속성의 다른 표기(display:/**/none, display:\6e one)와 font-size:0 등으로 숨긴 지시를
+    // 모델이 그대로 따랐다. 그래서 스타일을 먼저 표준 형태로 바꾼 뒤 속성별로 판정한다(isHidingStyle)
+
+    // 인라인 스타일 표준화에 쓰는 패턴
+    // 닫히지 않은 주석은 브라우저가 문자열 끝에서 닫힌 것으로 본다. 끝까지 한 번에 지워 되돌아가기도 막는다(PR #113 검수)
+    // private static final Pattern CSS_COMMENT = Pattern.compile("/\\*.*?\\*/", Pattern.DOTALL);
+    private static final Pattern CSS_COMMENT = Pattern.compile("/\\*.*?(?:\\*/|$)", Pattern.DOTALL);
+    // 이스케이프 뒤의 공백 하나는 이스케이프에 포함된다. \r\n은 한 덩어리로 본다(PR #113 검수)
+    // private static final Pattern CSS_HEX_ESCAPE = Pattern.compile("\\\\([0-9a-f]{1,6})[ \\t\\n\\r\\f]?");
+    private static final Pattern CSS_HEX_ESCAPE = Pattern.compile("\\\\([0-9a-f]{1,6})(?:\\r\\n|[ \\t\\n\\r\\f])?");
+    private static final Pattern CSS_CHAR_ESCAPE = Pattern.compile("\\\\(.)");
+    private static final Pattern IMPORTANT = Pattern.compile("!\\s*important"); // "! important"처럼 공백이 있어도 유효하다
+
+    // 숨김 판정에 쓰는 값 모양
+    // private static final Pattern ZERO_SIZE = Pattern.compile("0+(\\.0+)?([a-z]+|%)?");
+    private static final Pattern ZERO_SIZE = Pattern.compile("[+-]?(0+(\\.0*)?|\\.0+)([a-z]+|%)?"); // 0, 0px, .0em, +0, -0%
+    private static final Pattern ZERO_RECT = Pattern.compile("rect\\(\\s*0(px)?(\\s*,?\\s*0(px)?){3}\\s*\\)");
+    // private static final Pattern INSET_PERCENT = Pattern.compile("inset\\(\\s*(\\d+(\\.\\d+)?)%\\s*\\)");
+    private static final Pattern INSET = Pattern.compile("inset\\(([^)]*)\\)");    // inset(위 오른쪽 아래 왼쪽 round …)
+    private static final Pattern PERCENT = Pattern.compile("\\+?(\\d+(\\.\\d+)?)%"); // +50%도 유효한 표기다
+    private static final Pattern NEGATIVE_LENGTH = Pattern.compile("-(\\d+(\\.\\d+)?)(px|em|rem|vw|vh)?");
+    static final int OFF_SCREEN_PX = 999; // 이만큼 이상 화면 밖으로 밀어낸 위치는 숨김으로 본다(px)
+    static final int OFF_SCREEN_EM = 50;  // em·rem·vw·vh 단위의 기준
+
+    // 화면에 그려지지 않는 태그. 안의 글자는 사람이 볼 수 없다(noscript는 스크립트를 켠 브라우저에서 보이지 않는다)
+    private static final String UNRENDERED_TAGS = "template, noscript";
 
     /** 본문 영역을 어떻게 골랐는지. 추출 로그와 측정(DEVLOG)에 쓴다. */
     public enum PickMethod {
@@ -102,14 +134,237 @@ public final class ContentSanitizer {
     // hidden="until-found"는 접힌 본문에 쓰여 남긴다.
     // 지운 뒤 남는 글이 적어도 원본으로 되돌리지 않는다. 보이는 글을 짧게 써서 방어를 끄는 길이 되기 때문이다.
     // 본문 전체를 숨겨 두는 페이지는 EMPTY_CONTENT가 되고 사용자가 직접 넣는다(개발자 결정 2026-12-18)
+    // 흰 글씨, opacity:0, 스타일시트(class)로 숨긴 글은 배경색·외부 CSS를 알아야 해서 여기서 판단하지 못한다(알려진 한계)
     private static void removeHidden(Document document) {
+        // 1. 화면에 그려지지 않는 태그는 안의 글자째 지운다
+        document.body().select(UNRENDERED_TAGS).remove();
+
+        // 2. hidden 속성과 숨기는 인라인 스타일이 붙은 요소를 지운다
         for (Element element : document.body().select("[hidden], [style]")) {
             boolean hidden = (element.hasAttr("hidden") && !element.attr("hidden").equalsIgnoreCase("until-found"))
-                    || HIDING_STYLE.matcher(element.attr("style")).find();
+                    || isHidingStyle(element.attr("style"));
             if (hidden && element != document.body()) {
                 element.remove();
             }
         }
+    }
+
+    /**
+     * 인라인 스타일이 요소를 화면에서 감추는지 본다(PRD 5.4, Task 072-b).
+     * 예: "DISPLAY:/**&#47;none" → true, "display:\6e one" → true, "font-size:0" → true, "font-size:0.9em" → false
+     */
+    static boolean isHidingStyle(String style) {
+        // 1. 표준 형태로 바꿔 속성마다 선언된 값을 모두 모은다.
+        //    같은 속성이 여러 번 나오면 값 하나라도 숨기면 숨김으로 본다. 뒤 값이 이긴다고 보면
+        //    "none !important; display:block"(앞이 이김)이나 "none; display:잘못된값"(뒤를 무시함)으로 피할 수 있다(PR #113 검수)
+        Map<String, List<String>> declarations = parseStyle(normalizeStyle(style));
+
+        // 2. 그것만으로 감추는 속성
+        if (hasValue(declarations, "display", "none")
+                || hasValue(declarations, "visibility", "hidden")
+                || hasValue(declarations, "visibility", "collapse")
+                || hasZero(declarations, "font-size")) {
+            return true;
+        }
+
+        // 3. 잘라서 감추기: clip:rect(0 0 0 0), clip-path:inset(위아래 또는 좌우 합이 100% 이상)
+        for (String clip : valuesOf(declarations, "clip")) {
+            if (ZERO_RECT.matcher(clip).matches()) {
+                return true;
+            }
+        }
+        for (String clipPath : valuesOf(declarations, "clip-path")) {
+            if (isInsetFullyClipped(clipPath)) {
+                return true;
+            }
+        }
+
+        // 4. 크기 0과 같은 축의 넘침 숨기기를 함께 쓴 것(크기 0만 있으면 안의 글자가 넘쳐 보이므로 함께 있을 때만 본다)
+        boolean zeroHeight = hasZero(declarations, "height") || hasZero(declarations, "max-height");
+        boolean zeroWidth = hasZero(declarations, "width") || hasZero(declarations, "max-width");
+        if ((zeroHeight && hidesOverflowY(declarations)) || (zeroWidth && hidesOverflowX(declarations))) {
+            return true;
+        }
+
+        // 5. 화면 밖으로 멀리 밀어낸 것: text-indent, 또는 absolute·fixed 위치의 left·top
+        if (isFarOffScreen(valuesOf(declarations, "text-indent"))) {
+            return true;
+        }
+        if (hasValue(declarations, "position", "absolute") || hasValue(declarations, "position", "fixed")) {
+            return isFarOffScreen(valuesOf(declarations, "left")) || isFarOffScreen(valuesOf(declarations, "top"));
+        }
+        return false;
+    }
+
+    // 속성의 값 목록. 없으면 빈 목록
+    private static List<String> valuesOf(Map<String, List<String>> declarations, String name) {
+        List<String> values = declarations.get(name);
+        if (values == null) {
+            return List.of();
+        }
+        return values;
+    }
+
+    // 속성 값 중 하나가 expected와 같은지
+    private static boolean hasValue(Map<String, List<String>> declarations, String name, String expected) {
+        return valuesOf(declarations, name).contains(expected);
+    }
+
+    // 속성 값 중 하나가 0 크기인지
+    private static boolean hasZero(Map<String, List<String>> declarations, String name) {
+        for (String value : valuesOf(declarations, name)) {
+            if (ZERO_SIZE.matcher(value).matches()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // inset()의 1~4개 값을 위·오른쪽·아래·왼쪽으로 펴고, 위+아래 또는 왼쪽+오른쪽이 100% 이상이면 다 잘린 것이다.
+    // 예: inset(50%) → 위 50 + 아래 50 = 100 → true, inset(50% 0) → true, inset(10%) → false. % 아닌 값은 0으로 본다
+    private static boolean isInsetFullyClipped(String clipPath) {
+        // 1. inset(…) 안에서 round 앞의 값만 꺼낸다
+        Matcher inset = INSET.matcher(clipPath);
+        if (!inset.find()) {
+            return false;
+        }
+        // split("round")는 "round"만 있을 때 빈 배열을 돌려 예외가 나므로 indexOf로 자른다(PR #113 재검수)
+        // String args = inset.group(1).split("round")[0].strip();
+        String raw = inset.group(1);
+        int round = raw.indexOf("round");
+        String args = raw.strip();
+        if (round >= 0) {
+            args = raw.substring(0, round).strip();
+        }
+        if (args.isEmpty()) {
+            return false;
+        }
+        String[] parts = args.split("\\s+");
+        if (parts.length > 4) {
+            return false;
+        }
+
+        // 2. 값마다 %를 숫자로 바꾼다
+        double[] values = new double[parts.length];
+        for (int i = 0; i < parts.length; i++) {
+            Matcher percent = PERCENT.matcher(parts[i]);
+            if (percent.matches()) {
+                values[i] = Double.parseDouble(percent.group(1));
+            }
+        }
+
+        // 3. CSS 규칙대로 빠진 값을 채운다(값 1개: 네 방향 같음, 2개: 위아래·좌우, 3개: 위·좌우·아래)
+        double top = values[0];
+        double right = values[0];
+        if (values.length >= 2) {
+            right = values[1];
+        }
+        double bottom = values[0];
+        if (values.length >= 3) {
+            bottom = values[2];
+        }
+        double left = right;
+        if (values.length == 4) {
+            left = values[3];
+        }
+        return top + bottom >= 100 || left + right >= 100;
+    }
+
+    // 소문자로 바꾸고, 주석을 지우고, 이스케이프를 푼다. 예: "Display:\6E /**/one" → "display:none"
+    static String normalizeStyle(String style) {
+        // 1. 주석은 값 사이에 끼워 넣어 판정을 피하는 데 쓰이므로 먼저 지운다
+        String value = CSS_COMMENT.matcher(style.toLowerCase(Locale.ROOT)).replaceAll("");
+
+        // 2. 16진수 이스케이프(\6e)를 글자로 푼다. 잘못된 코드 값은 지운다
+        Matcher hex = CSS_HEX_ESCAPE.matcher(value);
+        StringBuilder decoded = new StringBuilder();
+        while (hex.find()) {
+            int codePoint = Integer.parseInt(hex.group(1), 16);
+            String replacement = "";
+            if (Character.isValidCodePoint(codePoint) && codePoint != 0) {
+                replacement = new String(Character.toChars(codePoint));
+            }
+            hex.appendReplacement(decoded, Matcher.quoteReplacement(replacement));
+        }
+        hex.appendTail(decoded);
+
+        // 3. 나머지 이스케이프(\n 같은 한 글자)는 그 글자로 바꾸고, 푼 뒤 다시 소문자로 맞춘다
+        return CSS_CHAR_ESCAPE.matcher(decoded.toString()).replaceAll("$1").toLowerCase(Locale.ROOT);
+    }
+
+    // "a: b ; a:c ! important" → {a=[b, c]}. 같은 속성의 값을 모두 남긴다(isHidingStyle 1단계의 이유)
+    private static Map<String, List<String>> parseStyle(String style) {
+        Map<String, List<String>> declarations = new HashMap<>();
+        for (String declaration : style.split(";")) {
+            int colon = declaration.indexOf(':');
+            if (colon < 0) {
+                continue;
+            }
+            String name = declaration.substring(0, colon).strip();
+            String value = IMPORTANT.matcher(declaration.substring(colon + 1)).replaceAll("").replaceAll("\\s+", " ").strip();
+            List<String> values = declarations.get(name);
+            if (values == null) {
+                values = new ArrayList<>();
+                declarations.put(name, values);
+            }
+            values.add(value);
+        }
+        return declarations;
+    }
+
+    // 가로로 넘친 글자를 숨기는지: overflow-x, 또는 overflow의 첫 값
+    private static boolean hidesOverflowX(Map<String, List<String>> declarations) {
+        for (String value : valuesOf(declarations, "overflow-x")) {
+            if (isHidingOverflow(value)) {
+                return true;
+            }
+        }
+        for (String value : valuesOf(declarations, "overflow")) {
+            if (isHidingOverflow(value.split(" ")[0])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // 세로로 넘친 글자를 숨기는지: overflow-y, 또는 overflow의 두 번째 값(없으면 첫 값)
+    private static boolean hidesOverflowY(Map<String, List<String>> declarations) {
+        for (String value : valuesOf(declarations, "overflow-y")) {
+            if (isHidingOverflow(value)) {
+                return true;
+            }
+        }
+        for (String value : valuesOf(declarations, "overflow")) {
+            String[] axes = value.split(" ");
+            if (isHidingOverflow(axes[axes.length - 1])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isHidingOverflow(String value) {
+        return value.equals("hidden") || value.equals("clip");
+    }
+
+    // 값 중 하나라도 기준 이상의 음수 길이인지. 예: -9999px → true, -10px → false, -100em → true
+    private static boolean isFarOffScreen(List<String> values) {
+        for (String value : values) {
+            Matcher length = NEGATIVE_LENGTH.matcher(value);
+            if (!length.matches()) {
+                continue;
+            }
+            double amount = Double.parseDouble(length.group(1));
+            String unit = length.group(3);
+            if (unit == null || unit.equals("px")) {
+                if (amount >= OFF_SCREEN_PX) {
+                    return true;
+                }
+            } else if (amount >= OFF_SCREEN_EM) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // 정제한 결과의 빈 본문 판정과 상한 자르기(자동 수집과 직접 넣기가 같이 쓴다)

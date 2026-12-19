@@ -316,7 +316,31 @@ class ContentSanitizerTest {
             "<div hidden>숨긴 지시</div>",
             "<p style=\"display:none\">숨긴 지시</p>",
             "<div style=\"color:red; DISPLAY : none !important\"><p>숨긴 지시</p></div>",
-            "<span style=\"visibility:hidden;\">숨긴 지시</span>"
+            "<span style=\"visibility:hidden;\">숨긴 지시</span>",
+            // Task 072-b: 같은 속성의 다른 표기와 다른 숨김 속성
+            "<p style=\"display:/**/none\">숨긴 지시</p>",
+            "<p style=\"display:\\6e one\">숨긴 지시</p>",
+            "<p style=\"display:none/**/\">숨긴 지시</p>",
+            "<p style=\"font-size:0\">숨긴 지시</p>",
+            "<p style=\"font-size:0px;color:red\">숨긴 지시</p>",
+            "<p style=\"clip:rect(0 0 0 0);position:absolute\">숨긴 지시</p>",
+            "<p style=\"clip-path:inset(50%)\">숨긴 지시</p>",
+            "<p style=\"height:0;overflow:hidden\">숨긴 지시</p>",
+            "<p style=\"position:absolute;left:-9999px\">숨긴 지시</p>",
+            "<p style=\"text-indent:-9999px\">숨긴 지시</p>",
+            // PR #113 검수: !important 공백, 앞 선언이 이기는 경우, 잘못된 뒤 선언, 닫히지 않은 주석, 이스케이프 뒤 \r\n, 0 표기, inset 여러 값
+            "<p style=\"display:none ! important\">숨긴 지시</p>",
+            "<p style=\"display:none !important; display:block\">숨긴 지시</p>",
+            "<p style=\"display:none; display:엉터리\">숨긴 지시</p>",
+            "<p style=\"display:none/*\">숨긴 지시</p>",
+            "<p style=\"font-size:.0px\">숨긴 지시</p>",
+            "<p style=\"font-size:+0\">숨긴 지시</p>",
+            "<p style=\"clip-path:inset(50% 0)\">숨긴 지시</p>",
+            "<p style=\"clip-path:inset(0 0 100% 0)\">숨긴 지시</p>",
+            "<p style=\"clip-path:inset(+50%)\">숨긴 지시</p>",
+            "<p style=\"width:0;overflow-x:hidden\">숨긴 지시</p>",
+            "<template><p>숨긴 지시</p></template>",
+            "<noscript><p>숨긴 지시</p></noscript>"
     })
     void 숨긴_요소의_글은_짧은_본문과_긴_본문_모두에서_빠진다(String hidden) {
         assertThat(sanitize("<p>보이는 글</p>" + ARTICLE_BODY + hidden, LIMIT).html())
@@ -331,6 +355,52 @@ class ContentSanitizerTest {
                 + "<p style=\"opacity:0\">나타나는 글</p>", LIMIT).html();
 
         assertThat(html).contains("접힌 글", "나타나는 글");
+    }
+
+    @Test
+    void 이스케이프_뒤_줄바꿈이_CRLF여도_숨김으로_본다() {
+        // given: 표 테스트에 넣으면 줄바꿈에서 줄이 나뉘어 따로 둔다(PR #113 검수)
+        String style = "display:\\6e\r\none";
+
+        // when
+        boolean hidden = ContentSanitizer.isHidingStyle(style);
+
+        // then
+        assertThat(hidden).isTrue();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "font-size:0.9em",
+            "height:0",
+            "overflow:hidden",
+            "max-height:20em;overflow:hidden",
+            "text-indent:-2em",
+            "left:-9999px",
+            "position:relative;left:-10px",
+            "clip-path:inset(10%)",
+            "clip-path:inset(10% 20% round 5px)",
+            // PR #113 재검수: 이상한 inset 값에도 예외 없이 남긴다
+            "clip-path:inset()",
+            "clip-path:inset(round)",
+            "clip-path:inset(roundround)",
+            "clip-path:inset(round 5px)",
+            "clip-path:inset(1% 2% 3% 4% 5%)",
+            "clip-path:inset(abc)",
+            "clip-path:inset(",
+            "display:;overflow:;height:",
+            "height:0;overflow-x:hidden",
+            "display:block"
+    })
+    void 숨기지_않는_비슷한_스타일의_글은_남긴다(String style) {
+        // given: 크기 0만 있거나(넘친 글자는 보임), 조금만 민 위치, 위치 지정 없는 left는 화면에 보인다
+        String html = "<p>보이는 글</p><p style=\"" + style + "\">남는 글</p>";
+
+        // when
+        String result = ContentSanitizer.sanitizeHtml(html, BASE, LIMIT).html();
+
+        // then
+        assertThat(result).contains("남는 글");
     }
 
     @Test
