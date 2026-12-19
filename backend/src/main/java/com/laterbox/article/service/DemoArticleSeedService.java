@@ -25,6 +25,7 @@ import java.util.Optional;
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 @EnableConfigurationProperties(ContentProperties.class)
 public class DemoArticleSeedService {
 

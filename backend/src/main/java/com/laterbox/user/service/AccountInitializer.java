@@ -45,7 +45,11 @@ public class AccountInitializer implements ApplicationRunner {
         createAdminIfMissing();
         createDemoIfMissing();
 
-        // 2. 데모 계정에 예시 글을 넣는다. 계정을 만든 뒤여야 하므로 같은 실행 안에서 이어서 부른다(PRD 2장, Task 075)
+        // 2. 데모 계정에 예시 글을 넣는다. 계정을 만든 뒤여야 하므로 같은 실행 안에서 이어서 부른다(PRD 2장, Task 075).
+        //    user가 article 서비스를 부르는 것은 이곳 하나다. article은 user 쪽 코드를 부르지 않아(사용자 ID는 세션에서,
+        //    회원 상태는 작업 큐 SQL이 users 테이블을 직접 읽는다) 순환이 생기지 않는다. 생기더라도 스프링이 순환 참조를
+        //    기본으로 막아(spring.main.allow-circular-references=false) 기동이 실패하므로 조용히 넘어가지 않는다
+        //    (PR #119 검수 [1])
         Long demoUserId = userRepository.findByUsername(DEMO_USERNAME).orElseThrow().getId();
         demoArticleSeedService.seed(demoUserId);
     }
