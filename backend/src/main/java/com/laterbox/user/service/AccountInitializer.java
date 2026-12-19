@@ -1,5 +1,6 @@
 package com.laterbox.user.service;
 
+import com.laterbox.article.service.DemoArticleSeedService;
 import com.laterbox.user.domain.entity.User;
 import com.laterbox.user.domain.enums.UserRole;
 import com.laterbox.user.domain.enums.UserStatus;
@@ -20,7 +21,7 @@ import java.time.Instant;
 import java.util.HexFormat;
 
 /**
- * 서버가 켜질 때 관리자와 데모 계정을 준비한다. 이미 있으면 건드리지 않아 다시 켜도 중복되지 않는다.
+ * 서버가 켜질 때 관리자와 데모 계정, 데모 예시 글을 준비한다. 이미 있으면 건드리지 않아 다시 켜도 중복되지 않는다.
  */
 @Slf4j
 @Component
@@ -35,12 +36,22 @@ public class AccountInitializer implements ApplicationRunner {
     private final PasswordEncoder passwordEncoder;
     private final AdminAccountProperties adminProperties;
     private final Clock clock;
+    private final DemoArticleSeedService demoArticleSeedService;
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
+        // 1. 관리자와 데모 계정을 준비한다
         createAdminIfMissing();
         createDemoIfMissing();
+
+        // 2. 데모 계정에 예시 글을 넣는다. 계정을 만든 뒤여야 하므로 같은 실행 안에서 이어서 부른다(PRD 2장, Task 075).
+        //    user가 article 서비스를 부르는 것은 이곳 하나다. article은 user 쪽 코드를 부르지 않아(사용자 ID는 세션에서,
+        //    회원 상태는 작업 큐 SQL이 users 테이블을 직접 읽는다) 순환이 생기지 않는다. 생기더라도 스프링이 순환 참조를
+        //    기본으로 막아(spring.main.allow-circular-references=false) 기동이 실패하므로 조용히 넘어가지 않는다
+        //    (PR #119 검수 [1])
+        Long demoUserId = userRepository.findByUsername(DEMO_USERNAME).orElseThrow().getId();
+        demoArticleSeedService.seed(demoUserId);
     }
 
     /**
