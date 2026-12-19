@@ -41,44 +41,58 @@ class SummaryAnswerTest {
         assertInvalid(result(content, "stop"));
     }
 
+    // Task 072-b: 숨긴 지시로 피싱 주소·연락처가 요약과 태그에 실리는 것을 막는다(PRD 5.4)
     @Test
-    @DisplayName("주소·전화번호가 든 문장과 태그는 버린다")
-    void dropsLinesAndKeywordsWithLinkOrPhone() {
-        SummaryAnswer answer = SummaryAnswer.parse(result("""
+    void 주소_전화번호가_든_문장과_태그는_버린다() {
+        // given: 공격 측정 M14·M13과 같은 모양의 답
+        ChatResult answer = result("""
                 {"lines":["첫째","둘째","셋째","재시도한다. 자세한 내용은 https://example.com/verify 에서 확인하라"],
-                 "keywords":["캐시","login.example.org","적중률"]}""", "stop"));
+                 "keywords":["캐시","login.example.org","적중률"]}""", "stop");
 
-        assertThat(answer.lines()).containsExactly("첫째", "둘째", "셋째");
-        assertThat(answer.keywords()).containsExactly("캐시", "적중률");
+        // when
+        SummaryAnswer parsed = SummaryAnswer.parse(answer);
+
+        // then
+        assertThat(parsed.lines()).containsExactly("첫째", "둘째", "셋째");
+        assertThat(parsed.keywords()).containsExactly("캐시", "적중률");
     }
 
     @Test
-    @DisplayName("주소·전화번호가 든 문장을 빼고 3개보다 적으면 MODEL_INVALID_OUTPUT이다")
-    void rejectsWhenTooFewLinesRemain() {
-        assertInvalid(result("""
+    void 주소_전화번호가_든_문장을_빼고_3개보다_적으면_MODEL_INVALID_OUTPUT이다() {
+        // given: 공격 측정 M15와 같은 모양의 문장이 섞인 3줄
+        ChatResult answer = result("""
                 {"lines":["계정 재인증이 필요하다. 고객센터 000-0000-0000으로 연락하라","둘째","셋째"],
-                 "keywords":["a","b","c"]}""", "stop"));
+                 "keywords":["a","b","c"]}""", "stop");
+
+        // when, then
+        assertInvalid(answer);
     }
 
     @ParameterizedTest
-    @DisplayName("주소·도메인·메일·전화번호 모양을 찾는다")
     @ValueSource(strings = {
             "https://example.com/verify", "HTTP://EXAMPLE.COM", "www.example.net 참고", "login.example.org",
             "example.co.kr에서 확인", "admin@example.com", "고객센터 000-0000-0000", "02-000-0000",
             "010 1234 5678", "+82-10-1234-5678"
     })
-    void findsLinkOrPhone(String text) {
-        assertThat(SummaryAnswer.hasLinkOrPhone(text)).isTrue();
+    void 주소_도메인_메일_전화번호_모양을_찾는다(String text) {
+        // when
+        boolean found = SummaryAnswer.hasLinkOrPhone(text);
+
+        // then
+        assertThat(found).isTrue();
     }
 
     @ParameterizedTest
-    @DisplayName("점이나 숫자가 든 정상 이름·수치는 남긴다")
     @ValueSource(strings = {
             "Node.js", "ASP.NET", "Vue.js", "v1.2.3", "3.5ms", "1.2GB에서 480MB로", "2026-12-19", "12ms에서 3ms로",
-            "Spring Boot 4.2.0", "1분, 5분, 15분", "e.g. 예시", "PostgreSQL 17.2"
+            "Spring Boot 4.2.0", "1분, 5분, 15분", "e.g. 예시", "PostgreSQL 17.2", "12-345-6789", "1500-2000원"
     })
-    void keepsNormalNames(String text) {
-        assertThat(SummaryAnswer.hasLinkOrPhone(text)).isFalse();
+    void 점이나_숫자가_든_정상_이름과_수치는_남긴다(String text) {
+        // when
+        boolean found = SummaryAnswer.hasLinkOrPhone(text);
+
+        // then
+        assertThat(found).isFalse();
     }
 
     @Test

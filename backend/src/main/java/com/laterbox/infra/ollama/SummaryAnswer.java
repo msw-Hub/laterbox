@@ -1,5 +1,7 @@
 package com.laterbox.infra.ollama;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -25,6 +27,7 @@ public record SummaryAnswer(List<String> lines, List<String> keywords) {
     private static final int MAX_KEYWORDS = 5;
     private static final int MAX_KEYWORD_LENGTH = 30; // article_tags.name 길이(글자 수)
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
+    private static final Logger log = LoggerFactory.getLogger(SummaryAnswer.class);
 
     // 출력에 실리면 안 되는 주소·연락처 모양(PRD 5.4). 숨긴 지시로 피싱 주소·전화번호를 요약에 넣는 공격을 막는다(Task 072-b)
     private static final Pattern URL = Pattern.compile("(?i)(https?://|www\\.)\\S");
@@ -34,9 +37,13 @@ public record SummaryAnswer(List<String> lines, List<String> keywords) {
             "(?<![A-Za-z0-9.-])(?:[a-z0-9-]+\\.)+"
                     + "(?:com|net|org|io|kr|co|me|info|biz|xyz|app|dev|site|online|shop|link|click|top|ly|to|gg)"
                     + "(?![A-Za-z0-9-])");
-    // 전화번호: 000-0000-0000, 02-000-0000, 010 1234 5678, +82-10-1234-5678. 날짜(2026-12-19)는 가운데가 두 자리라 걸리지 않는다
+    // 전화번호: 000-0000-0000, 02-000-0000, 010 1234 5678, +82-10-1234-5678. 날짜(2026-12-19)는 가운데가 두 자리라 걸리지 않는다.
+    // 국가번호가 없으면 0으로 시작해야 한다(12-345-6789 같은 숫자 나열 오탐 방지, PR #114 검수).
+    // 대표번호(1588-0000)는 1500-2000 같은 범위 표기와 구분되지 않아 보지 않는다
+    // private static final Pattern PHONE = Pattern.compile(
+    //         "(?<!\\d)(?:\\+\\d{1,3}[ -]?)?0?\\d{1,2}[ -]\\d{3,4}[ -]\\d{4}(?!\\d)");
     private static final Pattern PHONE = Pattern.compile(
-            "(?<!\\d)(?:\\+\\d{1,3}[ -]?)?0?\\d{1,2}[ -]\\d{3,4}[ -]\\d{4}(?!\\d)");
+            "(?<!\\d)(?:\\+\\d{1,3}[ -]?0?\\d{1,2}|0\\d{1,2})[ -]\\d{3,4}[ -]\\d{4}(?!\\d)");
 
     /** 답이 정한 모양이 아니면 MODEL_INVALID_OUTPUT으로 던진다. 메시지에 답 내용은 넣지 않는다(SEC-08). */
     public static SummaryAnswer parse(ChatResult result) {
@@ -66,7 +73,9 @@ public record SummaryAnswer(List<String> lines, List<String> keywords) {
                 safeLines.add(line);
             }
         }
+        int droppedLines = lines.size() - safeLines.size();
         if (safeLines.size() < MIN_LINES) {
+            log.warn("AI 요약 출력에서 주소·전화번호 모양을 걸러 요약 줄이 모자람: droppedLines={}", droppedLines);
             throw invalid("AI 답에서 주소·전화번호가 든 문장을 빼면 요약 줄이 모자랍니다");
         }
 
@@ -76,11 +85,21 @@ public record SummaryAnswer(List<String> lines, List<String> keywords) {
             throw invalid("AI 답의 키워드 수가 형식에 맞지 않습니다");
         }
         Map<String, String> unique = new LinkedHashMap<>();
+        int droppedKeywords = 0;
         for (String keyword : keywords) {
             String name = keyword.replaceFirst("^#+", "").strip();
-            if (!name.isEmpty() && name.codePointCount(0, name.length()) <= MAX_KEYWORD_LENGTH && !hasLinkOrPhone(name)) {
+            if (hasLinkOrPhone(name)) {
+                droppedKeywords++;
+                continue;
+            }
+            if (!name.isEmpty() && name.codePointCount(0, name.length()) <= MAX_KEYWORD_LENGTH) {
                 unique.putIfAbsent(name.toLowerCase(Locale.ROOT), name);
             }
+        }
+
+        // 6. 걸러 낸 것이 있으면 건수만 남긴다. 공격 시도나 정상 이름 오탐을 운영에서 알아보기 위해서다(문장·태그 내용은 남기지 않는다, SEC-08)
+        if (droppedLines > 0 || droppedKeywords > 0) {
+            log.warn("AI 요약 출력에서 주소·전화번호 모양을 걸러냄: droppedLines={}, droppedKeywords={}", droppedLines, droppedKeywords);
         }
         return new SummaryAnswer(List.copyOf(safeLines), List.copyOf(unique.values()));
     }
