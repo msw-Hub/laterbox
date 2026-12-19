@@ -48,6 +48,20 @@ public class SecurityConfig {
     // 회원 관리 API 경로. 권한 규칙과 403 응답 구분이 같은 매처를 쓴다
     private static final PathPatternRequestMatcher ADMIN_API = PathPatternRequestMatcher.pathPattern("/api/admin/**");
 
+    // 브라우저에 "우리 서버의 것만 실행·불러오라"고 알리는 규칙표(CSP, PRD 5.3, SEC-11).
+    // 읽기 화면은 외부 글의 정제 HTML을 그리므로, 정제에 구멍이 나도 인라인·외부 스크립트가 실행되지 않게 한 겹 더 막는다.
+    // 본문 이미지는 저장·표시하지 않으므로 img-src도 우리 서버로 좁힌다(docs/TECH.md 2절).
+    // 화면 빌드본 확인용 frontend/vite.config.ts의 preview.headers에 같은 값이 있다. 바꾸면 함께 바꾼다
+    static final String CONTENT_SECURITY_POLICY = "default-src 'self'; "
+            + "script-src 'self'; "
+            + "style-src 'self'; "
+            + "img-src 'self'; "
+            + "connect-src 'self'; "
+            + "object-src 'none'; "
+            + "base-uri 'none'; "
+            + "form-action 'self'; "
+            + "frame-ancestors 'none'";
+
     /**
      * 관리 포트 요청에 적용할 보안 규칙. 관리 포트에서 로그인한 관리자만 통과한다(PRD SEC-06).
      */
@@ -108,7 +122,7 @@ public class SecurityConfig {
         return http.build();
     }
 
-    // 두 포트가 함께 쓰는 규칙: Origin·CSRF 검사, 컨트롤러 로그인, 401·403 응답 형식
+    // 두 포트가 함께 쓰는 규칙: Origin·CSRF 검사, 컨트롤러 로그인, 401·403 응답 형식, CSP 헤더
     private static void applyCommon(HttpSecurity http, SecurityContextRepository securityContextRepository,
                                     CsrfTokenRepository csrfTokenRepository, List<String> allowedOrigins,
                                     HandlerExceptionResolver exceptionResolver) throws Exception {
@@ -124,6 +138,8 @@ public class SecurityConfig {
                 .logout(logout -> logout.disable())
                 // 로그인하지 않은 요청을 세션에 저장해 두지 않는다. 저장하면 401마다 빈 세션이 DB에 생긴다
                 .requestCache(cache -> cache.requestCache(new NullRequestCache()))
+                // 기본 보안 헤더(X-Frame-Options 등)는 그대로 두고 CSP만 더한다. 화면을 함께 제공하는 Task 105부터 HTML 응답에도 붙는다
+                .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY)))
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 // 로그인하지 않은 요청은 /error로 넘겨 401 UNAUTHORIZED 형식으로 응답한다(ApiErrorController)
                 .exceptionHandling(ex -> ex
