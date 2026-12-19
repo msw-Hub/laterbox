@@ -108,7 +108,8 @@ class SummarizeJobHandlerIntegrationTest extends IntegrationTestSupport {
         Member member = newMember();
         long articleId = insertArticle(member.id(), "PENDING");
         long jobId = insertJob(articleId);
-        enqueueAnswer(List.of("<script>alert(1)</script>", "[링크](https://evil.example)", "셋째 줄", "넷째 줄", "다섯째 줄"),
+        // 링크 모양은 주소가 아닌 javascript: 글자로 둔다. https 주소는 저장 전에 버려져(PRD 5.4) 글자 그대로인지 확인할 수 없다
+        enqueueAnswer(List.of("<script>alert(1)</script>", "[링크](javascript:alert(1))", "셋째 줄", "넷째 줄", "다섯째 줄"),
                 List.of("<b>태그</b>", "Java", "큐"));
 
         // when
@@ -129,7 +130,7 @@ class SummarizeJobHandlerIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.summaryType").value("AI"))
                 .andExpect(jsonPath("$.data.summaryPartial").value(true))
                 .andExpect(jsonPath("$.data.summaryLines",
-                        contains("<script>alert(1)</script>", "[링크](https://evil.example)", "셋째 줄",
+                        contains("<script>alert(1)</script>", "[링크](javascript:alert(1))", "셋째 줄",
                                 "넷째 줄", "다섯째 줄")))
                 .andExpect(jsonPath("$.data.tags", contains("<b>태그</b>", "Java", "큐")));
     }
