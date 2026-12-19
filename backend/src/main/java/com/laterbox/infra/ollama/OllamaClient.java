@@ -81,9 +81,18 @@ public class OllamaClient {
         }
 
         // 4. 토큰 수와 처리 시간을 남긴다(입력 길이 조정의 근거, PRD 6.3)
-        int promptEvalCount = response.promptEvalCount() == null ? 0 : response.promptEvalCount();
-        int evalCount = response.evalCount() == null ? 0 : response.evalCount();
-        long modelMs = response.totalDuration() == null ? 0 : Duration.ofNanos(response.totalDuration()).toMillis();
+        int promptEvalCount = 0;
+        if (response.promptEvalCount() != null) {
+            promptEvalCount = response.promptEvalCount();
+        }
+        int evalCount = 0;
+        if (response.evalCount() != null) {
+            evalCount = response.evalCount();
+        }
+        long modelMs = 0;
+        if (response.totalDuration() != null) {
+            modelMs = Duration.ofNanos(response.totalDuration()).toMillis();
+        }
         log.info("AI 호출 완료: model={}, promptEvalCount={}, evalCount={}, doneReason={}, elapsedMs={}, modelMs={}",
                 properties.model(), promptEvalCount, evalCount, response.doneReason(), elapsed.toMillis(), modelMs);
 
@@ -91,23 +100,46 @@ public class OllamaClient {
     }
 
     // 마감 초과, 읽을 수 없는 응답, 그 밖의 실패를 나눈다
-    private OllamaError classify(Throwable failure, Duration elapsed) {
-        // 1. 답을 받는 도중에 마감이 지나면 시간 초과가 아닌 입출력 예외로 올라오므로 경과 시간도 본다
-        boolean deadlinePassed = elapsed.compareTo(properties.timeout()) >= 0;
-
-        // 2. 원인 사슬을 따라가며 나눈다
+    // 이전 구현은 원인 사슬 첫 칸(감싼 예외)에서 마감 경과를 먼저 봐서, 마감이 연결 마감(10초) 이하면
+    // 연결 실패도 MODEL_TIMEOUT으로 나눠 회로 차단을 열었다(5단계 검수, Task 073)
+    // private OllamaError classify(Throwable failure, Duration elapsed) {
+    //     boolean deadlinePassed = elapsed.compareTo(properties.timeout()) >= 0;
+    //     for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+    //         if (cause instanceof HttpConnectTimeoutException) {
+    //             return OllamaError.MODEL_ERROR;
+    //         }
+    //         if (deadlinePassed || cause instanceof HttpTimeoutException) {
+    //             return OllamaError.MODEL_TIMEOUT;
+    //         }
+    //         if (cause instanceof HttpMessageNotReadableException) {
+    //             return OllamaError.MODEL_INVALID_OUTPUT;
+    //         }
+    //     }
+    //     return deadlinePassed ? OllamaError.MODEL_TIMEOUT : OllamaError.MODEL_ERROR;
+    // }
+    OllamaError classify(Throwable failure, Duration elapsed) {
+        // 1. 연결조차 못 했으면 추론이 돌지 않았으므로 경과 시간과 상관없이 시간 초과로 보지 않는다(회로 차단을 열지 않는다)
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
             if (cause instanceof HttpConnectTimeoutException) {
-                return OllamaError.MODEL_ERROR; // 연결조차 못 한 것은 추론이 돌지 않았으므로 시간 초과로 보지 않는다
+                return OllamaError.MODEL_ERROR;
             }
-            if (deadlinePassed || cause instanceof HttpTimeoutException) {
+        }
+
+        // 2. 답을 받는 도중에 마감이 지나면 시간 초과가 아닌 입출력·해석 예외로 올라오므로 경과 시간을 먼저 본다
+        if (elapsed.compareTo(properties.timeout()) >= 0) {
+            return OllamaError.MODEL_TIMEOUT;
+        }
+
+        // 3. 원인 사슬에서 응답 시간 초과와 읽을 수 없는 응답을 찾는다
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof HttpTimeoutException) {
                 return OllamaError.MODEL_TIMEOUT;
             }
             if (cause instanceof HttpMessageNotReadableException) {
                 return OllamaError.MODEL_INVALID_OUTPUT;
             }
         }
-        return deadlinePassed ? OllamaError.MODEL_TIMEOUT : OllamaError.MODEL_ERROR;
+        return OllamaError.MODEL_ERROR;
     }
 
     private Duration elapsedSince(long startedNanos) {

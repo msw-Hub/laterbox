@@ -62,8 +62,13 @@ public record SummaryAnswer(List<String> lines, List<String> keywords) {
 
         // 3. 요약 문장은 3~5개이고 모두 글자가 있어야 한다
         List<String> lines = strings(root.get("lines"));
-        if (lines.size() < MIN_LINES || lines.size() > MAX_LINES || lines.stream().anyMatch(String::isEmpty)) {
+        if (lines.size() < MIN_LINES || lines.size() > MAX_LINES) {
             throw invalid("AI 답의 요약 줄이 형식에 맞지 않습니다");
+        }
+        for (String line : lines) {
+            if (line.isEmpty()) {
+                throw invalid("AI 답의 요약 줄이 형식에 맞지 않습니다");
+            }
         }
 
         // 4. 주소·전화번호가 든 문장은 버리고, 남은 문장이 3개보다 적으면 쓰지 않는다(PRD 5.4)

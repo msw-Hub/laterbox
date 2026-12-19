@@ -94,7 +94,10 @@ public record SummaryPrompt(List<ChatMessage> messages, boolean partial) {
         // 3. 길면 앞부분만 남긴다. 서로게이트 쌍(이모지 등)의 중간에서는 자르지 않는다
         boolean partial = text.length() > maxChars;
         if (partial) {
-            int end = Character.isHighSurrogate(text.charAt(maxChars - 1)) ? maxChars - 1 : maxChars;
+            int end = maxChars;
+            if (Character.isHighSurrogate(text.charAt(maxChars - 1))) {
+                end = maxChars - 1;
+            }
             text = text.substring(0, end);
         }
 
