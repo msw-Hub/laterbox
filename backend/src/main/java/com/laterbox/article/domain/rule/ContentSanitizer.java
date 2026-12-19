@@ -54,7 +54,7 @@ public final class ContentSanitizer {
     private static final Pattern ZERO_RECT = Pattern.compile("rect\\(\\s*0(px)?(\\s*,?\\s*0(px)?){3}\\s*\\)");
     // private static final Pattern INSET_PERCENT = Pattern.compile("inset\\(\\s*(\\d+(\\.\\d+)?)%\\s*\\)");
     private static final Pattern INSET = Pattern.compile("inset\\(([^)]*)\\)");    // inset(위 오른쪽 아래 왼쪽 round …)
-    private static final Pattern PERCENT = Pattern.compile("(\\d+(\\.\\d+)?)%");
+    private static final Pattern PERCENT = Pattern.compile("\\+?(\\d+(\\.\\d+)?)%"); // +50%도 유효한 표기다
     private static final Pattern NEGATIVE_LENGTH = Pattern.compile("-(\\d+(\\.\\d+)?)(px|em|rem|vw|vh)?");
     static final int OFF_SCREEN_PX = 999; // 이만큼 이상 화면 밖으로 밀어낸 위치는 숨김으로 본다(px)
     static final int OFF_SCREEN_EM = 50;  // em·rem·vw·vh 단위의 기준
@@ -228,7 +228,14 @@ public final class ContentSanitizer {
         if (!inset.find()) {
             return false;
         }
-        String args = inset.group(1).split("round")[0].strip();
+        // split("round")는 "round"만 있을 때 빈 배열을 돌려 예외가 나므로 indexOf로 자른다(PR #113 재검수)
+        // String args = inset.group(1).split("round")[0].strip();
+        String raw = inset.group(1);
+        int round = raw.indexOf("round");
+        String args = raw.strip();
+        if (round >= 0) {
+            args = raw.substring(0, round).strip();
+        }
         if (args.isEmpty()) {
             return false;
         }

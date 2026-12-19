@@ -337,6 +337,7 @@ class ContentSanitizerTest {
             "<p style=\"font-size:+0\">숨긴 지시</p>",
             "<p style=\"clip-path:inset(50% 0)\">숨긴 지시</p>",
             "<p style=\"clip-path:inset(0 0 100% 0)\">숨긴 지시</p>",
+            "<p style=\"clip-path:inset(+50%)\">숨긴 지시</p>",
             "<p style=\"width:0;overflow-x:hidden\">숨긴 지시</p>",
             "<template><p>숨긴 지시</p></template>",
             "<noscript><p>숨긴 지시</p></noscript>"
@@ -379,6 +380,15 @@ class ContentSanitizerTest {
             "position:relative;left:-10px",
             "clip-path:inset(10%)",
             "clip-path:inset(10% 20% round 5px)",
+            // PR #113 재검수: 이상한 inset 값에도 예외 없이 남긴다
+            "clip-path:inset()",
+            "clip-path:inset(round)",
+            "clip-path:inset(roundround)",
+            "clip-path:inset(round 5px)",
+            "clip-path:inset(1% 2% 3% 4% 5%)",
+            "clip-path:inset(abc)",
+            "clip-path:inset(",
+            "display:;overflow:;height:",
             "height:0;overflow-x:hidden",
             "display:block"
     })
