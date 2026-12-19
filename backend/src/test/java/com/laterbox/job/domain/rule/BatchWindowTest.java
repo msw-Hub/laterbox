@@ -55,10 +55,14 @@ class BatchWindowTest {
     }
 
     @Test
-    void 시작이_끝보다_늦거나_같으면_만들_수_없다() {
+    void 시작이_끝보다_늦거나_같거나_비어_있으면_만들_수_없다() {
         assertThatThrownBy(() -> new BatchWindow(LocalTime.of(23, 0), LocalTime.of(5, 0)))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new BatchWindow(LocalTime.of(1, 0), LocalTime.of(1, 0)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new BatchWindow(null, LocalTime.of(7, 0)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new BatchWindow(LocalTime.of(1, 0), null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

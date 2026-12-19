@@ -64,7 +64,7 @@ public class ArticleController {
      * 잘못된 page·size는 400이다: 숫자가 아니면 형식 오류, 범위 밖이면 제약 위반(Spring 기본 Pageable은 조용히 고쳐서 쓰지 않는다).
      * q는 제목·출처 검색어다. @Size를 붙이지 않고 서비스에서 앞뒤 공백을 지운 뒤 길이를 잰다(지우면 100자인 값이 400이 되지 않게).
      * readStatus는 ALL(기본)·UNREAD·READ이고 다른 값은 400이다.
-     * tag는 AI 태그 하나로 거르는 필터이며 대소문자는 구분하지 않는다(Task 067, 068). q처럼 서비스에서 다듬은 뒤 길이를 잰다.
+     * tag는 AI 태그 하나로 거르는 필터이며 대소문자는 구분하지 않는다(Task 067). q처럼 서비스에서 다듬은 뒤 길이를 잰다.
      */
     @GetMapping
     public CommonResponse<ArticleListResponse> findArticles(

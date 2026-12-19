@@ -22,6 +22,9 @@ public class BatchWindow {
      * 시작이 끝보다 앞서야 한다. 자정을 넘는 시간대(예: 23:00~05:00)는 지원하지 않아 서버가 뜨지 않는다.
      */
     public BatchWindow(LocalTime start, LocalTime end) {
+        if (start == null || end == null) {
+            throw new IllegalArgumentException("일괄 처리 시간대의 시작과 끝이 모두 있어야 한다: start=" + start + ", end=" + end);
+        }
         if (!start.isBefore(end)) {
             throw new IllegalArgumentException(
                     "일괄 처리 시간대의 시작은 끝보다 앞서야 한다(자정을 넘는 시간대는 지원하지 않는다): start=" + start + ", end=" + end);

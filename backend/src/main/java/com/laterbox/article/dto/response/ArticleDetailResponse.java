@@ -11,7 +11,7 @@ import java.time.ZoneId;
 import java.util.List;
 
 /**
- * 글 읽기 상세 (docs/API.md 9). 요약 3줄·태그·앞부분 기반 표시는 AI 요약이 끝난 글에만 있고, 그 밖에는 빈 값이다.
+ * 글 읽기 상세 (docs/API.md 9). 요약 3~5문장·태그·앞부분 기반 표시는 AI 요약이 끝난 글에만 있고, 그 밖에는 빈 값이다.
  */
 public record ArticleDetailResponse(
         Long id,
