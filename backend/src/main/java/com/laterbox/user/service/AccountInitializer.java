@@ -1,5 +1,6 @@
 package com.laterbox.user.service;
 
+import com.laterbox.article.service.DemoArticleSeedService;
 import com.laterbox.user.domain.entity.User;
 import com.laterbox.user.domain.enums.UserRole;
 import com.laterbox.user.domain.enums.UserStatus;
@@ -20,7 +21,7 @@ import java.time.Instant;
 import java.util.HexFormat;
 
 /**
- * 서버가 켜질 때 관리자와 데모 계정을 준비한다. 이미 있으면 건드리지 않아 다시 켜도 중복되지 않는다.
+ * 서버가 켜질 때 관리자와 데모 계정, 데모 예시 글을 준비한다. 이미 있으면 건드리지 않아 다시 켜도 중복되지 않는다.
  */
 @Slf4j
 @Component
@@ -35,12 +36,18 @@ public class AccountInitializer implements ApplicationRunner {
     private final PasswordEncoder passwordEncoder;
     private final AdminAccountProperties adminProperties;
     private final Clock clock;
+    private final DemoArticleSeedService demoArticleSeedService;
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
+        // 1. 관리자와 데모 계정을 준비한다
         createAdminIfMissing();
         createDemoIfMissing();
+
+        // 2. 데모 계정에 예시 글을 넣는다. 계정을 만든 뒤여야 하므로 같은 실행 안에서 이어서 부른다(PRD 2장, Task 075)
+        Long demoUserId = userRepository.findByUsername(DEMO_USERNAME).orElseThrow().getId();
+        demoArticleSeedService.seed(demoUserId);
     }
 
     /**

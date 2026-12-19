@@ -1,5 +1,6 @@
 package com.laterbox.user.service;
 
+import com.laterbox.article.service.DemoArticleSeedService;
 import com.laterbox.user.domain.enums.UserRole;
 import com.laterbox.user.domain.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,7 @@ class AccountInitializerUnitTest {
         when(userRepository.existsByRole(UserRole.ADMIN)).thenReturn(false);
         AdminAccountProperties properties = new AdminAccountProperties("demo", "admin-pass-1234", "관리자");
         AccountInitializer initializer = new AccountInitializer(userRepository, new BCryptPasswordEncoder(),
-                properties, Clock.systemUTC());
+                properties, Clock.systemUTC(), mock(DemoArticleSeedService.class));
 
         // when, then
         assertThatThrownBy(() -> initializer.run(null)).isInstanceOf(IllegalStateException.class);
