@@ -10,7 +10,13 @@ describe('safeNextPath', () => {
     ['/articles/5', '/articles/5'],
     ['/?q=java&page=2', '/?q=java&page=2'],
     ['/admin', '/admin'],
-  ])('사이트 안 경로 %s 는 따라간다', (raw, expected) => {
+    ['/articles/9223372036854775807', '/articles/9223372036854775807'], // 글 ID(Long) 최댓값
+    ['/articles/5#sec', '/articles/5'], // 조각(#)은 버린다
+    ['/#//evil.example', '/'], // 조각 속 주소는 이동에 쓰이지 않는다
+    ['/a/../save', '/save'], // 정리한 값을 돌려준다
+    ['/?q=한글', '/?q=%ED%95%9C%EA%B8%80'],
+    ['/?//evil.example', '/?//evil.example'], // 쿼리는 목적지를 바꾸지 못한다
+  ])('허용한 화면 %s 는 정리한 값으로 따라간다', (raw, expected) => {
     expect(safeNextPath(raw, ORIGIN)).toBe(expected)
   })
 
@@ -27,13 +33,23 @@ describe('safeNextPath', () => {
     ['articles/5'],                  // / 로 시작하지 않음
     [''],
     [null],
+    // PR #122 검수 [1]: 정리하면 "//evil.example"이 되는 값
+    ['/.//evil.example'],
+    ['/..//evil.example'],
+    ['/a/..//evil.example'],
+    ['/%2e//evil.example'],
+    ['/save/..//evil.example'],
   ])('사이트 밖이나 이상한 값 %j 는 따라가지 않는다', (raw) => {
     expect(safeNextPath(raw, ORIGIN)).toBeNull()
   })
 
-  // 막는 사고: 로그인 뒤 다시 로그인 화면으로 가서 같은 화면이 반복됨
-  it.each([['/login'], ['/login?expired=1'], ['/Login/'], ['/signup?next=%2Fadmin'], ['/logout']])(
-    '로그인 관련 화면 %s 로는 돌아가지 않는다',
+  // 막는 사고: 로그인 뒤 다시 로그인 화면으로 가서 같은 화면이 반복되거나, 허용하지 않은 모양이 통과함
+  it.each([
+    ['/login'], ['/login?expired=1'], ['/Login/'], ['/%6c%6f%67%69%6e'], ['/signup?next=%2Fadmin'], ['/logout'],
+    ['/admin/'], ['/Save'], ['/articles'], ['/articles/0'], ['/articles/01'], ['/articles/-1'], ['/articles/abc'],
+    ['/articles/5/'], ['/articles/10000000000000000000'], ['/nothing'],
+  ])(
+    '허용 목록 밖 %s 로는 돌아가지 않는다',
     (raw) => {
       expect(safeNextPath(raw, ORIGIN)).toBeNull()
     },
@@ -41,8 +57,9 @@ describe('safeNextPath', () => {
 
   // 막는 사고: 아주 긴 값으로 주소가 비정상적으로 커짐
   it('2048자를 넘는 값은 버린다', () => {
-    expect(safeNextPath('/' + 'a'.repeat(2048), ORIGIN)).toBeNull()
-    expect(safeNextPath('/' + 'a'.repeat(2047), ORIGIN)).toBe('/' + 'a'.repeat(2047))
+    const prefix = '/save?url='
+    expect(safeNextPath(prefix + 'a'.repeat(2048 - prefix.length + 1), ORIGIN)).toBeNull()
+    expect(safeNextPath(prefix + 'a'.repeat(2048 - prefix.length), ORIGIN)).toBe(prefix + 'a'.repeat(2048 - prefix.length))
   })
 
   // 막는 사고: 한 번 더 풀어 원래 저장 주소의 %26(&)·%25(%)가 깨짐

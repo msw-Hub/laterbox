@@ -88,7 +88,7 @@ export function LoginPage() {
 
         <div className="demo-box">
           {/* 로그인 폼과 별개의 폼이라 데모 로그인에는 아이디·비밀번호 값이 따라가지 않는다 */}
-          <Form method="post">
+          <Form method="post" replace>
             <button type="submit" name="intent" value="demo" className="btn btn-demo btn-block" disabled={isSubmitting}>
               데모로 둘러보기
             </button>

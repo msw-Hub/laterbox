@@ -1,13 +1,18 @@
 // 로그인 뒤 돌아갈 곳(next). 로그인 화면 주소에 붙여 두었다가 로그인 뒤 이 사이트 안 경로일 때만 따라간다(Task 107, FR-17).
 // 아무 값이나 따라가면 "진짜 로그인 화면 → 가짜 사이트" 로 보내는 오픈 리다이렉트가 되므로 이 파일의 검사를 반드시 거친다.
-// 후보 비교와 결정 경위는 로컬 docs/CROSS-REVIEW-CASES.md 19번.
+// 위험한 모양을 골라 막지 않고, 우리 코드가 만드는 화면(허용 목록)만 통과시킨다.
+// 처음에는 "사이트 안 경로면 전부 허용"이었으나, 정리 전 글자만 검사해 "/.//evil.com"이 정리 뒤 "//evil.com"으로 빠져나간 것이
+// PR #122 검수에서 드러나 허용 목록으로 바꿨다(개발자 결정 2026-12-21). 후보 비교와 결정 경위는 로컬 docs/CROSS-REVIEW-CASES.md 19번.
 
 const MAX_NEXT_LENGTH = 2048 // 이보다 긴 값은 버린다. 저장 주소가 두 번 인코딩되면 길어지므로 상한을 둔다
-const AUTH_PATHS = ['/login', '/signup', '/logout'] // 돌아가 봐야 다시 로그인 화면이 되는 곳
+// const AUTH_PATHS = ['/login', '/signup', '/logout'] // (허용 목록으로 바꾸기 전) 돌아가 봐야 다시 로그인 화면이 되는 곳
+// 로그인 뒤 돌아갈 수 있는 화면(router.tsx의 보호된 화면). 정리한 경로가 이 중 하나와 정확히 같아야 한다.
+// 새 화면을 만들면 여기에 더해야 그 화면으로 돌아온다. 빠뜨려도 목록으로 갈 뿐이다
+const ALLOWED_PATHS = [/^\/$/, /^\/save$/, /^\/articles\/[1-9][0-9]{0,18}$/, /^\/admin$/]
 
 /**
- * next 값을 검사해 이 사이트 안 경로면 정리한 경로를, 아니면 null을 돌려준다.
- * 예: "/save?url=https%3A%2F%2Fa.com" → 그대로, "//evil.com"·"https://evil.com"·"/login?expired=1" → null
+ * next 값을 검사해 허용한 화면이면 정리한 "경로+쿼리"를, 아니면 null을 돌려준다.
+ * 예: "/save?url=https%3A%2F%2Fa.com" → 그대로, "//evil.com"·"/.//evil.com"·"https://evil.com"·"/login?expired=1" → null
  * raw는 URLSearchParams.get으로 한 번만 풀린 값이어야 한다. 여기서 다시 풀지 않는다(두 번 풀면 원래 주소가 깨지고 우회로가 생긴다).
  */
 export function safeNextPath(raw: string | null, origin: string): string | null {
@@ -30,12 +35,15 @@ export function safeNextPath(raw: string | null, origin: string): string | null 
   }
   if (url.origin !== origin) return null
 
-  // 5. 로그인·회원가입·로그아웃으로는 돌아가지 않는다. 화면 주소는 대소문자와 끝 슬래시를 가리지 않으므로 맞춰서 비교한다
-  const path = url.pathname.replace(/\/+$/, '').toLowerCase()
-  if (AUTH_PATHS.includes(path)) return null
+  // (허용 목록으로 바꾸기 전) 로그인·회원가입·로그아웃만 골라 막았다
+  // const path = url.pathname.replace(/\/+$/, '').toLowerCase()
+  // if (AUTH_PATHS.includes(path)) return null
 
-  // 6. 정리한 경로를 돌려준다
-  return url.pathname + url.search + url.hash
+  // 5. 정리한 뒤의 경로가 허용 목록과 정확히 같아야 한다. 정리 전 글자로 비교하면 "/save/..//evil.com"이 "/save"로 보여 빠져나간다
+  if (!ALLOWED_PATHS.some((pattern) => pattern.test(url.pathname))) return null
+
+  // 6. 이동에는 받은 글자가 아니라 정리하고 검사한 값만 쓴다. 조각(#)은 화면에 쓰지 않으므로 버린다
+  return url.pathname + url.search
 }
 
 /**

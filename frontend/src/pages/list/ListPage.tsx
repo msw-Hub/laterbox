@@ -24,7 +24,9 @@ export function ListPage() {
   // 읽기 화면의 "+ 글 저장"은 /?save=1로, 빠른 저장(/save?url=…)은 /?save=1&url=…로 와서 저장 창을 바로 연다.
   // 데모는 열 수 없고 대신 안내를 보인다(SCREENS 1.1, Task 107). 처음 연 순간의 값만 쓰므로 useState 초기값으로 읽는다
   const [saveOpen, setSaveOpen] = useState(user.role !== 'DEMO' && searchParams.has('save'))
-  const [initialSaveUrl, setInitialSaveUrl] = useState(searchParams.get('url') ?? '') // 빠른 저장으로 받은 주소. 입력칸 초기값으로만 쓰고 창을 닫으면 비운다
+  const [initialSaveUrl, setInitialSaveUrl] = useState(
+    searchParams.has('save') ? (searchParams.get('url') ?? '') : '',
+  ) // 빠른 저장으로 받은 주소. 저장 창을 여는 주소(save)에 함께 왔을 때만 입력칸 초기값으로 쓰고, 창을 닫으면 비운다
   const [demoSaveNotice, setDemoSaveNotice] = useState(user.role === 'DEMO' && searchParams.has('save'))
   const [acceptedNotice, setAcceptedNotice] = useState(false) // 저장 요청이 접수된 뒤 목록 위쪽에 보이는 안내
   const deleted = searchParams.has('deleted') // 읽기 화면에서 글을 삭제하고 넘어왔다
