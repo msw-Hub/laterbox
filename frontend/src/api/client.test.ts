@@ -121,6 +121,15 @@ describe('apiRequest', () => {
     expect((thrown as Response).headers.get('Location')).toBe('/login')
   })
 
+  // 막는 사고: 로그인이 풀린 뒤 다시 로그인해도 보던 글로 돌아오지 못함(FR-17, Task 107)
+  it('401로 로그인 화면에 보낼 때 지금 보던 경로를 next로 붙인다', async () => {
+    setSessionActive(true)
+    vi.stubGlobal('window', { location: { origin: 'http://localhost', pathname: '/articles/5', search: '?x=1' } })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(401, { status: 401, errorCode: 'UNAUTHORIZED' })))
+    const thrown = await apiRequest('/api/articles/5').catch((e: unknown) => e)
+    expect((thrown as Response).headers.get('Location')).toBe('/login?expired=1&next=%2Farticles%2F5%3Fx%3D1')
+  })
+
   it('401이어도 INVALID_CREDENTIALS(로그인 실패)는 이동하지 않고 ApiError로 던진다', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(401, { status: 401, errorCode: 'INVALID_CREDENTIALS' })))
     await expect(apiRequest('/api/auth/login')).rejects.toMatchObject({ errorCode: 'INVALID_CREDENTIALS' })

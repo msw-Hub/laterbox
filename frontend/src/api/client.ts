@@ -1,4 +1,5 @@
 import { redirect } from 'react-router'
+import { loginPath } from '../lib/safeNextPath'
 import type { CommonResponse, FieldError, ProblemDetail } from './types'
 
 // 모든 화면이 API를 부를 때 거치는 fetch 공통부다(frontend.md 5절).
@@ -129,7 +130,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (response.status === 401 && errorCode === 'UNAUTHORIZED' && !options.allowUnauthorized) {
     // 로그인했던 세션이 끝난 경우에만 만료 안내를 붙인다. 처음부터 로그인하지 않았다면 안내 없이 로그인 화면으로 보낸다
     // (첫 화면에서는 목록 loader의 401과 최상위 loader의 이동이 동시에 일어나므로, 이 구분이 없으면 안내가 잘못 붙는다)
-    throw redirect(sessionActive ? '/login?expired=1' : '/login')
+    // 로그인 뒤 보던 화면으로 돌아오도록 지금 경로를 next로 붙인다(Task 107). 브라우저가 아닌 곳(테스트)에서는 붙이지 않는다
+    const current = typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search
+    const origin = typeof window === 'undefined' ? 'http://localhost' : window.location.origin
+    throw redirect(loginPath(current, origin, sessionActive))
   }
   throw new ApiError(response.status, errorCode, problem.detail ?? '요청을 처리하지 못했습니다.', problem)
 }
