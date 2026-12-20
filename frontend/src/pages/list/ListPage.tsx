@@ -45,7 +45,9 @@ export function ListPage() {
   // 데모 안내 투어(FR-16). 지금 장면은 주소의 tour 값에 둔다(화면을 옮겨도 이어지게). 처음 온 데모에게는 값이 없어도 1단계를 띄운다
   const isDemo = user.role === 'DEMO'
   const hasList = !isLoading && loaderData.status === 'ok' && loaderData.list.items.length > 0
+  // 이 화면의 장면만 받는다(1~7단계). 8단계는 예시 글이 없을 때 목록에서 마무리하는 경우다
   let tourScene = isDemo ? findTourScene(searchParams.get('tour')) : null
+  if (tourScene && tourScene.page !== 'list' && tourScene.id !== '8') tourScene = null
   if (!tourScene && isDemo && hasList && !demoSaveNotice && !hasSeenTour()) tourScene = findTourScene('1')
   // 투어에서 눌러 보게 할 예시 글: AI 요약이 끝난 글 가운데 안 읽은 글을 먼저 고른다(읽은 글은 제목이 흐리게 보인다)
   const summarized = loaderData.status === 'ok'
@@ -73,6 +75,8 @@ export function ListPage() {
     const next = new URLSearchParams(searchParams)
     next.delete('tour')
     setSearchParams(next, { replace: true })
+    // 카드가 사라지면 포커스가 body로 빠지므로 검색칸으로 옮긴다(자동으로 뜬 투어는 돌아갈 자리가 없다)
+    document.getElementById('search-query')?.focus()
   }
 
   // 읽음을 바꾼 글의 자리. 필터 때문에 줄이 사라지면 다음 글 → 이전 글 → 조건 지우기 순으로 포커스를 옮긴다(SCREENS 4.3)

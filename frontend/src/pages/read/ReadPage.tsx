@@ -28,7 +28,8 @@ export function ReadPage() {
   const [searchParams, setSearchParams] = useSearchParams()
 
   // 데모 안내 투어의 7·8단계(FR-16). 목록에서 예시 글을 누르면 tour 값을 달고 온다
-  const tourScene = user.role === 'DEMO' && loaderData.status === 'ok' ? findTourScene(searchParams.get('tour')) : null
+  const requestedScene = user.role === 'DEMO' && loaderData.status === 'ok' ? findTourScene(searchParams.get('tour')) : null
+  const tourScene = requestedScene?.page === 'read' ? requestedScene : null // 이 화면의 장면(7·8단계)만 받는다
 
   /** 투어의 다른 장면으로 간다. 목록 화면의 장면이면 목록으로 돌아간다. */
   function goTour(id: TourSceneId) {
@@ -43,6 +44,8 @@ export function ReadPage() {
   function skipTour() {
     markTourSeen()
     setSearchParams({}, { replace: true })
+    // 카드가 사라지면 포커스가 body로 빠지므로 글 제목으로 옮긴다
+    document.getElementById('article-title')?.focus()
   }
 
   /** "시작하기"는 글 목록으로 보낸다. */
