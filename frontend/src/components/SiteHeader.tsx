@@ -5,13 +5,14 @@ interface SiteHeaderProps {
   user: CurrentUser
   current: 'list' | 'read' | 'admin'
   onOpenSave?: () => void // 목록 화면에서만 넘긴다. 없으면 목록 화면의 저장 창으로 이동한다
+  tourSaveButton?: boolean // 데모 안내 투어의 저장 단계: 데모에게도 저장 버튼을 잠시 보이고 누르기를 유도한다(Task 109)
 }
 
 /** 목록·읽기·회원 관리가 함께 쓰는 머리글과 그 아래 데모 안내 띠. 역할별 버튼 숨김은 안내일 뿐이고 차단은 서버가 한다(SEC-05, SEC-09). */
-export function SiteHeader({ user, current, onOpenSave }: SiteHeaderProps) {
+export function SiteHeader({ user, current, onOpenSave, tourSaveButton = false }: SiteHeaderProps) {
   const logoutFetcher = useFetcher<{ message: string }>()
   const isAdmin = user.role === 'ADMIN'
-  const canSave = user.role !== 'DEMO'
+  const canSave = user.role !== 'DEMO' || tourSaveButton
 
   return (
     <>
@@ -30,7 +31,12 @@ export function SiteHeader({ user, current, onOpenSave }: SiteHeaderProps) {
               </Link>
             )}
             {canSave && current !== 'admin' && (onOpenSave ? (
-              <button type="button" className="btn btn-primary" onClick={onOpenSave}>
+              <button
+                type="button"
+                className={tourSaveButton ? 'btn btn-primary tour-interactive-target' : 'btn btn-primary'}
+                data-tour="save-btn"
+                onClick={onOpenSave}
+              >
                 <span className="btn-plus" aria-hidden="true">+</span>글 저장
               </button>
             ) : (
@@ -54,7 +60,8 @@ export function SiteHeader({ user, current, onOpenSave }: SiteHeaderProps) {
       {user.role === 'DEMO' && (
         <div className="demo-banner">
           <div className="demo-banner-inner">
-            데모 계정으로 보는 중입니다. 읽기 전용이므로 저장·읽음 변경·삭제는 할 수 없습니다.
+            <span>데모 계정으로 보는 중입니다. 읽기 전용이므로 저장·읽음 변경·삭제는 할 수 없습니다.</span>
+            <Link className="btn btn-sm demo-banner-action" to="/?tour=1">안내 다시 보기</Link>
           </div>
         </div>
       )}
