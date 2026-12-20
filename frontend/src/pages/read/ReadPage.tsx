@@ -1,7 +1,10 @@
 import { useRef, useState } from 'react'
-import { Link, useFetcher, useLoaderData, useRevalidator } from 'react-router'
+import { Link, useFetcher, useLoaderData, useNavigate, useRevalidator, useSearchParams } from 'react-router'
 import type { ArticleDetail } from '../../api/types'
+import { DemoTour } from '../../components/DemoTour'
 import { SiteHeader } from '../../components/SiteHeader'
+import { findTourScene, markTourSeen } from '../../lib/demoTour'
+import type { TourSceneId } from '../../lib/demoTour'
 import { formatDate } from '../../lib/format'
 import { buildSummaryView } from '../../lib/readSummary'
 import { useCurrentUser } from '../../lib/useCurrentUser'
@@ -21,6 +24,32 @@ export function ReadPage() {
   const user = useCurrentUser()
   const loaderData = useLoaderData() as ReadLoaderData
   const revalidator = useRevalidator()
+  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  // 데모 안내 투어의 7·8단계(FR-16). 목록에서 예시 글을 누르면 tour 값을 달고 온다
+  const tourScene = user.role === 'DEMO' && loaderData.status === 'ok' ? findTourScene(searchParams.get('tour')) : null
+
+  /** 투어의 다른 장면으로 간다. 목록 화면의 장면이면 목록으로 돌아간다. */
+  function goTour(id: TourSceneId) {
+    if (findTourScene(id)?.page === 'list') {
+      navigate(`/?tour=${id}`)
+      return
+    }
+    setSearchParams({ tour: id }, { replace: true })
+  }
+
+  /** 건너뛰면 이 글에 그대로 머문다. 다시 자동으로 띄우지 않는다. */
+  function skipTour() {
+    markTourSeen()
+    setSearchParams({}, { replace: true })
+  }
+
+  /** "시작하기"는 글 목록으로 보낸다. */
+  function finishTour() {
+    markTourSeen()
+    navigate('/')
+  }
 
   let content
   if (loaderData.status === 'notFound') {
@@ -55,6 +84,7 @@ export function ReadPage() {
       <main id="main-content" className="page-main page-main--reading">
         {content}
       </main>
+      {tourScene && <DemoTour scene={tourScene} onGo={goTour} onSkip={skipTour} onFinish={finishTour} />}
     </>
   )
 }
@@ -155,6 +185,7 @@ function ArticleView({ article, canChange }: ArticleViewProps) {
           <section
             className={summary.tone === 'default' ? 'summary-box' : `summary-box summary-box--${summary.tone}`}
             aria-labelledby="summary-heading"
+            data-tour="summary-box"
           >
             <div className="summary-header">
               <h2 id="summary-heading" className="summary-heading">요약</h2>

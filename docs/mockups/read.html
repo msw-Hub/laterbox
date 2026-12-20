@@ -22,7 +22,8 @@
 
   <div class="demo-banner" data-demo-only hidden>
     <div class="demo-banner-inner">
-      데모 계정으로 보는 중입니다. 읽기 전용이므로 저장·읽음 변경·삭제는 할 수 없습니다.
+      <span>데모 계정으로 보는 중입니다. 읽기 전용이므로 저장·읽음 변경·삭제는 할 수 없습니다.</span>
+      <button id="tour-restart-btn" type="button" class="btn btn-sm demo-banner-action">안내 다시 보기</button>
     </div>
   </div>
 
@@ -147,6 +148,17 @@
         <button type="button" class="mockup-btn" data-set-state="no-author">작성자 없음</button>
         <button type="button" class="mockup-btn" data-set-state="manual-content">직접 넣은 본문</button>
         <button type="button" class="mockup-btn" data-set-state="ai-processing">AI 요약 중(다시 넣기 잠금)</button>
+      </div>
+      <div class="mockup-toolbar-row">
+        <span>투어 단계:</span>
+        <button type="button" class="mockup-btn" data-tour-step="1">1</button>
+        <button type="button" class="mockup-btn" data-tour-step="2">2</button>
+        <button type="button" class="mockup-btn" data-tour-step="3">3</button>
+        <button type="button" class="mockup-btn" data-tour-step="4">4</button>
+        <button type="button" class="mockup-btn" data-tour-step="5">5</button>
+        <button type="button" class="mockup-btn" data-tour-step="6">6</button>
+        <button type="button" class="mockup-btn" data-tour-step="7">7</button>
+        <button type="button" class="mockup-btn" data-tour-step="8">8</button>
       </div>
     </div>
   </aside>
@@ -455,11 +467,16 @@
       }
 
       // 읽기 화면 예시 데이터를 DOM에 반영한다(요약은 textContent로만 렌더링).
-      function renderRead(state, role) {
-        var sample = READ_SAMPLES[state] || READ_SAMPLES["ai-summary"];
+      var tour = null;
+      var controller = null;
+
+      function renderRead(state, role, step, sub) {
+        var isTour = state === "tour" && role === "demo";
+        var sampleKey = isTour ? "ai-summary" : state;
+        var sample = READ_SAMPLES[sampleKey] || READ_SAMPLES["ai-summary"];
         var isDemo = role === "demo";
 
-        updateReadToggleButton(state);
+        updateReadToggleButton(sampleKey);
 
         // 1. 제목, 출처, 작성자(있을 때만), 저장일, 원문 링크를 채운다.
         titleEl.textContent = sample.title;
@@ -619,11 +636,42 @@
           deleteConfirmBox.hidden = true;
           deleteDoneNotice.hidden = true;
         }
+
+        // 5. 투어 모드(7~8단계) 처리
+        if (isTour && tour) {
+          if (step === 7) {
+            if (window.innerWidth <= 600 && summaryBoxEl) {
+              window.scrollTo(0, Math.max(0, summaryBoxEl.offsetTop - 16));
+            } else {
+              window.scrollTo(0, 0);
+            }
+          }
+          tour.show(step || 7, sub);
+        } else if (tour) {
+          tour.hide();
+        }
       }
 
-      var controller = window.LaterboxMockup.init({
+      tour = window.LaterboxMockup.createTour({
+        page: "read",
+        getTargetRect: function (targetKey) {
+          if (targetKey === "summary-box") {
+            return summaryBoxEl ? summaryBoxEl.getBoundingClientRect() : null;
+          }
+          return null;
+        },
+        onGoStep: function (stepNum, sub) {
+          controller.setTourStep(stepNum, sub);
+        },
+        onClose: function () {
+          controller.setState("ai-summary");
+        }
+      });
+
+      controller = window.LaterboxMockup.init({
         defaultState: "ai-summary",
         defaultRole: "owner",
+        defaultTourStep: 7,
         validStates: [
           "ai-summary",
           "ai-partial",
@@ -634,7 +682,8 @@
           "extract-failed",
           "no-author",
           "manual-content",
-          "ai-processing"
+          "ai-processing",
+          "tour"
         ],
         includeRole: true,
         onRender: renderRead

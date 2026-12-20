@@ -9,10 +9,14 @@ interface SaveDialogProps {
   initialUrl: string // 빠른 저장(/save?url=…)으로 받은 주소. 없으면 빈 문자열
   onClose: () => void
   onAccepted: () => void // 저장 요청이 접수됐을 때(202). 창을 닫고 목록 위 안내를 보인다
+  preview?: boolean // 데모 안내 투어의 미리보기: 예시 주소를 채우고 입력·저장을 막는다. 차단은 서버가 한다(Task 109)
+  guideOpen?: boolean // 미리보기에서 빠른 저장 설치 안내를 펼쳐 둔다(투어 3단계)
 }
 
+const PREVIEW_URL = 'https://blog.example.com/posts/postgres-skip-locked' // 투어 미리보기의 예시 주소
+
 /** 목록 위에 뜨는 글 저장 창(시안 list.html의 dialog). 열려 있는 동안에만 입력 부분을 만들어 열 때마다 처음 상태로 시작한다. */
-export function SaveDialog({ open, initialUrl, onClose, onAccepted }: SaveDialogProps) {
+export function SaveDialog({ open, initialUrl, onClose, onAccepted, preview = false, guideOpen = false }: SaveDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const savingRef = useRef(false) // 저장 요청 중인지(입력 부분이 알려 준다)
 
@@ -21,12 +25,23 @@ export function SaveDialog({ open, initialUrl, onClose, onAccepted }: SaveDialog
     const dialog = dialogRef.current
     if (!dialog) return
     if (open && !dialog.open) {
-      dialog.showModal()
-      // 열릴 때 URL 입력칸에 포커스를 둔다(SCREENS 5.3)
-      dialog.querySelector<HTMLInputElement>('#article-url')?.focus()
+      if (preview) {
+        // 미리보기는 모달(맨 위 층)로 열면 투어의 강조·카드가 창 아래에 깔리므로 일반 층에 연다. 포커스는 투어 카드가 갖는다
+        dialog.show()
+      } else {
+        dialog.showModal()
+        // 열릴 때 URL 입력칸에 포커스를 둔다(SCREENS 5.3)
+        dialog.querySelector<HTMLInputElement>('#article-url')?.focus()
+      }
     }
     if (!open && dialog.open) dialog.close()
-  }, [open])
+  }, [open, preview])
+
+  // 투어 3단계에서는 펼친 빠른 저장 안내가 보이도록 창 안을 아래로 내린다
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (dialog && preview && open) dialog.scrollTop = guideOpen ? dialog.scrollHeight : 0
+  }, [preview, open, guideOpen])
 
   // 저장 중에는 Esc로 닫지 않는다. 닫히면 접수돼도 목록 위 접수 안내가 뜨지 않는다
   function handleCancel(event: SyntheticEvent<HTMLDialogElement>) {
@@ -34,18 +49,33 @@ export function SaveDialog({ open, initialUrl, onClose, onAccepted }: SaveDialog
   }
 
   return (
-    <dialog ref={dialogRef} className="save-dialog" aria-labelledby="save-dialog-title" onClose={onClose} onCancel={handleCancel}>
+    <dialog
+      ref={dialogRef}
+      className={preview ? 'save-dialog save-dialog--tour-preview' : 'save-dialog'}
+      aria-labelledby="save-dialog-title"
+      onClose={onClose}
+      onCancel={handleCancel}
+    >
       <div className="save-dialog-header">
         <h2 id="save-dialog-title" className="save-dialog-title">글 저장</h2>
-        <button type="button" className="btn btn-link" onClick={onClose}>닫기</button>
+        <button type="button" className="btn btn-link" disabled={preview} onClick={onClose}>닫기</button>
       </div>
-      {open && <SaveForm initialUrl={initialUrl} onClose={onClose} onAccepted={onAccepted} savingRef={savingRef} />}
+      {open && (
+        <SaveForm
+          initialUrl={preview ? PREVIEW_URL : initialUrl}
+          onClose={onClose}
+          onAccepted={onAccepted}
+          savingRef={savingRef}
+          preview={preview}
+          guideOpen={guideOpen}
+        />
+      )}
     </dialog>
   )
 }
 
 /** 저장 입력과 결과 안내(이미 저장됨, 잘못된 주소, 하루 한도 초과 등). */
-function SaveForm({ initialUrl, onClose, onAccepted, savingRef }: Omit<SaveDialogProps, 'open'> & { savingRef: MutableRefObject<boolean> }) {
+function SaveForm({ initialUrl, onClose, onAccepted, savingRef, preview, guideOpen }: Omit<SaveDialogProps, 'open'> & { savingRef: MutableRefObject<boolean> }) {
   const fetcher = useFetcher<ListActionResult>()
   const inputRef = useRef<HTMLInputElement>(null)
   const noticeRef = useRef<HTMLDivElement>(null)
@@ -74,6 +104,10 @@ function SaveForm({ initialUrl, onClose, onAccepted, savingRef }: Omit<SaveDialo
   }, [saving, result])
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    if (preview) {
+      event.preventDefault() // 미리보기는 보내지 않는다(버튼도 막혀 있다)
+      return
+    }
     if (!inputRef.current?.value.trim()) {
       event.preventDefault()
       setBlank(true)
@@ -90,6 +124,11 @@ function SaveForm({ initialUrl, onClose, onAccepted, savingRef }: Omit<SaveDialo
         웹 페이지 주소를 입력하면 본문을 수집하고 요약을 차례로 준비합니다.
       </p>
 
+      {preview && (
+        <div className="notice notice--info">
+          <p><strong>미리보기:</strong> 데모에서는 저장되지 않습니다.</p>
+        </div>
+      )}
       {showDuplicate && saved && (
         <div id="save-feedback" ref={noticeRef} className="notice notice--warn" role="status" tabIndex={-1}>
           <p><strong>이미 저장된 글입니다.</strong></p>
@@ -108,7 +147,7 @@ function SaveForm({ initialUrl, onClose, onAccepted, savingRef }: Omit<SaveDialo
 
       <fetcher.Form method="post" noValidate onSubmit={handleSubmit}>
         <input type="hidden" name="intent" value="save" />
-        <div className="form-field">
+        <div className="form-field" data-tour="save-url">
           <label className="form-label" htmlFor="article-url">웹 페이지 주소 (URL)</label>
           <input
             ref={inputRef}
@@ -121,7 +160,7 @@ function SaveForm({ initialUrl, onClose, onAccepted, savingRef }: Omit<SaveDialo
             aria-invalid={invalid ? true : undefined}
             autoComplete="off"
             defaultValue={initialUrl /* 받은 주소는 입력칸 값(글자)으로만 넣는다. HTML로 쓰지 않는다(Task 107) */}
-            disabled={saving}
+            disabled={saving || preview}
             onInput={() => setBlank(false)}
           />
           <p id="save-url-help" className="form-help">http 또는 https 주소만 저장할 수 있습니다.</p>
@@ -129,18 +168,18 @@ function SaveForm({ initialUrl, onClose, onAccepted, savingRef }: Omit<SaveDialo
         <p className="form-help">저장한 글과 직접 넣은 본문은 본인만 볼 수 있으며, 그 내용에 대한 책임은 저장한 본인에게 있습니다.</p>
 
         <div className="save-dialog-actions">
-          <button type="button" className="btn" disabled={saving} onClick={onClose}>취소</button>
-          <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? '저장 중...' : '저장'}</button>
+          <button type="button" className="btn" disabled={saving || preview} onClick={onClose}>취소</button>
+          <button type="submit" className="btn btn-primary" disabled={saving || preview}>{saving ? '저장 중...' : '저장'}</button>
         </div>
       </fetcher.Form>
 
-      <BookmarkletGuide />
+      <BookmarkletGuide open={preview ? guideOpen : undefined} />
     </div>
   )
 }
 
 /** 빠른 저장 버튼(북마클릿) 설치 안내. 즐겨찾기 막대로 끌어다 놓으면, 다른 사이트에서 눌렀을 때 그 페이지 주소로 /save?url=…를 새 탭에 연다(FR-17). */
-function BookmarkletGuide() {
+function BookmarkletGuide({ open }: { open?: boolean /* 투어 미리보기에서만 정한다. 평소에는 사용자가 펼친다 */ }) {
   const linkRef = useRef<HTMLAnchorElement>(null)
 
   // React 19는 JSX의 href에 javascript: 주소를 넣으면 막으므로 브라우저 기능(setAttribute)으로 넣는다.
@@ -151,7 +190,7 @@ function BookmarkletGuide() {
   }, [])
 
   return (
-    <details className="bookmarklet-guide">
+    <details className="bookmarklet-guide" data-tour="bookmarklet" open={open}>
       <summary>빠른 저장 버튼 설치</summary>
       <p className="form-help">
         아래 버튼을 브라우저의 즐겨찾기 막대로 끌어다 놓으세요. 읽던 페이지에서 누르면 그 주소가 채워진 저장 창이 새 탭으로 열립니다.

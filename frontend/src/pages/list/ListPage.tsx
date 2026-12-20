@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Form, Link, useLoaderData, useNavigation, useRevalidator, useSearchParams } from 'react-router'
+import { Form, Link, useLoaderData, useNavigate, useNavigation, useRevalidator, useSearchParams } from 'react-router'
 import type { ReadStatus } from '../../api/types'
+import { DemoTour } from '../../components/DemoTour'
 import { SiteHeader } from '../../components/SiteHeader'
+import { findTourScene, hasSeenTour, markTourSeen } from '../../lib/demoTour'
+import type { TourSceneId } from '../../lib/demoTour'
 import { useCurrentUser } from '../../lib/useCurrentUser'
 import { ArticleRow } from './ArticleRow'
 import type { ListLoaderData } from './listData'
@@ -20,6 +23,7 @@ export function ListPage() {
   const loaderData = useLoaderData() as ListLoaderData
   const navigation = useNavigation()
   const revalidator = useRevalidator()
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   // 읽기 화면의 "+ 글 저장"은 /?save=1로, 빠른 저장(/save?url=…)은 /?save=1&url=…로 와서 저장 창을 바로 연다.
   // 데모는 열 수 없고 대신 안내를 보인다(SCREENS 1.1, Task 107). 처음 연 순간의 값만 쓰므로 useState 초기값으로 읽는다
@@ -37,6 +41,39 @@ export function ListPage() {
   const canChange = user.role !== 'DEMO'
   // 검색·필터·쪽을 바꿔 새 목록을 기다리는 동안은 자리 표시 줄을 보인다. 읽음 바꾸기(fetcher)는 여기에 해당하지 않는다
   const isLoading = navigation.state === 'loading' && navigation.location.pathname === '/'
+
+  // 데모 안내 투어(FR-16). 지금 장면은 주소의 tour 값에 둔다(화면을 옮겨도 이어지게). 처음 온 데모에게는 값이 없어도 1단계를 띄운다
+  const isDemo = user.role === 'DEMO'
+  const hasList = !isLoading && loaderData.status === 'ok' && loaderData.list.items.length > 0
+  let tourScene = isDemo ? findTourScene(searchParams.get('tour')) : null
+  if (!tourScene && isDemo && hasList && !demoSaveNotice && !hasSeenTour()) tourScene = findTourScene('1')
+  // 투어에서 눌러 보게 할 예시 글: AI 요약이 끝난 글 가운데 안 읽은 글을 먼저 고른다(읽은 글은 제목이 흐리게 보인다)
+  const summarized = loaderData.status === 'ok'
+    ? loaderData.list.items.filter((item) => item.summaryStatus === 'COMPLETED' && item.summaryType === 'AI')
+    : []
+  const sampleArticle = summarized.find((item) => !item.isRead) ?? summarized[0]
+
+  /** 투어의 다른 장면으로 간다. 읽기 화면의 장면이면 예시 글을 연다(예시 글이 없으면 마지막 장면으로). */
+  function goTour(id: TourSceneId) {
+    if (id === '7-summary') {
+      if (sampleArticle) {
+        navigate(`/articles/${sampleArticle.id}?tour=7-summary`)
+        return
+      }
+      id = '8'
+    }
+    const next = new URLSearchParams(searchParams)
+    next.set('tour', id)
+    setSearchParams(next, { replace: true })
+  }
+
+  /** 투어를 닫고 이 브라우저에서는 다시 자동으로 띄우지 않는다. */
+  function endTour() {
+    markTourSeen()
+    const next = new URLSearchParams(searchParams)
+    next.delete('tour')
+    setSearchParams(next, { replace: true })
+  }
 
   // 읽음을 바꾼 글의 자리. 필터 때문에 줄이 사라지면 다음 글 → 이전 글 → 조건 지우기 순으로 포커스를 옮긴다(SCREENS 4.3)
   const listRef = useRef<HTMLUListElement>(null)
@@ -136,7 +173,7 @@ export function ListPage() {
     const { list } = loaderData
     body = (
       <section aria-label="글 목록">
-        <ul className="article-list" ref={listRef}>
+        <ul className="article-list" ref={listRef} data-tour="article-list">
           {list.items.map((article, index) => (
             <ArticleRow
               key={article.id}
@@ -145,6 +182,7 @@ export function ListPage() {
               activeTag={query.tag}
               onToggleTag={(tag) => changeQuery({ tag: query.tag.toLowerCase() === tag.toLowerCase() ? '' : tag })}
               onReadToggle={() => { toggledRef.current = { id: String(article.id), index } }}
+              tourSample={tourScene?.id === '7-click' && article.id === sampleArticle?.id}
             />
           ))}
         </ul>
@@ -173,7 +211,12 @@ export function ListPage() {
 
   return (
     <>
-      <SiteHeader user={user} current="list" onOpenSave={() => setSaveOpen(true)} />
+      <SiteHeader
+        user={user}
+        current="list"
+        tourSaveButton={tourScene?.id === '2-btn'}
+        onOpenSave={tourScene?.id === '2-btn' ? () => goTour('2-modal') : () => setSaveOpen(true)}
+      />
       <main id="main-content" className="page-main">
         <h1 className="sr-only">저장한 글 목록</h1>
 
@@ -202,7 +245,7 @@ export function ListPage() {
           </div>
         )}
 
-        <section className="list-controls" aria-label="검색과 필터">
+        <section className="list-controls" aria-label="검색과 필터" data-tour="list-controls">
           {/* 읽음·태그 조건을 유지한 채 검색어만 바꾸고 첫 쪽으로 간다 */}
           <Form className="search-form" role="search">
             <label className="sr-only" htmlFor="search-query">제목 또는 출처 검색</label>
@@ -258,6 +301,17 @@ export function ListPage() {
       </main>
 
       {canChange && <SaveDialog open={saveOpen} initialUrl={initialSaveUrl} onClose={() => { setSaveOpen(false); setInitialSaveUrl('') }} onAccepted={handleAccepted} />}
+      {isDemo && (
+        <SaveDialog
+          open={tourScene?.id === '2-modal' || tourScene?.id === '3'}
+          initialUrl=""
+          onClose={() => {}}
+          onAccepted={() => {}}
+          preview
+          guideOpen={tourScene?.id === '3'}
+        />
+      )}
+      {tourScene && <DemoTour scene={tourScene} onGo={goTour} onSkip={endTour} onFinish={endTour} />}
     </>
   )
 }

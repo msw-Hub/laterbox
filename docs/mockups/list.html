@@ -24,7 +24,8 @@
 
   <div class="demo-banner" data-demo-only hidden>
     <div class="demo-banner-inner">
-      데모 계정으로 보는 중입니다. 읽기 전용이므로 저장·읽음 변경·삭제는 할 수 없습니다.
+      <span>데모 계정으로 보는 중입니다. 읽기 전용이므로 저장·읽음 변경·삭제는 할 수 없습니다.</span>
+      <button id="tour-restart-btn" type="button" class="btn btn-sm demo-banner-action">안내 다시 보기</button>
     </div>
   </div>
 
@@ -146,10 +147,14 @@
         웹 페이지 주소를 입력하면 본문을 수집하고 요약을 차례로 준비합니다.
       </p>
 
+      <div id="save-demo-notice" class="notice notice--info" hidden>
+        <p><strong>미리보기:</strong> 데모에서는 저장되지 않습니다.</p>
+      </div>
+
       <div id="save-feedback" class="notice" role="status" aria-live="polite" tabindex="-1" hidden></div>
 
       <form id="save-form" novalidate>
-        <div class="form-field">
+        <div id="save-url-field" class="form-field">
           <label class="form-label" for="article-url">웹 페이지 주소 (URL)</label>
           <input
             id="article-url"
@@ -169,6 +174,18 @@
           <button id="save-submit-btn" type="submit" class="btn btn-primary">저장</button>
         </div>
       </form>
+
+      <!-- 빠른 저장 버튼(북마클릿) 설치 안내 (Task 107 실제 화면과 동일) -->
+      <details id="bookmarklet-guide" class="bookmarklet-guide">
+        <summary>빠른 저장 버튼 설치</summary>
+        <p class="form-help">
+          아래 버튼을 브라우저의 즐겨찾기 막대로 끌어다 놓으세요. 읽던 페이지에서 누르면 그 주소가 채워진 저장 창이 새 탭으로 열립니다.
+        </p>
+        <a id="bookmarklet-link" href="#bookmarklet" class="btn btn-sm bookmarklet-link" draggable="true">
+          laterbox에 저장
+        </a>
+        <p class="form-help">일부 사이트에서는 버튼이 동작하지 않을 수 있습니다. 그때는 주소를 복사해 저장해 주세요.</p>
+      </details>
     </div>
 
     <div class="save-dialog-mockup" aria-label="저장 모달 시안 도구">
@@ -208,6 +225,17 @@
         <button type="button" class="mockup-btn" data-open-save-state="default">열기 (기본)</button>
         <button type="button" class="mockup-btn" data-open-save-state="duplicate">이미 저장됨</button>
         <button type="button" class="mockup-btn" data-open-save-state="limit">한도 초과</button>
+      </div>
+      <div class="mockup-toolbar-row">
+        <span>투어 단계:</span>
+        <button type="button" class="mockup-btn" data-tour-step="1">1</button>
+        <button type="button" class="mockup-btn" data-tour-step="2">2</button>
+        <button type="button" class="mockup-btn" data-tour-step="3">3</button>
+        <button type="button" class="mockup-btn" data-tour-step="4">4</button>
+        <button type="button" class="mockup-btn" data-tour-step="5">5</button>
+        <button type="button" class="mockup-btn" data-tour-step="6">6</button>
+        <button type="button" class="mockup-btn" data-tour-step="7">7</button>
+        <button type="button" class="mockup-btn" data-tour-step="8">8</button>
       </div>
     </div>
   </aside>
@@ -402,10 +430,18 @@
       var saveCancelBtn = document.getElementById("save-cancel-btn");
       var saveForm = document.getElementById("save-form");
       var saveUrlInput = document.getElementById("article-url");
+      var saveUrlField = document.getElementById("save-url-field");
       var saveSubmitBtn = document.getElementById("save-submit-btn");
       var saveFeedback = document.getElementById("save-feedback");
+      var saveDemoNotice = document.getElementById("save-demo-notice");
+      var bookmarkletGuide = document.getElementById("bookmarklet-guide");
+      var bookmarkletLink = document.getElementById("bookmarklet-link");
+      var listControlsEl = document.querySelector(".list-controls");
       var saveStateBtns = document.querySelectorAll("[data-save-state]");
       var toolbarSaveBtns = document.querySelectorAll("[data-open-save-state]");
+      var isTourSavePreview = false;
+      var tour = null;
+      var controller = null;
 
       var acceptedBanner = document.getElementById("save-accepted-banner");
       var acceptedText = document.getElementById("save-accepted-text");
@@ -473,6 +509,7 @@
           var item = items[i];
           var li = document.createElement("li");
           li.className = "article-row" + (item.isRead ? " article-row--read" : "");
+          li.setAttribute("data-article-id", item.id);
 
           // 1. 상단 행: 제목(최우선)과 읽음 체크 버튼
           var head = document.createElement("div");
@@ -602,24 +639,95 @@
         });
       }
 
+      // 투어 2·3단계에서 데모에게만 저장 창을 미리보기로 연다.
+      function openTourSavePreview(expandBookmarklet) {
+        if (saveDialog.open && !isTourSavePreview) {
+          saveDialog.close();
+        }
+        isTourSavePreview = true;
+        saveDialog.classList.add("save-dialog--tour-preview");
+        saveDialog.setAttribute("open", "");
+
+        saveDemoNotice.hidden = false;
+        saveFeedback.hidden = true;
+        saveUrlInput.value = "https://blog.example.com/posts/postgres-skip-locked";
+        saveUrlInput.disabled = true;
+        saveSubmitBtn.disabled = true;
+        saveSubmitBtn.textContent = "저장";
+        saveCancelBtn.disabled = true;
+        saveDialogClose.disabled = true;
+        bookmarkletGuide.open = Boolean(expandBookmarklet);
+
+        // 3단계는 펼친 빠른 저장 안내가 좁은 화면에서도 잘 보이도록 아래로 맞춘다.
+        if (expandBookmarklet) {
+          saveDialog.scrollTop = saveDialog.scrollHeight;
+        } else {
+          saveDialog.scrollTop = 0;
+        }
+      }
+
+      // 투어 저장 창 미리보기를 닫고 일반 저장 모달 상태로 되돌린다.
+      function closeTourSavePreview() {
+        if (!isTourSavePreview) return;
+        isTourSavePreview = false;
+        saveDialog.classList.remove("save-dialog--tour-preview");
+        saveDialog.removeAttribute("open");
+        saveDemoNotice.hidden = true;
+        saveUrlInput.disabled = false;
+        saveSubmitBtn.disabled = false;
+        saveCancelBtn.disabled = false;
+        saveDialogClose.disabled = false;
+        bookmarkletGuide.open = false;
+      }
+
+      // 투어 누르기 유도에서 임시로 강조한 버튼·글 상태를 되돌린다.
+      function clearTourInteractiveTargets() {
+        openSaveBtn.classList.remove("tour-interactive-target");
+        if (controller && controller.getRole() === "demo") {
+          openSaveBtn.hidden = true;
+        }
+        var highlightedRows = listEl.querySelectorAll(".tour-interactive-target");
+        for (var i = 0; i < highlightedRows.length; i++) {
+          highlightedRows[i].classList.remove("tour-interactive-target", "tour-interactive-row");
+        }
+        var pulsingTitles = listEl.querySelectorAll(".tour-pulse-title");
+        for (var j = 0; j < pulsingTitles.length; j++) {
+          pulsingTitles[j].classList.remove("tour-pulse-title");
+        }
+      }
+
       // 현재 상태와 역할에 맞게 목록 화면을 표시한다.
-      function renderList(state, role) {
+      function renderList(state, role, step, sub) {
+        var isTour = state === "tour" && role === "demo";
+        var viewState = isTour ? "default" : state;
+        var isTour2Btn = isTour && step === 2 && sub !== "modal";
+        var isTour2Modal = isTour && step === 2 && sub === "modal";
+        var isTour3 = isTour && step === 3;
+        var isTour7Click = isTour && step === 7 && sub !== "summary";
+
+        clearTourInteractiveTargets();
+
         var keys = Object.keys(views);
         for (var i = 0; i < keys.length; i++) {
-          views[keys[i]].hidden = keys[i] !== state;
+          views[keys[i]].hidden = keys[i] !== viewState;
         }
 
-        // 데모로 바뀌면 열려 있던 저장 모달을 즉시 닫는다.
-        if (role === "demo" && saveDialog.open) {
+        // 투어 2단계 미리보기·3단계가 아니면 미리보기 모달을 닫는다.
+        if (!isTour2Modal && !isTour3) {
+          closeTourSavePreview();
+        }
+
+        // 데모로 바뀌면 열려 있던 일반 저장 모달을 즉시 닫는다.
+        if (role === "demo" && saveDialog.open && !isTourSavePreview) {
           saveDialog.close();
-        } else if (saveDialog.open && (currentSaveState === "limit" || currentSaveState === "duplicate")) {
+        } else if (saveDialog.open && !isTourSavePreview && (currentSaveState === "limit" || currentSaveState === "duplicate")) {
           renderSaveModal(currentSaveState, false);
         }
 
         updateReadFilterButtons();
         updateActiveTagBar();
 
-        if (state === "default") {
+        if (viewState === "default") {
           var q = searchInput.value.trim();
           var hasCondition = Boolean(q || currentReadFilter !== "all" || currentTag);
           searchClear.hidden = !q;
@@ -639,6 +747,7 @@
             noResultsDesc.textContent =
               parts.join(", ") + " 조건에 맞는 글을 찾지 못했습니다.";
             listCountEl.textContent = "조건에 맞는 글 0개 / 전체 " + articles.length + "개";
+            if (!isTour && tour) tour.hide();
             return;
           }
 
@@ -654,7 +763,51 @@
           listCountEl.textContent = hasCondition
             ? "조건에 맞는 글 " + filtered.length + "개 / 전체 " + articles.length + "개"
             : "총 " + articles.length + "개의 글";
+
+          // 투어 모드(1~7단계 목록 측 장면) 처리
+          if (isTour && tour) {
+            if (isTour2Btn) {
+              // 2단계 첫 화면에서만 데모 머리글에 + 글 저장 버튼을 잠시 띄워 클릭을 유도한다.
+              openSaveBtn.hidden = false;
+              openSaveBtn.classList.add("tour-interactive-target");
+              window.scrollTo(0, 0);
+            } else if (isTour2Modal) {
+              openTourSavePreview(false);
+            } else if (isTour3) {
+              openTourSavePreview(true);
+            } else if (step === 4 || step === 5 || step === 6) {
+              window.scrollTo(0, 0);
+            } else if (isTour7Click) {
+              // AI 요약이 완료된 예시 글(art-5)이 화면 안에 보이지 않을 때만 스크롤해 클릭을 유도한다.
+              var sampleRow = listEl.querySelector('[data-article-id="art-5"]');
+              if (sampleRow) {
+                sampleRow.classList.add("tour-interactive-target", "tour-interactive-row");
+                // 글 상자 바깥은 이미 어두워 테두리 효과가 보이지 않으므로 상자 안 제목을 깜박인다.
+                var sampleTitle = sampleRow.querySelector(".article-title a");
+                if (sampleTitle) {
+                  sampleTitle.classList.add("tour-pulse-title");
+                }
+                var rowRect = sampleRow.getBoundingClientRect();
+                var isNarrow = window.innerWidth <= 600;
+                var safeBottom = isNarrow
+                  ? Math.max(240, window.innerHeight * 0.5)
+                  : window.innerHeight - 40;
+                if (rowRect.top < 72 || rowRect.bottom > safeBottom) {
+                  var topOffset = isNarrow ? 84 : 180;
+                  var rowTop = rowRect.top + window.scrollY;
+                  window.scrollTo(0, Math.max(0, rowTop - topOffset));
+                }
+              }
+            }
+            tour.show(step || 1, sub);
+          } else if (tour) {
+            tour.hide();
+          }
           return;
+        }
+
+        if (tour) {
+          tour.hide();
         }
 
         if (state === "loading") {
@@ -837,16 +990,107 @@
         controller.setState("default");
       }
 
-      var controller = window.LaterboxMockup.init({
+      // 투어 단계별 강조 대상의 화면 좌표를 계산한다.
+      function getListTourTargetRect(targetKey) {
+        if (targetKey === "save-btn") {
+          return openSaveBtn && !openSaveBtn.hidden ? openSaveBtn.getBoundingClientRect() : null;
+        }
+        if (targetKey === "save-dialog") {
+          return saveDialog.getBoundingClientRect();
+        }
+        if (targetKey === "save-url") {
+          return saveUrlField.getBoundingClientRect();
+        }
+        if (targetKey === "bookmarklet") {
+          return bookmarkletGuide.getBoundingClientRect();
+        }
+        if (targetKey === "article-list") {
+          var rows = listEl.querySelectorAll(".article-row");
+          if (rows.length === 0) return listEl.getBoundingClientRect();
+          var firstRect = rows[0].getBoundingClientRect();
+          var lastIndex = Math.min(4, rows.length - 1);
+          var lastRect = rows[lastIndex].getBoundingClientRect();
+          return {
+            top: firstRect.top,
+            left: firstRect.left,
+            right: firstRect.right,
+            bottom: lastRect.bottom,
+            width: firstRect.width,
+            height: lastRect.bottom - firstRect.top
+          };
+        }
+        if (targetKey === "article-status") {
+          var statusEl = listEl.querySelector(".article-row .status-group");
+          return statusEl ? statusEl.getBoundingClientRect() : null;
+        }
+        if (targetKey === "search-and-tags") {
+          return listControlsEl ? listControlsEl.getBoundingClientRect() : null;
+        }
+        if (targetKey === "sample-article") {
+          var sampleRow = listEl.querySelector('[data-article-id="art-5"]');
+          return sampleRow ? sampleRow.getBoundingClientRect() : null;
+        }
+        return null;
+      }
+
+      // 누르기 유도 단계에서 Tab 포커스가 갈 수 있는 요소를 돌려준다.
+      function getListTourInteractiveElement(targetKey) {
+        if (targetKey === "save-btn") {
+          return openSaveBtn;
+        }
+        if (targetKey === "sample-article") {
+          var sampleRow = listEl.querySelector('[data-article-id="art-5"]');
+          return sampleRow ? sampleRow.querySelector(".article-title a") : null;
+        }
+        return null;
+      }
+
+      tour = window.LaterboxMockup.createTour({
+        page: "list",
+        getTargetRect: getListTourTargetRect,
+        getInteractiveElement: getListTourInteractiveElement,
+        onGoStep: function (stepNum, sub) {
+          controller.setTourStep(stepNum, sub);
+        },
+        onClose: function () {
+          clearTourInteractiveTargets();
+          closeTourSavePreview();
+          controller.setState("default");
+        }
+      });
+
+      controller = window.LaterboxMockup.init({
         defaultState: "default",
         defaultRole: "owner",
-        validStates: ["default", "loading", "empty", "no-results", "error"],
+        defaultTourStep: 1,
+        validStates: ["default", "loading", "empty", "no-results", "error", "tour"],
         includeRole: true,
         onRender: renderList
       });
 
+      // 북마클릿 링크는 끌어다 놓기 전용이므로 시안에서 클릭 이동을 막는다.
+      if (bookmarkletLink) {
+        bookmarkletLink.addEventListener("click", function (event) {
+          event.preventDefault();
+        });
+      }
+
       // 목록 항목 내 읽음 토글과 AI 태그 클릭을 위임 처리한다.
       listEl.addEventListener("click", function (event) {
+        // 투어 7단계 예시 글 누르기 유도에서는 예시 글 어디를 눌러도 읽기 화면 투어로 이어진다.
+        if (
+          controller.getState() === "tour" &&
+          controller.getRole() === "demo" &&
+          controller.getStep() === 7
+        ) {
+          var sampleRow = event.target.closest('[data-article-id="art-5"]');
+          if (sampleRow) {
+            event.preventDefault();
+            window.location.href = "read.html?role=demo&state=tour&step=7";
+            return;
+          }
+        }
+
         var readBtn = event.target.closest("[data-toggle-read-id]");
         if (readBtn) {
           if (controller.getRole() === "demo") return;
@@ -940,6 +1184,16 @@
 
       // 저장 모달 열기/닫기 및 포커스 복귀
       openSaveBtn.addEventListener("click", function () {
+        // 투어 2단계 버튼 누르기 유도에서는 저장 창 미리보기(입력칸 강조)로 이어진다.
+        if (
+          controller.getState() === "tour" &&
+          controller.getRole() === "demo" &&
+          controller.getStep() === 2 &&
+          controller.getSub() !== "modal"
+        ) {
+          controller.setTourStep(2, "modal");
+          return;
+        }
         openSaveModal("default");
       });
 
