@@ -21,8 +21,11 @@ export function ListPage() {
   const navigation = useNavigation()
   const revalidator = useRevalidator()
   const [searchParams, setSearchParams] = useSearchParams()
-  // 읽기 화면의 "+ 글 저장"은 /?save=1로 와서 저장 창을 바로 연다. 데모는 열 수 없다(SCREENS 1.1)
+  // 읽기 화면의 "+ 글 저장"은 /?save=1로, 빠른 저장(/save?url=…)은 /?save=1&url=…로 와서 저장 창을 바로 연다.
+  // 데모는 열 수 없고 대신 안내를 보인다(SCREENS 1.1, Task 107). 처음 연 순간의 값만 쓰므로 useState 초기값으로 읽는다
   const [saveOpen, setSaveOpen] = useState(user.role !== 'DEMO' && searchParams.has('save'))
+  const [initialSaveUrl, setInitialSaveUrl] = useState(searchParams.get('url') ?? '') // 빠른 저장으로 받은 주소. 입력칸 초기값으로만 쓰고 창을 닫으면 비운다
+  const [demoSaveNotice, setDemoSaveNotice] = useState(user.role === 'DEMO' && searchParams.has('save'))
   const [acceptedNotice, setAcceptedNotice] = useState(false) // 저장 요청이 접수된 뒤 목록 위쪽에 보이는 안내
   const deleted = searchParams.has('deleted') // 읽기 화면에서 글을 삭제하고 넘어왔다
   const deletedRef = useRef<HTMLDivElement>(null)
@@ -50,6 +53,15 @@ export function ListPage() {
     else resetRef.current?.focus()
   }, [loaderData, navigation.state])
 
+  // 저장 창을 연 뒤 주소의 save·url을 지운다. 남겨 두면 새로고침·뒤로 가기 때 저장 창이 다시 열린다
+  useEffect(() => {
+    if (!searchParams.has('save') && !searchParams.has('url')) return
+    const next = new URLSearchParams(searchParams)
+    next.delete('save')
+    next.delete('url')
+    setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams])
+
   // 삭제 뒤 이 화면으로 오면 포커스가 사라지지 않도록 삭제 안내로 옮긴다(브라우저 기능)
   useEffect(() => {
     if (deleted) deletedRef.current?.focus()
@@ -58,6 +70,7 @@ export function ListPage() {
   // 저장이 접수되면 창을 닫고 안내를 보인다
   const handleAccepted = useCallback(() => {
     setSaveOpen(false)
+    setInitialSaveUrl('')
     setAcceptedNotice(true)
   }, [])
 
@@ -170,6 +183,14 @@ export function ListPage() {
             </div>
           </div>
         )}
+        {demoSaveNotice && (
+          <div className="notice notice--info" role="status">
+            <div className="notice-row">
+              <p>데모 계정은 글을 저장할 수 없습니다. 회원가입 후 관리자 승인을 받으면 저장할 수 있습니다.</p>
+              <button type="button" className="btn btn-sm" onClick={() => setDemoSaveNotice(false)}>닫기</button>
+            </div>
+          </div>
+        )}
         {deleted && (
           <div ref={deletedRef} className="notice notice--info" role="status" tabIndex={-1}>
             <div className="notice-row">
@@ -234,7 +255,7 @@ export function ListPage() {
         {body}
       </main>
 
-      {canChange && <SaveDialog open={saveOpen} onClose={() => setSaveOpen(false)} onAccepted={handleAccepted} />}
+      {canChange && <SaveDialog open={saveOpen} initialUrl={initialSaveUrl} onClose={() => { setSaveOpen(false); setInitialSaveUrl('') }} onAccepted={handleAccepted} />}
     </>
   )
 }

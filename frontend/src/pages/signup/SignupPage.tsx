@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Form, Link, useActionData, useNavigation } from 'react-router'
+import { Form, Link, useActionData, useNavigation, useSearchParams } from 'react-router'
 import type { SignupActionResult, SignupField } from './signupAction'
 
 // 입력칸은 모양이 같아 목록으로 그린다(순서는 시안 signup.html)
@@ -21,6 +21,10 @@ export function SignupPage() {
   const result = useActionData() as SignupActionResult | undefined
   const isSubmitting = useNavigation().state === 'submitting'
   const panelRef = useRef<HTMLElement>(null)
+  // 로그인 화면에서 넘어왔다면 돌아갈 곳(next)을 다시 로그인 화면으로 이어 준다(Task 107). 검사는 로그인할 때 한다
+  const [searchParams] = useSearchParams()
+  const next = searchParams.get('next')
+  const loginTo = next ? `/login?${new URLSearchParams({ next }).toString()}` : '/login'
   // 다시 보내는 동안에는 지난 오류를 지운다
   const failure = !isSubmitting && result && !result.completed ? result : undefined
 
@@ -104,7 +108,7 @@ export function SignupPage() {
             </Form>
 
             <p className="auth-footer">
-              이미 계정이 있으신가요? <Link to="/login">로그인으로 돌아가기</Link>
+              이미 계정이 있으신가요? <Link to={loginTo}>로그인으로 돌아가기</Link>
             </p>
           </>
         )}

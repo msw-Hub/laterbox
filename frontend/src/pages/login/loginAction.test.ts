@@ -46,11 +46,17 @@ describe('loginAction', () => {
     })
   })
 
-  it('데모 의도면 데모 로그인 API를 부른다', async () => {
+  // 막는 사고: 데모가 저장 주소로 돌아가 저장 창을 보거나, 회원이 로그인 뒤 저장하려던 주소를 잃음(Task 107)
+  it.each([
+    [{ intent: 'login', username: 'u', password: 'p', next: '/save?url=https%3A%2F%2Fa.example' }, '/save?url=https%3A%2F%2Fa.example'],
+    [{ intent: 'login', username: 'u', password: 'p', next: '//evil.example' }, '/'],
+    [{ intent: 'demo', next: '/save?url=https%3A%2F%2Fa.example' }, '/'],
+  ])('로그인 뒤 검사한 next로 보내고, 데모와 사이트 밖 값은 목록으로 보낸다 %#', async (fields: Record<string, string>, expected) => {
     vi.stubGlobal('document', { cookie: 'XSRF-TOKEN=t' })
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse(200, { data: user })))
     vi.stubGlobal('fetch', fetchMock)
-    await run({ intent: 'demo' })
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/auth/demo')
+    const result = await run(fields)
+    expect((result as Response).headers.get('Location')).toBe(expected)
+    if (fields.intent === 'demo') expect(fetchMock.mock.calls[0][0]).toBe('/api/auth/demo')
   })
 })

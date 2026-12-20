@@ -9,6 +9,9 @@ export function LoginPage() {
   const isSubmitting = navigation.state === 'submitting'
   // 세션이 끝나 돌아온 경우에만 안내를 보인다(SCREENS 1.3). 직접 로그아웃했을 때는 보이지 않는다
   const expired = searchParams.get('expired') === '1'
+  // 로그인 뒤 돌아갈 곳(Task 107). 검사는 loginAction이 하고, 여기서는 폼과 회원가입 링크에 그대로 넘긴다
+  const next = searchParams.get('next')
+  const signupTo = next ? `/signup?${new URLSearchParams({ next }).toString()}` : '/signup'
 
   // 승인 대기·이용 중지는 입력이 틀린 것이 아니므로 로그인 실패일 때만 입력칸을 오류로 표시한다(시안)
   const isCredentialError = result?.errorCode === 'INVALID_CREDENTIALS'
@@ -39,7 +42,9 @@ export function LoginPage() {
           </div>
         )}
 
-        <Form method="post" noValidate>
+        {/* replace: 로그인 뒤 뒤로 가기를 눌렀을 때 로그인 화면이 다시 나오지 않게 이동 기록에서 바꿔 끼운다 */}
+        <Form method="post" noValidate replace>
+          {next && <input type="hidden" name="next" value={next} />}
           <div className="form-field">
             <label className="form-label" htmlFor="username">아이디</label>
             <input
@@ -76,7 +81,7 @@ export function LoginPage() {
         </Form>
 
         <p className="auth-footer">
-          처음이신가요? <Link to="/signup">회원가입</Link>
+          처음이신가요? <Link to={signupTo}>회원가입</Link>
         </p>
 
         <hr className="auth-divider" />

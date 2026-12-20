@@ -6,12 +6,13 @@ import type { ListActionResult } from './listData'
 
 interface SaveDialogProps {
   open: boolean
+  initialUrl: string // 빠른 저장(/save?url=…)으로 받은 주소. 없으면 빈 문자열
   onClose: () => void
   onAccepted: () => void // 저장 요청이 접수됐을 때(202). 창을 닫고 목록 위 안내를 보인다
 }
 
 /** 목록 위에 뜨는 글 저장 창(시안 list.html의 dialog). 열려 있는 동안에만 입력 부분을 만들어 열 때마다 처음 상태로 시작한다. */
-export function SaveDialog({ open, onClose, onAccepted }: SaveDialogProps) {
+export function SaveDialog({ open, initialUrl, onClose, onAccepted }: SaveDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const savingRef = useRef(false) // 저장 요청 중인지(입력 부분이 알려 준다)
 
@@ -38,13 +39,13 @@ export function SaveDialog({ open, onClose, onAccepted }: SaveDialogProps) {
         <h2 id="save-dialog-title" className="save-dialog-title">글 저장</h2>
         <button type="button" className="btn btn-link" onClick={onClose}>닫기</button>
       </div>
-      {open && <SaveForm onClose={onClose} onAccepted={onAccepted} savingRef={savingRef} />}
+      {open && <SaveForm initialUrl={initialUrl} onClose={onClose} onAccepted={onAccepted} savingRef={savingRef} />}
     </dialog>
   )
 }
 
 /** 저장 입력과 결과 안내(이미 저장됨, 잘못된 주소, 하루 한도 초과 등). */
-function SaveForm({ onClose, onAccepted, savingRef }: Omit<SaveDialogProps, 'open'> & { savingRef: MutableRefObject<boolean> }) {
+function SaveForm({ initialUrl, onClose, onAccepted, savingRef }: Omit<SaveDialogProps, 'open'> & { savingRef: MutableRefObject<boolean> }) {
   const fetcher = useFetcher<ListActionResult>()
   const inputRef = useRef<HTMLInputElement>(null)
   const noticeRef = useRef<HTMLDivElement>(null)
@@ -119,6 +120,7 @@ function SaveForm({ onClose, onAccepted, savingRef }: Omit<SaveDialogProps, 'ope
             aria-describedby={invalid ? 'save-url-help save-feedback' : 'save-url-help'}
             aria-invalid={invalid ? true : undefined}
             autoComplete="off"
+            defaultValue={initialUrl /* 받은 주소는 입력칸 값(글자)으로만 넣는다. HTML로 쓰지 않는다(Task 107) */}
             disabled={saving}
             onInput={() => setBlank(false)}
           />
@@ -131,6 +133,34 @@ function SaveForm({ onClose, onAccepted, savingRef }: Omit<SaveDialogProps, 'ope
           <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? '저장 중...' : '저장'}</button>
         </div>
       </fetcher.Form>
+
+      <BookmarkletGuide />
     </div>
+  )
+}
+
+/** 빠른 저장 버튼(북마클릿) 설치 안내. 즐겨찾기 막대로 끌어다 놓으면, 다른 사이트에서 눌렀을 때 그 페이지 주소로 /save?url=…를 새 탭에 연다(FR-17). */
+function BookmarkletGuide() {
+  const linkRef = useRef<HTMLAnchorElement>(null)
+
+  // React 19는 JSX의 href에 javascript: 주소를 넣으면 막으므로 브라우저 기능(setAttribute)으로 넣는다.
+  // 우리 사이트 주소는 화면이 열린 주소(origin)에서 얻는다. 이 코드는 다른 사이트에서 실행되며 주소를 여는 일만 한다(API를 부르지 않는다)
+  useEffect(() => {
+    const code = `javascript:(function(){window.open('${window.location.origin}/save?url='+encodeURIComponent(location.href),'_blank','noopener')})()`
+    linkRef.current?.setAttribute('href', code)
+  }, [])
+
+  return (
+    <details className="bookmarklet-guide">
+      <summary>빠른 저장 버튼 설치</summary>
+      <p className="form-help">
+        아래 버튼을 브라우저의 즐겨찾기 막대로 끌어다 놓으세요. 읽던 페이지에서 누르면 그 주소가 채워진 저장 창이 새 탭으로 열립니다.
+      </p>
+      {/* 여기서 누르면 이 화면의 보안 정책(CSP)이 막으므로 누름을 무시한다. 끌어다 놓기만 쓴다 */}
+      <a ref={linkRef} className="btn btn-sm bookmarklet-link" onClick={(event) => event.preventDefault()}>
+        laterbox에 저장
+      </a>
+      <p className="form-help">일부 사이트에서는 버튼이 동작하지 않을 수 있습니다. 그때는 주소를 복사해 저장해 주세요.</p>
+    </details>
   )
 }
