@@ -153,6 +153,7 @@
 
 - Vite 8.4.3은 Node 20.19 이상 또는 22.12 이상이 필요하다(npm 패키지의 `engines`, 2026-12-15 확인).
 - 그 밖의 개발용 패키지 버전은 `frontend/package.json`과 `package-lock.json`이 기준이다.
+- 크롬 확장(`extension/`, Task 108)은 Manifest V3로 쓴다. 툴바 버튼은 `action.onClicked`, 권한은 `activeTab`, 백그라운드는 service worker이고 설정 파일은 `importScripts`로 읽는다. 근거: context7 `/websites/developer_chrome_extensions`, `/websites/developer_chrome_extensions_reference_api`(2026-12-21 확인). 빌드 도구와 라이브러리는 쓰지 않는다.
 
 ### 결정
 
@@ -162,6 +163,8 @@
 | 스타일은 확정한 시안의 `docs/mockups/style.css`를 옮겨 쓰고 UI 라이브러리는 넣지 않음 | 확정한 모양을 그대로 쓴다. 라이브러리를 넣으면 시안에 맞춰 다시 고쳐야 한다 | UI 컴포넌트 라이브러리 |
 | 가짜 API는 MSW. 개발할 때, 아직 없는 API에만 사용 | 화면 코드는 실제 API를 부르는 코드 그대로 두고 바꿔 끼울 수 있다. 화면 구현을 시작할 때 필요한 API가 다 있으면 설치하지 않는다 | 화면 코드 안의 가짜 함수 |
 | 화면은 백엔드가 함께 제공(Spring Boot 정적 리소스). 백엔드 이미지를 만들 때 화면도 빌드 | 화면과 API의 주소가 같아 쿠키·CSRF 설정이 단순하고, 노트북에 컨테이너와 Node가 늘지 않는다 | 별도 컨테이너(nginx). 요청 경로에 프록시가 하나 더 끼어 클라이언트 IP 판단(SEC-02)이 복잡해진다 |
+| 빠른 저장의 로그인 뒤 돌아오기는 `/login?next=` + 검사 함수. 돌아갈 수 있는 곳은 `/`, `/save`, `/articles/숫자`, `/admin` 4개 화면이고, 정리한 경로와 정확히 맞을 때만 검사한 값으로 이동한다(Task 107, 2026-12-21) | 북마클릿으로 왔다가 로그인하면 저장 창으로 돌아와야 한다. 처음에는 사이트 안 전부를 허용하고 위험한 모양을 골라 막았는데, `/.//evil.example`처럼 주소 정리 뒤 바뀌는 값에 뚫렸다(PR #122 검수에서 재현). 허용 목록은 새 꼼수가 나와도 넓어지지 않는다. 경위는 `docs/guides/quick-save-login-return.md` | sessionStorage, 서버에 기억(로그인 전 DB 세션을 만든다), 저장 화면 안 로그인 폼(`/save`만 해결, 로그인 폼 중복), `location.state`(라우터의 `redirect()`에 실을 수 없다) |
+| 크롬 확장이 열 주소는 git에 올리지 않는 `extension/config.js`에 적고 예시 `config.example.js`만 올린다. 아이콘은 넣지 않는다(Task 108, 2026-12-21) | 확장은 내 크롬이 폴더를 그대로 읽어 실행하므로 서버의 `.env`가 닿지 않는다. 코드와 설정 파일에 공개 도메인을 적지 않는다. 서버의 `.env`·`.env.example`과 같은 방식이라 설정 화면과 권한이 필요 없다. 비교는 `docs/guides/chrome-extension-server-address.md` | 확장 설정 화면에서 입력(`storage` 권한), 코드에 주소 고정, 환경 변수를 읽어 확장 폴더를 만드는 빌드 스크립트 |
 
 ### 구현할 때 주의할 점
 
