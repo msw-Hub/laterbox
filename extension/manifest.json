@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "laterbox 빠른 저장",
+  "version": "0.1.0",
+  "description": "읽던 페이지 주소로 laterbox 저장 창을 엽니다.",
+  "permissions": ["activeTab"],
+  "action": {
+    "default_title": "laterbox에 저장"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}
