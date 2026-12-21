@@ -20,7 +20,7 @@
 | Gradle (wrapper) | 9.9.4 | — | 실행에 JVM 17~27 필요 | [Gradle 호환표](https://docs.gradle.org/current/userguide/compatibility.html), context7 `/websites/gradle_current_userguide`. start.spring.io가 Boot 4.2.0 프로젝트에 넣는 버전 |
 | `io.spring.dependency-management` 플러그인 | 1.1.7 | — | Boot 4.2.0, Gradle 9.9.4와 함께 빌드 성공(2026-12-15, Task 020) | start.spring.io 생성 결과 |
 
-- 개발 PC의 JDK는 Amazon Corretto 17.0.21.1이다(`C:\JDK\jdk-17`). Gradle toolchain은 17로 고정한다.
+- 개발 PC의 JDK는 Amazon Corretto 17.0.21.1이다(`C:\JDK\jdk-17`). Gradle toolchain은 17로 고정한다. <!-- secret-scan:allow 버전 번호 -->
 - 노트북 서버에서는 컨테이너 이미지 안의 Java를 쓴다. 백엔드 실행 이미지(Java 17)는 이미지를 만드는 Task에서 정해 3절에 추가한다.
 
 ### 1.2 Spring Boot BOM이 관리하는 라이브러리
