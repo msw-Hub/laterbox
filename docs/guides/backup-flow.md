@@ -69,7 +69,7 @@ infra/backup/backup.sh     ← 컨테이너 안의 bash가 읽는다: 실행할 
   └→ infra/scripts/backup.ps1 (Task 086)
        0. 같은 백업이 돌고 있으면 건너뜀(잠금)
        1. infra/.env에서 BACKUP_NAS_DIR·BACKUP_DIR·웹훅 주소만 읽음
-       2. 지난번에 남은 .partial 삭제
+       2. 지난번에 남은 .partial과 (끊긴 실행이 남긴) 완성 파일 삭제
        3. NAS 접속 확인 ── 안 되면 "NAS 접속 불가"(경고), 덤프 전에 끝
        4. docker info ──── 안 되면 실패
        5. db 켜기 → pg_isready(최대 60초)
@@ -94,13 +94,15 @@ infra/backup/backup.sh     ← 컨테이너 안의 bash가 읽는다: 실행할 
 - 체크섬이 다르면 NAS 파일은 그대로 둔다(백업 계정은 지울 수 없다). 표시 파일이 없으므로 복구 때 쓰이지 않는다.
 - 로그(`backups/logs/backup-YYYY-MM.log`)와 디스코드에는 고정 문구만 남긴다. NAS 경로(집 안 IP), 웹훅 주소, 오류 원문은 남기지 않는다.
 - db 끄기만 실패하면 백업은 성공으로 두고 경고만 남긴다. 디스코드 전송이 실패해도 백업 결과는 그대로다.
+- 마지막 단계까지 가지 못하고 끊기면(Ctrl+C, 작업 중지) 실패로 기록한다. 덤프가 30분을 넘기면 docker와 그 자식 프로그램을 함께 끝내고, 고정 이름(`laterbox-backup-run`)의 백업 컨테이너도 지운다.
+- 지금 떠 있는 서비스를 확인하지 못하면 "아무것도 안 떠 있음"으로 보지 않는다. 시작 때는 백업을 멈추고, 끝날 때는 db를 끄지 않는다.
 
 ### 결과 확인
 
 | 어디서 | 무엇을 |
 |---|---|
 | 디스코드 | 매번 성공·실패 한 줄. 노트북을 켜지 않은 날은 소식이 없는 것이 정상 |
-| 노트북 로그 | `Get-Content backups\logs\backup-<연-월>.log -Tail 10` (실패 이유가 가장 자세함) |
+| 노트북 로그 | `Get-Content backups\logs\backup-<연-월>.log -Encoding UTF8 -Tail 10` (실패 이유가 가장 자세함) |
 | 작업 스케줄러 | 마지막 실행 결과 `0x0` 성공, `0x1` 실패 |
 | NAS 폴더 | 날짜 파일 옆에 `.sha256`이 있어야 진짜 성공 |
 

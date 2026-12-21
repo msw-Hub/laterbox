@@ -33,11 +33,13 @@ $utf8NoBom = New-Object System.Text.UTF8Encoding $false
 
 $script:failReason = $null   # 실패 이유(고정 문구). 비어 있으면 성공
 $script:failLevel = '오류'    # 실패 로그 수준. 예상 가능한 실패(NAS 꺼짐)는 경고
+$script:succeeded = $false   # 마지막 단계까지 끝났는지. 중간에 끊기면(Ctrl+C, 작업 중지) catch를 건너뛰므로 이 값으로 성공을 판단한다
 $startedDb = $false          # 이 스크립트가 db를 켰는지. 켰을 때만 끝나고 끈다
 $localFile = $null           # 이번에 만든 로컬 백업 파일
 $resultName = $null          # 성공한 백업 파일 이름
 $resultSize = 0              # 성공한 백업 파일 크기(바이트)
 $webhookUrl = $null          # 검사를 통과한 웹훅 주소
+$backupContainer = 'laterbox-backup-run'  # 백업 컨테이너 고정 이름. 시간 초과 때 이 이름으로 찾아 지운다
 
 # 로그 파일과 화면에 한 줄 남긴다. 수준: 정보(정상 흐름) / 경고(예상 가능한 실패) / 오류(예외 상황)
 function Write-BackupLog([string]$level, [string]$message) {
@@ -119,20 +121,40 @@ function Invoke-Native([string]$fileName, [string[]]$arguments, [int]$timeoutSec
     # 두 출력을 동시에 읽어야 버퍼가 차서 멈추는 일이 없다
     $outTask = $process.StandardOutput.ReadToEndAsync()
     $errTask = $process.StandardError.ReadToEndAsync()
-    $timedOut = $false
-    if (-not $process.WaitForExit($timeoutSeconds * 1000)) {
-        $timedOut = $true
-        try { $process.Kill() } catch { }
+    try {
+        if ($process.WaitForExit($timeoutSeconds * 1000)) {
+            # 1. 제때 끝났으면 출력을 끝까지 읽는다
+            $process.WaitForExit()
+            return [pscustomobject]@{
+                ExitCode = $process.ExitCode
+                StdOut   = $outTask.Result
+                StdErr   = $errTask.Result
+                TimedOut = $false
+            }
+        }
+        # 2. 시간을 넘기면 자식 프로그램까지 함께 끝낸다.
+        #    docker.exe는 docker-compose를 자식으로 띄우고, 자식이 출력 통로를 쥐고 있으면 부모만 끝내도 읽기가 끝나지 않는다
+        try {
+            & taskkill.exe /T /F /PID $process.Id *> $null
+        } catch { }
+        try {
+            if (-not $process.HasExited) { $process.Kill() }
+        } catch { }
+        # 3. 출력은 짧게만 기다린다. 그래도 안 닫히면 읽지 않고 넘어간다
+        [void]$process.WaitForExit(5000)
+        $stdOut = ''
+        $stdErr = ''
+        if ($outTask.Wait(5000)) { $stdOut = $outTask.Result }
+        if ($errTask.Wait(5000)) { $stdErr = $errTask.Result }
+        return [pscustomobject]@{
+            ExitCode = -1
+            StdOut   = $stdOut
+            StdErr   = $stdErr
+            TimedOut = $true
+        }
+    } finally {
+        $process.Dispose()
     }
-    $process.WaitForExit()
-    $result = [pscustomobject]@{
-        ExitCode = $process.ExitCode
-        StdOut   = $outTask.Result
-        StdErr   = $errTask.Result
-        TimedOut = $timedOut
-    }
-    $process.Dispose()
-    return $result
 }
 
 # docker compose 명령을 이 저장소의 Compose 파일로 실행한다(작업 폴더와 무관하게 infra/.env를 쓴다)
@@ -141,10 +163,11 @@ function Invoke-Compose([string[]]$arguments, [int]$timeoutSeconds) {
     return Invoke-Native 'docker' $all $timeoutSeconds
 }
 
-# 지금 실행 중인 Compose 서비스 이름 목록
+# 지금 실행 중인 Compose 서비스 이름 목록. 확인에 실패하면 "아무것도 없음"으로 보지 않고 예외를 던진다
+# (빈 목록으로 돌려주면 떠 있는 db를 꺼진 것으로 보거나, 서버가 돌고 있는데 db를 끌 수 있다)
 function Get-RunningServices {
     $r = Invoke-Compose @('ps', '--status', 'running', '--services') 60
-    if ($r.ExitCode -ne 0) { return @() }
+    if ($r.TimedOut -or $r.ExitCode -ne 0) { throw 'COMPOSE_PS_FAILED' }
     $names = @()
     foreach ($line in ($r.StdOut -split "`r?`n")) {
         if ($line.Trim() -ne '') { $names += $line.Trim() }
@@ -231,6 +254,12 @@ try {
             Write-BackupLog '경고' ('남아 있던 반쪽 파일을 지웁니다: ' + $leftover.Name)
             Remove-Item -LiteralPath $leftover.FullName -Force
         }
+        # 지난 실행이 덤프 직후 끊겨 남은 완성 파일도 지운다. 로컬 파일은 매번 지우는 것이 원칙이라 남아 있으면 안 된다.
+        # 올렸는지 확인할 수 없는 파일이므로 NAS에 올리지 않고, 이번 실행이 새로 만든다
+        foreach ($leftover in (Get-ChildItem -LiteralPath $backupDir -Filter 'laterbox-*.dump.age' -File)) {
+            Write-BackupLog '경고' ('지난 실행에서 남은 백업 파일을 지웁니다: ' + $leftover.Name)
+            Remove-Item -LiteralPath $leftover.FullName -Force
+        }
     }
 
     # 3. 덤프를 만들기 전에 NAS 접속부터 확인한다. NAS는 08~22시에만 켜져 있다(IC-10)
@@ -255,7 +284,11 @@ try {
     }
 
     # 5. db를 켜고 준비될 때까지 기다린다. 원래 꺼져 있었으면 끝나고 다시 끈다
-    $dbWasRunning = (Get-RunningServices) -contains 'db'
+    try {
+        $dbWasRunning = (Get-RunningServices) -contains 'db'
+    } catch {
+        Stop-Backup 'DB 상태를 확인하지 못했습니다'
+    }
     if (-not $dbWasRunning) { $startedDb = $true }
     $r = Invoke-Compose @('up', '-d', 'db') 180
     if ($r.TimedOut -or $r.ExitCode -ne 0) {
@@ -278,9 +311,13 @@ try {
     Write-BackupLog '정보' 'DB 준비를 확인했습니다'
 
     # 6. 백업 컨테이너로 덤프를 만들어 잠근다. 종료 코드를 먼저 보고, 출력은 파일 이름 정확히 한 줄이어야 한다
-    $r = Invoke-Compose @('run', '--rm', '-T', 'backup') 1800
+    #    지난번에 강제로 끝나 남은 같은 이름의 컨테이너가 있으면 먼저 지운다(없으면 오류가 나지만 무시한다)
+    [void](Invoke-Native 'docker' @('rm', '-f', $backupContainer) 60)
+    $r = Invoke-Compose @('run', '--rm', '-T', '--name', $backupContainer, 'backup') 1800
     Write-ContainerLog $r.StdErr
     if ($r.TimedOut) {
+        # 프로그램을 끝내도 Docker 엔진 안의 컨테이너는 계속 돌 수 있어 이름으로 지운다. 남은 .partial은 다음 실행의 2단계가 지운다
+        [void](Invoke-Native 'docker' @('rm', '-f', $backupContainer) 60)
         Stop-Backup '덤프·암호화가 30분 안에 끝나지 않았습니다'
     }
     if ($r.ExitCode -ne 0) {
@@ -344,6 +381,7 @@ try {
 
     $resultName = $name
     $resultSize = $size
+    $script:succeeded = $true
 } catch {
     # Stop-Backup이 아닌 예외는 종류만 남긴다(원문에 경로·주소가 섞일 수 있다)
     if (-not $script:failReason) {
@@ -374,11 +412,15 @@ try {
                 }
             }
         } catch {
-            Write-BackupLog '경고' 'db를 끄지 못했습니다'
+            # 상태 확인 실패도 여기로 온다. 서버가 돌고 있을 수 있으니 끄지 않는다
+            Write-BackupLog '경고' 'db 상태를 확인하지 못했거나 끄지 못해 그대로 둡니다'
         }
     }
 
-    # 12. 결과를 기록하고 알린다
+    # 12. 결과를 기록하고 알린다. 마지막 단계까지 오지 못했으면 이유가 비어 있어도 실패다
+    if (-not $script:succeeded -and -not $script:failReason) {
+        $script:failReason = '백업이 중간에 중단되었습니다'
+    }
     if ($script:failReason) {
         Write-BackupLog $script:failLevel ('백업 실패: ' + $script:failReason)
         Send-DiscordNotice ('[laterbox] 백업 실패: ' + $script:failReason)
@@ -391,5 +433,5 @@ try {
     $mutex.Dispose()
 }
 
-if ($script:failReason) { exit 1 }
+if (-not $script:succeeded -or $script:failReason) { exit 1 }
 exit 0

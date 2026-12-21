@@ -16,11 +16,11 @@
 ```powershell
 # 값은 보이지 않고 "있음/없음"만 나온다
 foreach ($k in 'BACKUP_AGE_RECIPIENT','BACKUP_NAS_DIR','BACKUP_DISCORD_WEBHOOK_URL') {
-    $line = Select-String -Path infra\.env -Pattern ('^' + $k + '=.+') -Quiet
+    $line = Select-String -Path infra\.env -Encoding UTF8 -Pattern ('^' + $k + '=.+') -Quiet
     if ($line) { "$k 있음" } else { "$k 없음" }
 }
 # NAS 폴더에 들어갈 수 있는지 (True여야 한다)
-$p = ((Select-String -Path infra\.env -Pattern '^BACKUP_NAS_DIR=').Line -split '=', 2)[1].Trim()
+$p = ((Select-String -Path infra\.env -Encoding UTF8 -Pattern '^BACKUP_NAS_DIR=').Line -split '=', 2)[1].Trim().Trim('"', "'")
 Test-Path -LiteralPath $p -PathType Container
 ```
 
@@ -50,7 +50,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File infra\scripts\backup.ps1
 | # | 확인 | 기대 |
 |---|---|---|
 | 1 | 종료 코드 | `0` |
-| 2 | 화면·로그 마지막 줄 | `[정보] 백업 성공: laterbox-<날짜>-<시각>.dump.age` |
+| 2 | 화면·로그 끝부분 | `[정보] 백업 성공: laterbox-<날짜>-<시각>.dump.age`, 그 뒤에 `[정보] 디스코드 알림을 보냈습니다` |
 | 3 | NAS 폴더(탐색기로 `\\<IP>\<폴더>`) | 같은 이름의 `.dump.age`와 `.dump.age.sha256` 두 파일 |
 | 4 | 노트북 `backups\` | `.dump.age` 파일이 남아 있지 않음(로컬은 지움) |
 | 5 | 디스코드 채널 | `[laterbox] 백업 성공: …` 한 줄 |
