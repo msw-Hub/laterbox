@@ -31,11 +31,11 @@
 | 무엇 | 보관 위치 | 없으면 |
 |---|---|---|
 | age 개인키(백업을 푸는 열쇠) | ① 개발 PC 사용자 폴더 아래 전용 폴더(저장소·OneDrive 밖) ② 비밀번호 관리자 보안 메모. 노트북과 NAS에는 두지 않는다(PRD 7.1, Task 084) | 백업을 영영 풀 수 없다 |
-| `infra/.env` 전체 내용 | 비밀번호 관리자 보안 메모(2026-12-22 개발자가 옮김). 노트북의 `infra/.env`가 사용 중인 원본이다 | DB 비밀번호, 공개키, 터널 토큰 등을 다시 만들어야 한다 |
+| `infra/.env` 전체 내용 | ① 비밀번호 관리자 보안 메모 ② 개발 PC 사용자 폴더 아래 전용 폴더(저장소·OneDrive 밖). 2026-12-22 개발자가 둠. 노트북의 `infra/.env`가 사용 중인 원본이다. 메신저·메일에는 두지 않는다 | DB 비밀번호, 공개키, 터널 토큰 등을 다시 만들어야 한다 |
 | NAS 백업 전용 계정 비밀번호 | 비밀번호 관리자(2026-12-22 확인). 노트북에는 Windows 자격 증명으로만 저장되어 있어 새 노트북에서는 다시 넣는다 | NAS에서 백업을 내려받거나 노트북이 올릴 수 없다 |
 | GitHub, Cloudflare, Tailscale 계정 | 개발자 계정 | 코드·공개 주소·관리 통로를 되살릴 수 없다 |
 
-**`.env`를 바꿀 때마다 보안 메모도 함께 고친다 (노트북, 개발자)**: 메모장으로 `infra/.env`를 열어 전체를 복사해 보안 메모 내용을 바꾼다. 채팅·문서·메일에는 붙이지 않는다. 메모가 옛 값이면 복구한 서비스가 터널·관리 통로·백업에 연결되지 않는다.
+**`.env`를 바꿀 때마다 두 사본을 함께 고친다 (노트북, 개발자)**: 메모장으로 `infra/.env`를 열어 전체를 복사해 보안 메모와 개발 PC 사본을 바꾼다. 채팅·문서·메일에는 붙이지 않는다. 메모가 옛 값이면 복구한 서비스가 터널·관리 통로·백업에 연결되지 않는다.
 
 ```powershell
 notepad infra/.env
@@ -92,19 +92,23 @@ docker compose -f infra/docker-compose.yml --profile backup build backup
 
 ### 4-5. 백업 가져와 체크섬 확인
 
-2절에서 고른 짝을 `backups/restore` 폴더(git 무시)에 둔다.
+1. 빈 폴더를 만든다(git 무시 폴더 `backups/` 아래).
+   ```powershell
+   New-Item -ItemType Directory -Path backups/restore -Force | Out-Null
+   ```
+2. 2절에서 고른 짝 **한 쌍만** 탐색기로 이 폴더에 복사한다.
+3. 파일 수, 표시 파일 속 이름, 체크섬을 확인한다.
 
 ```powershell
-New-Item -ItemType Directory -Path backups/restore -Force | Out-Null
 $items = @(Get-ChildItem backups/restore | Where-Object { $_.Name.EndsWith('.dump.age') })
 "백업 파일 수: $($items.Count)"
 $backup = $items[0].FullName
-$want = ((Get-Content -Raw ($backup + '.sha256')) -split ' ')[0]
+$parts = (Get-Content -Raw ($backup + '.sha256')).Trim().Split(' ')
 $got = (Get-FileHash -Algorithm SHA256 $backup).Hash.ToLower()
-if ($want -eq $got) { '체크섬 일치' } else { '체크섬 다름: 멈추고 다른 백업을 고른다' }
+if ($parts[-1] -ne $items[0].Name) { '표시 파일의 이름이 다름: 멈춘다' } elseif ($parts[0] -ne $got) { '체크섬 다름: 멈추고 다른 백업을 고른다' } else { '체크섬 일치' }
 ```
 
-- 백업 파일 수가 `1`이고 `체크섬 일치`여야 다음으로 간다.
+- 백업 파일 수가 `1`이고 `체크섬 일치`여야 다음으로 간다. 수가 `1`이 아니면 폴더에 다른 파일이 있다. 고른 짝만 남긴다.
 
 ### 4-6. db만 켜기 (비어 있어야 한다)
 
@@ -113,23 +117,41 @@ docker compose -f infra/docker-compose.yml up -d --wait db
 docker compose -f infra/docker-compose.yml exec -T db sh -c 'psql -U $POSTGRES_USER -d laterbox -q -At -c "select count(1) from information_schema.tables where table_schema = current_schema()"'
 ```
 
-- 마지막 숫자가 `0`이어야 한다(빈 DB). `0`이 아니면 이미 api가 표를 만들었거나 옛 데이터가 남은 것이다. 멈추고, 옛 데이터를 버려도 되는지 확인한 뒤 db 볼륨을 지우고 다시 켠다.
+- 마지막 숫자가 `0`이어야 한다(빈 DB). `0`이 아니면 이미 api가 표를 만들었거나 옛 데이터가 남은 것이다. 멈추고, 옛 데이터를 버려도 되는지 확인한 뒤 아래 **db 볼륨만 지우기**를 하고 4-6을 다시 한다.
+
+**db 볼륨만 지우기** (4-6, 4-7 재시도, 6절에서 쓴다)
+
+```powershell
+docker rm -f -v laterbox-restore-run
+docker compose -f infra/docker-compose.yml rm -s -f db
+docker volume rm laterbox_db-data
+```
+
+- `docker rm`이 "No such container"라고 하면 남은 복원 컨테이너가 없는 것이다. 그대로 넘어간다.
+- `docker compose down -v`는 쓰지 않는다. AI 모델(`ollama-models`)과 Tailscale 기기 상태(`tailscale-state`) 볼륨까지 지운다.
 - **역할과 확장**: DB 사용자(`DB_USERNAME`)는 db 컨테이너가 처음 켜질 때 관리자 권한으로 만든다. 표의 소유자는 복원할 때 이 사용자로 바뀐다(`--no-owner`). 지금(V1~V10) 쓰는 확장은 없다. 나중에 확장(`pg_trgm` 등)을 쓰게 되면 `pg_dump`가 확장 생성 문장을 백업에 넣고, 관리자 권한인 이 사용자로 복원되므로 따로 만들 필요가 없다.
 
 ### 4-7. 복원 (개인키를 잠깐 노트북에 둔다)
 
 개인키의 보관 장소는 1절의 두 곳이고, 노트북에는 두지 않는다(PRD 7.1). 노트북은 인터넷에 열린 서버라, 침해되었을 때 키까지 있으면 NAS의 모든 백업을 풀 수 있기 때문이다. 복원은 노트북의 DB에 해야 하므로 보관본에서 **복사본을 잠깐** 가져와 쓰고 4-8에서 바로 지운다. 보관본은 그대로 남는다.
 
-1. 비밀번호 관리자의 개인키 보안 메모 내용을 메모장으로 `C:/laterbox-key-temp/restore.key`에 저장한다(폴더를 새로 만든다). 저장소 폴더 안에 두지 않는다.
+1. 비밀번호 관리자에서 개인키 보안 메모 내용을 복사한 뒤, 클립보드 내용을 바로 파일로 쓴다. 메모장을 거치지 않는다(메모장은 닫은 탭 내용을 따로 저장해 두고, `.txt`를 붙여 저장할 수 있다). 저장소 폴더 안에 두지 않는다.
+   ```powershell
+   $key = 'C:/laterbox-key-temp/restore.key'
+   New-Item -ItemType Directory -Path C:/laterbox-key-temp -Force | Out-Null
+   Get-Clipboard -Raw | Set-Content -Encoding ascii $key
+   Set-Clipboard -Value ' '
+   Test-Path $key -PathType Leaf
+   ```
+   - `True`여야 한다. 키 내용은 화면에 내지 않는다(`Get-Content`로 열지 않는다).
 2. 복원한다. 복원 컨테이너에 개인키와 백업 파일을 읽기 전용으로만 연결한다.
 
 ```powershell
-$key = 'C:/laterbox-key-temp/restore.key'
 docker compose -f infra/docker-compose.yml --profile backup run --rm -T --name laterbox-restore-run -v "${key}:/run/restore/key:ro" -v "${backup}:/run/restore/backup.age:ro" --entrypoint bash backup -c 'set -euo pipefail; age -d -i /run/restore/key /run/restore/backup.age | pg_restore --no-owner --no-privileges --exit-on-error -h db -U "$DB_USERNAME" -d laterbox'
 "복원 종료 코드: $LASTEXITCODE"
 ```
 
-- 종료 코드가 `0`이어야 한다. 아니면 4-8로 키를 먼저 지우고 오류를 본다. 다시 할 때는 db 볼륨을 지우고 4-6부터 한다(반쯤 복원된 DB에 다시 넣으면 충돌한다).
+- 종료 코드가 `0`이어야 한다. 아니면 4-8로 키를 먼저 지우고 오류를 본다. 다시 할 때는 4-6의 **db 볼륨만 지우기**를 하고 4-6부터 한다(반쯤 복원된 DB에 다시 넣으면 충돌한다).
 - 평문은 파일로 남지 않는다. 복호화한 내용은 컨테이너 안 파이프로 바로 `pg_restore`에 들어간다(PRD 7.1).
 
 ### 4-8. 개인키 지우기
@@ -140,12 +162,17 @@ Test-Path C:/laterbox-key-temp
 ```
 
 - `False`가 나와야 한다. 휴지통을 거치지 않는다.
+- Windows 클립보드 기록(`Win + V`)을 켜 두었다면 기록 창에서 개인키 항목을 지우거나 "모두 지우기"를 누른다. 기록에 남아 있으면 노트북에 키가 남은 것이다.
+- 비밀번호 관리자의 "클립보드 자동 비우기"가 켜져 있어도 기록 창은 따로 지워야 한다.
 
 ### 4-9. 건수 확인
 
-`docs/guides/setup-088-restore-check.md` 1-1의 SQL(`$q`)로 표별 건수를 본다.
+표별 건수와 최근 글 3개의 지문을 본다. SQL은 `docs/guides/setup-088-restore-check.md` 1-1, `infra/scripts/restore-check.ps1`과 같다.
 
 ```powershell
+$q = @'
+set time zone 'UTC'; select concat('count,', c.relname, ',', (xpath('/row/n/text()', query_to_xml(format('select count(1) as n from public.%I', c.relname), false, true, '')))[1]) from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname = 'public' and c.relkind in ('r', 'p') union all (select concat('sample,articles:', a.id, ',', md5(a::text)) from articles a order by a.id desc limit 3) order by 1;
+'@
 $q | docker compose -f infra/docker-compose.yml exec -T db sh -c 'psql -U $POSTGRES_USER -d laterbox -q -At'
 ```
 
@@ -166,11 +193,18 @@ docker compose -f infra/docker-compose.yml exec ollama ollama list
 
 ### 4-11. 서비스 켜기
 
+켜기 전에 통로 두 가지를 먼저 확인한다(`setup-081-laptop-deploy.md` 3~5절).
+
+1. **Tailscale 옛 기기 지우기**: 관리 콘솔 > Machines에서 고장 난 노트북의 기기(`laterbox-server`)를 지운다. 남아 있으면 새 기기가 `laterbox-server-1`처럼 다른 이름을 받고, `.env`의 `ADMIN_ALLOWED_ORIGINS`와 달라져 관리 로그인이 403이 된다.
+2. **`TS_AUTHKEY` 만료 확인**: 보안 메모의 키가 만료됐으면 관리 콘솔에서 새로 발급해 `.env`(와 두 사본)에 넣는다.
+
 ```powershell
 docker compose -f infra/docker-compose.yml --profile server up -d
 docker compose -f infra/docker-compose.yml --profile server ps
-docker compose -f infra/docker-compose.yml logs --tail 30 api
+docker compose -f infra/docker-compose.yml --profile server logs --tail 30 api cloudflared tailscale admin-relay
 ```
+
+- cloudflared는 연결 등록 문구, tailscale은 로그인 성공, admin-relay는 `[emerg]`가 없어야 한다.
 
 - api 로그에 Flyway 오류가 없어야 한다. 복원된 `flyway_schema_history`가 있으므로 새로 적용할 마이그레이션이 없거나, `main`이 더 새 버전이면 그만큼만 적용된다.
 - 관리자 계정과 데모 글은 이미 있으므로 새로 만들어지지 않는다.
@@ -180,7 +214,8 @@ docker compose -f infra/docker-compose.yml logs --tail 30 api
 
 | 할 일 | 문서 |
 |---|---|
-| Cloudflare 터널 대상 확인, Tailscale 새 기기 이름과 `ADMIN_ALLOWED_ORIGINS` | `setup-081-laptop-deploy.md` 4~5절 |
+| Cloudflare 터널 대상 확인, Tailscale 새 기기 이름이 `ADMIN_ALLOWED_ORIGINS`와 같은지 | `setup-081-laptop-deploy.md` 4~5절 |
+| 복구에 쓴 백업 파일 정리 | `Remove-Item -Recurse -Force backups/restore` (다음 복구 때 옛 파일이 섞이지 않게) |
 | NAS 자격 증명 저장(`cmdkey`) | `docs/guides/setup-086-laptop-backup.md` 1절 |
 | 백업 첫 실행과 매일 예약 등록 | `setup-086-laptop-backup.md` 3절, 6절 |
 
@@ -203,6 +238,7 @@ docker compose -f infra/docker-compose.yml logs --tail 30 api
 | 증상 | 확인할 것 |
 |---|---|
 | `age: error: no identity matched any of the recipients` | 다른 키다. 1절의 개인키 보관본이 백업할 때의 공개키(`BACKUP_AGE_RECIPIENT`)와 짝인지 본다 |
-| `pg_restore: error: ... already exists` | DB가 비어 있지 않았다. db 볼륨을 지우고 4-6부터 |
+| `pg_restore: error: ... already exists` | DB가 비어 있지 않았다. 4-6의 db 볼륨만 지우기를 하고 4-6부터 |
+| 복원 명령이 `laterbox-restore-run` 이름 충돌로 멈춤 | 앞 시도가 남긴 컨테이너다. 4-6의 db 볼륨만 지우기를 하고 4-6부터 |
 | api가 Flyway 검증 오류로 멈춤 | 복원한 DB보다 오래된 `main`을 받은 경우다. 최신 `main`을 받는다 |
 | NAS 폴더가 안 열림 | 08:00~22:00인지, NAS 자격 증명이 저장됐는지(`setup-086` 1절) |
