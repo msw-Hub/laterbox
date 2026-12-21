@@ -116,7 +116,7 @@ Add-Result "Antigravity CLI" "" (Get-VersionText (Get-CommandLine "agy --version
 Add-Result "Orca" "" (Get-VersionText (Get-CommandLine "orca --version")) "exact"
 
 # 3. 컨테이너 이미지: Compose 파일과 Dockerfile에 적힌 태그를 버전 표 3절과 비교한다
-$imageFiles = @("infra\docker-compose.yml", "infra\stage0\compose.yaml", "infra\stage0\ollama\compose.yaml", "backend\Dockerfile")
+$imageFiles = @("infra\docker-compose.yml", "infra\stage0\compose.yaml", "infra\stage0\ollama\compose.yaml", "backend\Dockerfile", "infra\backup\Dockerfile")
 $seen = @{}
 foreach ($relative in $imageFiles) {
     $path = Join-Path $root $relative

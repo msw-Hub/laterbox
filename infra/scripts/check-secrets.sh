@@ -79,7 +79,7 @@ lines=$(search -v 'secret-scan:allow' <<< "$added" | sed -E '
 ')
 
 # 4. 비밀 값
-check "개인키" -E 'BEGIN [A-Z ]*PRIVATE KEY|AGE-SECRET-KEY-1[0-9A-Z]{10,}'
+check "개인키" -E 'BEGIN [A-Z ]*PRIVATE KEY|AGE-SECRET-KEY-(PQ-)?1[0-9A-Z]{10,}'
 check "토큰" -E '\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|AIza[A-Za-z0-9_-]{35}|tskey-[a-z]+-[A-Za-z0-9]+|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}|eyJ[A-Za-z0-9_+/-]{30,})'
 check "URL 속 인증 정보" -E '://[^][:space:]/:@<>${}"'\'']+:[^][:space:]/@<>${}"'\'']+@'
 # 자바·타입스크립트 코드는 변수 대입과 구분하기 어려워 설정·스크립트 파일만 본다
