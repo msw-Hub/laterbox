@@ -16,11 +16,11 @@
 ```powershell
 # 값은 보이지 않고 "있음/없음"만 나온다
 foreach ($k in 'BACKUP_AGE_RECIPIENT','BACKUP_NAS_DIR','BACKUP_DISCORD_WEBHOOK_URL') {
-    $line = Select-String -Path infra\.env -Encoding UTF8 -Pattern ('^' + $k + '=.+') -Quiet
+    $line = Select-String -Path infra/.env -Encoding UTF8 -Pattern ('^' + $k + '=.+') -Quiet
     if ($line) { "$k 있음" } else { "$k 없음" }
 }
 # NAS 폴더에 들어갈 수 있는지 (True여야 한다)
-$p = ((Select-String -Path infra\.env -Encoding UTF8 -Pattern '^BACKUP_NAS_DIR=').Line -split '=', 2)[1].Trim().Trim('"', "'")
+$p = ((Select-String -Path infra/.env -Encoding UTF8 -Pattern '^BACKUP_NAS_DIR=').Line -split '=', 2)[1].Trim().Trim('"', "'")
 Test-Path -LiteralPath $p -PathType Container
 ```
 
@@ -28,6 +28,8 @@ Test-Path -LiteralPath $p -PathType Container
 - `False`면 경로 오타, NAS 꺼짐, 자격 증명 없음 중 하나다(5절).
 
 ## 2. 배포
+
+- 먼저 전원 옵션을 "laterbox 서버"로 바꾼다(`setup-006-laptop-server.md` 3절). 평소 옵션이면 절전으로 요약·백업 도중 서버가 끊긴다(2026-12-22 실제로 겪음).
 
 ```powershell
 git switch main
@@ -41,7 +43,7 @@ docker compose -f infra/docker-compose.yml --profile backup build backup
 ## 3. 첫 실행
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File infra\scripts\backup.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/backup.ps1
 "종료 코드: $LASTEXITCODE"
 ```
 
@@ -52,11 +54,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File infra\scripts\backup.ps1
 | 1 | 종료 코드 | `0` |
 | 2 | 화면·로그 끝부분 | `[정보] 백업 성공: laterbox-<날짜>-<시각>.dump.age`, 그 뒤에 `[정보] 디스코드 알림을 보냈습니다` |
 | 3 | NAS 폴더(탐색기로 `\\<IP>\<폴더>`) | 같은 이름의 `.dump.age`와 `.dump.age.sha256` 두 파일 |
-| 4 | 노트북 `backups\` | `.dump.age` 파일이 남아 있지 않음(로컬은 지움) |
+| 4 | 노트북 `backups/` | `.dump.age` 파일이 남아 있지 않음(로컬은 지움) |
 | 5 | 디스코드 채널 | `[laterbox] 백업 성공: …` 한 줄 |
 | 6 | 서버 상태 | 서버를 띄워 둔 상태면 `docker compose -f infra/docker-compose.yml ps`에서 db·api가 그대로 Up |
 
-로그 보기: `Get-Content backups\logs\backup-$(Get-Date -Format yyyy-MM).log -Encoding UTF8 -Tail 15`
+로그 보기: `Get-Content backups/logs/backup-$(Get-Date -Format yyyy-MM).log -Encoding UTF8 -Tail 15`
 
 ## 4. 일부러 실패시키기 (PRD 7.1, ROADMAP Task 086 완료 기준)
 
@@ -67,19 +69,19 @@ NAS를 끄지 않는다(가족 공용). 아래는 모두 이번 PowerShell 창�
 ```powershell
 # 이 창에서만 NAS 경로를 없는 폴더로 바꾼다(환경 변수가 .env보다 먼저다)
 $env:BACKUP_NAS_DIR = $p + '-no-such-folder'
-powershell -NoProfile -ExecutionPolicy Bypass -File infra\scripts\backup.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/backup.ps1
 "종료 코드: $LASTEXITCODE"
 Remove-Item Env:BACKUP_NAS_DIR
 ```
 
-기대: 종료 코드 `1`, 로그 `[경고] 백업 실패: NAS 접속 불가`, **덤프를 만들지 않음**(로그에 "덤프" 줄이 없고 `backups\`에 파일 없음), 디스코드에 실패 한 줄.
+기대: 종료 코드 `1`, 로그 `[경고] 백업 실패: NAS 접속 불가`, **덤프를 만들지 않음**(로그에 "덤프" 줄이 없고 `backups/`에 파일 없음), 디스코드에 실패 한 줄.
 
 ### 4.2 Docker 꺼짐 → 켜질 때까지 기다림
 
 노트북은 Docker Desktop이 자동으로 켜지지 않으므로(IC-04) 스크립트는 Docker가 꺼져 있으면 **최대 10분 기다린다**. 꺼졌다 켠 날 로그인 직후 도는 놓친 예약이 이 경우다.
 
 1. 작업 표시줄의 Docker Desktop 아이콘 > **Quit Docker Desktop**(서버도 함께 멈춘다)
-2. `powershell -NoProfile -ExecutionPolicy Bypass -File infra\scripts\backup.ps1` → 화면에 `[경고] Docker가 꺼져 있어 켜질 때까지 최대 10분 기다립니다`가 나온다
+2. `powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/backup.ps1` → 화면에 `[경고] Docker가 꺼져 있어 켜질 때까지 최대 10분 기다립니다`가 나온다
 3. 그대로 두고 **Docker Desktop을 켠다**(10분 안에)
 4. 기대: `[정보] Docker가 켜져 이어서 진행합니다` → `백업 성공`, `"종료 코드: $LASTEXITCODE"`가 `0`, 디스코드에 성공 한 줄
 5. 서버를 다시 띄워야 하면 2절의 `up -d` 줄을 실행한다
@@ -107,7 +109,7 @@ Remove-Item Env:BACKUP_NAS_DIR
 3·4절이 통과한 뒤에 한다. **백업을 돌릴 평소 Windows 계정**(NAS 자격 증명을 저장한 계정)으로 로그인한 일반 PowerShell 창에서 실행한다. 관리자 창이 아니어도 된다.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File infra\scripts\register-backup-task.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File infra/scripts/register-backup-task.ps1
 ```
 
 화면에 아래처럼 나오면 된다.
@@ -126,7 +128,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File infra\scripts\register-backu
 Start-ScheduledTask -TaskName laterbox-backup
 # 1~2분 뒤
 Get-ScheduledTaskInfo -TaskName laterbox-backup | Select-Object LastRunTime, LastTaskResult
-Get-Content backups\logs\backup-$(Get-Date -Format yyyy-MM).log -Encoding UTF8 -Tail 5
+Get-Content backups/logs/backup-$(Get-Date -Format yyyy-MM).log -Encoding UTF8 -Tail 5
 ```
 
 - `LastTaskResult`가 `0`이면 성공, `1`이면 실패다(로그에 이유). 화면에 창은 뜨지 않는다(숨김 실행).

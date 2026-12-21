@@ -55,12 +55,17 @@ if (Compare-Object (Get-Content backups/counts-before.txt) (Get-Content backups/
 
 **1-4. 정답 파일을 개발 PC로 옮긴다**
 
-- `backups/counts-before.txt`를 개발 PC로 옮긴다. 비밀 값이 없는 파일이라 NAS 백업 폴더에 같이 올려도 된다(탐색기로 복사, 이름 예: `counts-<백업 이름>.txt`). 다른 방법이 편하면 그것을 써도 된다.
+- `backups/counts-before.txt`를 개발 PC로 옮긴다. 비밀 값이 없는 파일이라 NAS 백업 폴더에 같이 올려도 된다. 아래 명령은 `.env`에서 NAS 주소를 읽어 복사하며, 주소를 화면에 내지 않는다. `<백업 이름>` 자리에는 1-2에서 적은 이름의 날짜·시각(예: `20261222-055154`)을 넣는다. 다른 방법이 편하면 그것을 써도 된다.
+
+```powershell
+$p = ((Select-String -Path infra/.env -Encoding UTF8 -Pattern '^BACKUP_NAS_DIR=').Line -split '=', 2)[1].Trim().Trim('"', "'")
+Copy-Item backups/counts-before.txt (Join-Path $p 'counts-<백업 이름>.txt')
+```
 
 ## 2. 개발 PC: 파일 내려받기
 
 1. 개발 PC에 빈 폴더를 만든다. 예: 내 PC의 `다운로드` 폴더 안 `laterbox-restore`
-2. NAS 백업 폴더에서 1절의 백업 이름으로 된 **두 파일**(`.dump.age`, `.dump.age.sha256`)과 건수 파일을 이 폴더로 복사한다. 평소 개발 PC에서 NAS에 들어가는 방법을 쓴다. 건수 파일 이름은 `counts-`로 시작하고 `.txt`로 끝나야 한다.
+2. NAS 백업 폴더에서 1절의 백업 이름으로 된 **두 파일**(`.dump.age`, `.dump.age.sha256`)과 건수 파일을 이 폴더로 복사한다. 개발 PC에서 NAS를 여는 방법: 노트북 `infra/.env`의 `BACKUP_NAS_DIR` 값(공유 폴더 주소)을 개발 PC 탐색기 주소 표시줄에 넣고, 백업 계정으로 로그인할 때 "내 자격 증명 기억"은 끈다(개발 PC에 NAS 비밀번호를 남기지 않기 위해). 건수 파일 이름은 `counts-`로 시작하고 `.txt`로 끝나야 한다.
 3. 걸린 시간을 재려면 복사를 시작한 시각을 적어 둔다(PRD 7.2 "소요 시간").
 
 ## 3. 개발 PC: 복원 확인 실행
