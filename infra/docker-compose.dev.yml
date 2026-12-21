@@ -1,0 +1,13 @@
+# 개발 PC 전용 오버라이드. 노트북 서버에서는 쓰지 않는다(.claude/rules/environment.md).
+# DB 도구와 브라우저로 직접 접속할 수 있게 127.0.0.1에만 연다.
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml up -d --build
+services:
+  db:
+    ports:
+      - "127.0.0.1:5432:5432"
+  api:
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      # 개발 때는 Vite 개발 서버(5173)에서 오는 변경 요청도 받는다(Task 024)
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080,http://localhost:5173}

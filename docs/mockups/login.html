@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>로그인 — laterbox</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
+
+  <main id="main-content" class="page-main page-main--narrow">
+    <section class="auth-panel" aria-labelledby="login-heading">
+      <header class="auth-header">
+        <h1 id="login-heading" class="auth-title">laterbox</h1>
+        <p class="auth-subtitle">저장한 기술 글을 본문과 요약으로 다시 읽습니다.</p>
+      </header>
+
+      <div id="login-error" class="notice notice--error" role="alert" hidden>
+        <p>아이디 또는 비밀번호가 맞지 않습니다. 다시 확인해 주세요.</p>
+      </div>
+
+      <form id="login-form" action="list.html" method="get" novalidate>
+        <div class="form-field">
+          <label class="form-label" for="username">아이디</label>
+          <input
+            id="username"
+            name="username"
+            type="text"
+            class="form-input"
+            autocomplete="username"
+            placeholder="아이디 입력"
+          >
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="password">비밀번호</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            class="form-input"
+            autocomplete="current-password"
+            placeholder="비밀번호 입력"
+          >
+        </div>
+
+        <button id="login-submit" type="submit" class="btn btn-primary btn-block">
+          로그인
+        </button>
+      </form>
+
+      <p class="auth-footer">
+        처음이신가요? <a href="signup.html">회원가입</a>
+      </p>
+
+      <hr class="auth-divider">
+
+      <div class="demo-box">
+        <a id="demo-login-btn" href="list.html?role=demo" class="btn btn-demo btn-block">
+          데모로 둘러보기
+        </a>
+        <p class="demo-note">
+          데모 계정은 읽기 전용입니다. 글을 읽고 검색할 수 있으며, 저장·읽음 변경·삭제는 할 수 없습니다.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <aside class="mockup-toolbar" aria-label="시안 도구">
+    <div class="mockup-toolbar-inner">
+      <div class="mockup-toolbar-row">
+        <span class="mockup-badge">시안 도구</span>
+        <span>상태:</span>
+        <button type="button" class="mockup-btn" data-set-state="default">기본</button>
+        <button type="button" class="mockup-btn" data-set-state="submitting">로그인 중</button>
+        <button type="button" class="mockup-btn" data-set-state="error">로그인 실패</button>
+        <button type="button" class="mockup-btn" data-set-state="pending">승인 대기</button>
+        <button type="button" class="mockup-btn" data-set-state="suspended">이용 중지</button>
+        <span class="mockup-sep" aria-hidden="true">|</span>
+        <a href="index.html">시안 모음</a>
+      </div>
+    </div>
+  </aside>
+
+  <script src="mockup.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      var errorBox = document.getElementById("login-error");
+      var usernameInput = document.getElementById("username");
+      var passwordInput = document.getElementById("password");
+      var submitBtn = document.getElementById("login-submit");
+      var demoBtn = document.getElementById("demo-login-btn");
+      var form = document.getElementById("login-form");
+
+      // 상태에 맞게 로그인 화면 요소를 갱신한다.
+      function renderLogin(state) {
+        var isSubmitting = state === "submitting";
+        var isNoticeState = state === "error" || state === "pending" || state === "suspended";
+
+        errorBox.hidden = !isNoticeState;
+        errorBox.textContent = "";
+        errorBox.className = state === "pending" ? "notice notice--warn" : "notice notice--error";
+
+        usernameInput.disabled = isSubmitting;
+        passwordInput.disabled = isSubmitting;
+        submitBtn.disabled = isSubmitting;
+        submitBtn.textContent = isSubmitting ? "로그인 중..." : "로그인";
+
+        if (isNoticeState) {
+          var p = document.createElement("p");
+          if (state === "error") {
+            p.textContent = "아이디 또는 비밀번호가 맞지 않습니다. 다시 확인해 주세요.";
+            usernameInput.value = "owner";
+          } else if (state === "pending") {
+            p.textContent = "관리자 승인을 기다리는 계정입니다. 승인된 뒤 로그인할 수 있습니다.";
+            usernameInput.value = "hong_gildong";
+          } else {
+            p.textContent = "이용이 중지된 계정입니다. 관리자에게 문의해 주세요.";
+            usernameInput.value = "lee_sample";
+          }
+          errorBox.appendChild(p);
+
+          passwordInput.value = "••••••••";
+          // 승인 대기·이용 중지는 입력이 틀린 것이 아니므로 로그인 실패일 때만 입력칸을 오류로 표시한다.
+          usernameInput.setAttribute("aria-invalid", String(state === "error"));
+          passwordInput.setAttribute("aria-invalid", String(state === "error"));
+          usernameInput.setAttribute("aria-describedby", "login-error");
+          passwordInput.setAttribute("aria-describedby", "login-error");
+        } else if (isSubmitting) {
+          usernameInput.value = "owner";
+          passwordInput.value = "••••••••";
+          usernameInput.removeAttribute("aria-invalid");
+          passwordInput.removeAttribute("aria-invalid");
+          usernameInput.removeAttribute("aria-describedby");
+          passwordInput.removeAttribute("aria-describedby");
+        } else {
+          usernameInput.removeAttribute("aria-invalid");
+          passwordInput.removeAttribute("aria-invalid");
+          usernameInput.removeAttribute("aria-describedby");
+          passwordInput.removeAttribute("aria-describedby");
+        }
+
+        if (isSubmitting) {
+          demoBtn.setAttribute("aria-disabled", "true");
+          demoBtn.style.pointerEvents = "none";
+          demoBtn.style.opacity = "0.55";
+        } else {
+          demoBtn.removeAttribute("aria-disabled");
+          demoBtn.style.pointerEvents = "";
+          demoBtn.style.opacity = "";
+        }
+      }
+
+      var controller = window.LaterboxMockup.init({
+        defaultState: "default",
+        validStates: ["default", "submitting", "error", "pending", "suspended"],
+        includeRole: false,
+        onRender: renderLogin
+      });
+
+      // 시안에서 폼을 제출하면 목록 화면으로 이동한다(입력이 비어 있으면 실패 예시 표시).
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        if (!usernameInput.value.trim() || !passwordInput.value.trim()) {
+          controller.setState("error");
+          usernameInput.focus();
+          return;
+        }
+        window.location.href = "list.html";
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>목록 — laterbox</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="list.html" data-preserve-role>laterbox</a>
+      <nav class="site-nav" aria-label="주요 메뉴">
+        <a class="btn btn-link" href="admin.html" data-admin-only>회원 관리</a>
+        <button id="open-save-modal-btn" type="button" class="btn btn-primary" data-owner-only>
+          <span class="btn-plus" aria-hidden="true">+</span>글 저장
+        </button>
+        <a class="btn btn-link" href="login.html">로그아웃</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="demo-banner" data-demo-only hidden>
+    <div class="demo-banner-inner">
+      <span>데모 계정으로 보는 중입니다. 읽기 전용이므로 저장·읽음 변경·삭제는 할 수 없습니다.</span>
+      <button id="tour-restart-btn" type="button" class="btn btn-sm demo-banner-action">안내 다시 보기</button>
+    </div>
+  </div>
+
+  <main id="main-content" class="page-main">
+    <h1 class="sr-only">저장한 글 목록</h1>
+
+    <!-- 저장 접수 후 목록 상단에 표시되는 짧은 안내 -->
+    <div id="save-accepted-banner" class="notice notice--info" role="status" aria-live="polite" hidden>
+      <div class="notice-row">
+        <p id="save-accepted-text">저장 요청이 접수되었습니다. 목록 맨 위에서 수집 진행 상태를 확인할 수 있습니다.</p>
+        <button id="close-accepted-banner" type="button" class="btn btn-sm">닫기</button>
+      </div>
+    </div>
+
+    <section class="list-controls" aria-label="검색과 필터">
+      <form id="search-form" class="search-form" role="search">
+        <label class="sr-only" for="search-query">제목 또는 출처 검색</label>
+        <input
+          id="search-query"
+          name="q"
+          type="search"
+          maxlength="100"
+          class="search-input"
+          placeholder="제목 또는 출처 검색 (최대 100자)"
+          autocomplete="off"
+        >
+        <button type="submit" class="btn">검색</button>
+        <button id="search-clear" type="button" class="btn btn-link" hidden>지우기</button>
+      </form>
+
+      <div class="filter-bar">
+        <div class="read-filter-group" role="group" aria-label="읽음 상태 필터">
+          <button type="button" class="read-filter-btn" data-read-filter="all" aria-pressed="true">전체</button>
+          <button type="button" class="read-filter-btn" data-read-filter="unread" aria-pressed="false">안 읽음</button>
+          <button type="button" class="read-filter-btn" data-read-filter="read" aria-pressed="false">읽음</button>
+        </div>
+
+        <div id="active-tag-bar" class="active-tag-bar" hidden>
+          <span>AI 태그: <strong id="active-tag-name"></strong></span>
+          <button id="clear-tag-btn" type="button" class="active-tag-clear">해제</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="list-meta-bar">
+      <span id="list-count">총 11개의 글</span>
+      <span>최신순</span>
+    </div>
+
+    <!-- 기본 목록 영역 -->
+    <section id="view-default" aria-label="글 목록">
+      <ul id="article-list" class="article-list"></ul>
+
+      <nav id="pagination" class="pagination" aria-label="페이지 이동">
+        <span id="pagination-info">1 / 1 페이지 (페이지당 20개)</span>
+        <div class="pagination-controls">
+          <button id="page-prev-btn" type="button" class="btn" disabled>이전</button>
+          <button id="page-next-btn" type="button" class="btn" disabled>다음</button>
+        </div>
+      </nav>
+    </section>
+
+    <!-- 로딩 상태 -->
+    <section id="view-loading" aria-label="목록 불러오는 중" aria-busy="true" hidden>
+      <p class="sr-only">글 목록을 불러오는 중입니다.</p>
+      <div class="loading-row">
+        <div class="loading-bar loading-bar--title"></div>
+        <div class="loading-bar loading-bar--meta"></div>
+      </div>
+      <div class="loading-row">
+        <div class="loading-bar loading-bar--title"></div>
+        <div class="loading-bar loading-bar--meta"></div>
+      </div>
+      <div class="loading-row">
+        <div class="loading-bar loading-bar--title"></div>
+        <div class="loading-bar loading-bar--meta"></div>
+      </div>
+      <div class="loading-row">
+        <div class="loading-bar loading-bar--title"></div>
+        <div class="loading-bar loading-bar--meta"></div>
+      </div>
+    </section>
+
+    <!-- 글 없음 상태 -->
+    <section id="view-empty" class="state-panel" hidden>
+      <h2 class="state-panel-title">저장한 글이 아직 없습니다</h2>
+      <p class="state-panel-desc">읽고 싶은 기술 글 주소를 저장하면 본문과 요약을 정리해 둡니다.</p>
+      <button id="empty-open-save-btn" type="button" class="btn btn-primary" data-owner-only>
+        첫 글 저장하기
+      </button>
+    </section>
+
+    <!-- 검색/필터 결과 없음 상태 -->
+    <section id="view-no-results" class="state-panel" hidden>
+      <h2 class="state-panel-title">조건에 맞는 글이 없습니다</h2>
+      <p id="no-results-desc" class="state-panel-desc">
+        검색어나 필터 조건에 해당하는 글을 찾지 못했습니다.
+      </p>
+      <button id="reset-filters-btn" type="button" class="btn">조건 지우기</button>
+    </section>
+
+    <!-- 불러오기 실패 상태 -->
+    <section id="view-error" class="state-panel" role="alert" hidden>
+      <h2 class="state-panel-title">목록을 불러오지 못했습니다</h2>
+      <p class="state-panel-desc">일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.</p>
+      <button id="retry-list-btn" type="button" class="btn">다시 시도</button>
+    </section>
+  </main>
+
+  <!-- 저장 모달 (<dialog> + showModal) -->
+  <dialog id="save-dialog" class="save-dialog" aria-labelledby="save-dialog-title">
+    <div class="save-dialog-header">
+      <h2 id="save-dialog-title" class="save-dialog-title">글 저장</h2>
+      <button id="save-dialog-close" type="button" class="btn btn-link">닫기</button>
+    </div>
+
+    <div class="save-dialog-body">
+      <p class="save-dialog-desc">
+        웹 페이지 주소를 입력하면 본문을 수집하고 요약을 차례로 준비합니다.
+      </p>
+
+      <div id="save-demo-notice" class="notice notice--info" hidden>
+        <p><strong>미리보기:</strong> 데모에서는 저장되지 않습니다.</p>
+      </div>
+
+      <div id="save-feedback" class="notice" role="status" aria-live="polite" tabindex="-1" hidden></div>
+
+      <form id="save-form" novalidate>
+        <div id="save-url-field" class="form-field">
+          <label class="form-label" for="article-url">웹 페이지 주소 (URL)</label>
+          <input
+            id="article-url"
+            name="url"
+            type="url"
+            class="form-input"
+            placeholder="https://blog.example.com/posts/postgres-skip-locked"
+            aria-describedby="save-url-help"
+            autocomplete="off"
+          >
+          <p id="save-url-help" class="form-help">http 또는 https 주소만 저장할 수 있습니다.</p>
+        </div>
+        <p class="form-help">저장한 글과 직접 넣은 본문은 본인만 볼 수 있으며, 그 내용에 대한 책임은 저장한 본인에게 있습니다.</p>
+
+        <div class="save-dialog-actions">
+          <button id="save-cancel-btn" type="button" class="btn">취소</button>
+          <button id="save-submit-btn" type="submit" class="btn btn-primary">저장</button>
+        </div>
+      </form>
+
+      <!-- 빠른 저장 버튼(북마클릿) 설치 안내 (Task 107 실제 화면과 동일) -->
+      <details id="bookmarklet-guide" class="bookmarklet-guide">
+        <summary>빠른 저장 버튼 설치</summary>
+        <p class="form-help">
+          아래 버튼을 브라우저의 즐겨찾기 막대로 끌어다 놓으세요. 읽던 페이지에서 누르면 그 주소가 채워진 저장 창이 새 탭으로 열립니다.
+        </p>
+        <a id="bookmarklet-link" href="#bookmarklet" class="btn btn-sm bookmarklet-link" draggable="true">
+          laterbox에 저장
+        </a>
+        <p class="form-help">일부 사이트에서는 버튼이 동작하지 않을 수 있습니다. 그때는 주소를 복사해 저장해 주세요.</p>
+      </details>
+    </div>
+
+    <div class="save-dialog-mockup" aria-label="저장 모달 시안 도구">
+      <div class="mockup-toolbar-row">
+        <span class="mockup-badge">시안 도구</span>
+        <span>저장 상태:</span>
+        <button type="button" class="mockup-btn" data-save-state="default">기본</button>
+        <button type="button" class="mockup-btn" data-save-state="submitting">저장 중</button>
+        <button type="button" class="mockup-btn" data-save-state="accepted">접수됨 (202)</button>
+        <button type="button" class="mockup-btn" data-save-state="duplicate">이미 저장된 글 (200)</button>
+        <button type="button" class="mockup-btn" data-save-state="invalid">잘못된 주소 (400)</button>
+        <button type="button" class="mockup-btn" data-save-state="limit">하루 한도 초과 (429)</button>
+      </div>
+    </div>
+  </dialog>
+
+  <aside class="mockup-toolbar" aria-label="시안 도구">
+    <div class="mockup-toolbar-inner">
+      <div class="mockup-toolbar-row">
+        <span class="mockup-badge">시안 도구</span>
+        <span>보기:</span>
+        <button type="button" class="mockup-btn" data-set-role="owner">관리자</button>
+        <button type="button" class="mockup-btn" data-set-role="member">회원</button>
+        <button type="button" class="mockup-btn" data-set-role="demo">데모(읽기 전용)</button>
+        <span class="mockup-sep" aria-hidden="true">|</span>
+        <a href="index.html">시안 모음</a>
+      </div>
+      <div class="mockup-toolbar-row">
+        <span>목록 상태:</span>
+        <button type="button" class="mockup-btn" data-set-state="default">기본</button>
+        <button type="button" class="mockup-btn" data-set-state="loading">로딩</button>
+        <button type="button" class="mockup-btn" data-set-state="empty">글 없음</button>
+        <button type="button" class="mockup-btn" data-set-state="no-results">검색 결과 없음</button>
+        <button type="button" class="mockup-btn" data-set-state="error">불러오기 실패</button>
+        <span class="mockup-sep" aria-hidden="true">|</span>
+        <span>저장 모달:</span>
+        <button type="button" class="mockup-btn" data-open-save-state="default">열기 (기본)</button>
+        <button type="button" class="mockup-btn" data-open-save-state="duplicate">이미 저장됨</button>
+        <button type="button" class="mockup-btn" data-open-save-state="limit">한도 초과</button>
+      </div>
+      <div class="mockup-toolbar-row">
+        <span>투어 단계:</span>
+        <button type="button" class="mockup-btn" data-tour-step="1">1</button>
+        <button type="button" class="mockup-btn" data-tour-step="2">2</button>
+        <button type="button" class="mockup-btn" data-tour-step="3">3</button>
+        <button type="button" class="mockup-btn" data-tour-step="4">4</button>
+        <button type="button" class="mockup-btn" data-tour-step="5">5</button>
+        <button type="button" class="mockup-btn" data-tour-step="6">6</button>
+        <button type="button" class="mockup-btn" data-tour-step="7">7</button>
+        <button type="button" class="mockup-btn" data-tour-step="8">8</button>
+      </div>
+    </div>
+  </aside>
+
+  <script src="mockup.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      var PAGE_SIZE = 20;
+
+      // PRD 4.2의 7가지 상태 조합과 공통 AI 태그가 포함된 샘플 글 목록
+      var articles = [
+        {
+          id: "art-1",
+          title: "https://docs.example.com/articles/http-connection-pooling",
+          source: "docs.example.com",
+          savedAt: "2026-12-13",
+          extractLabel: "수집 대기",
+          extractTone: "active",
+          summaryLabel: "요약 대기",
+          summaryTone: "quiet",
+          summaryType: "요약 없음",
+          tags: [],
+          isRead: false,
+          readHref: "read.html?state=extracting"
+        },
+        {
+          id: "art-2",
+          title: "https://eng.example.com/posts/dns-rebinding-defense",
+          source: "eng.example.com",
+          savedAt: "2026-12-13",
+          extractLabel: "본문 수집 중",
+          extractTone: "active",
+          summaryLabel: "요약 대기",
+          summaryTone: "quiet",
+          summaryType: "요약 없음",
+          tags: [],
+          isRead: false,
+          readHref: "read.html?state=extracting"
+        },
+        {
+          id: "art-3",
+          title: "로컬 LLM 배치 요약에서 작업 우선순위와 시간대 제어하기",
+          source: "blog.example.com",
+          savedAt: "2026-12-13",
+          extractLabel: "수집 완료",
+          extractTone: "quiet",
+          summaryLabel: "AI 요약 중",
+          summaryTone: "active",
+          summaryType: "본문 발췌",
+          tags: [],
+          isRead: false,
+          readHref: "read.html?state=ai-pending"
+        },
+        {
+          id: "art-4",
+          title: "로컬 LLM 구조화 출력에서 스키마 검증 실패를 다루는 전략",
+          source: "notes.example.com",
+          savedAt: "2026-12-12",
+          extractLabel: "수집 완료",
+          extractTone: "quiet",
+          summaryLabel: "AI 요약 대기",
+          summaryTone: "warn",
+          summaryType: "메타 설명",
+          tags: [],
+          isRead: false,
+          readHref: "read.html?state=ai-pending"
+        },
+        {
+          id: "art-5",
+          title: "OkHttp 커스텀 Dns와 SocketFactory로 내부망 접근 차단하기",
+          source: "blog.example.com",
+          savedAt: "2026-12-12",
+          extractLabel: "수집 완료",
+          extractTone: "quiet",
+          summaryLabel: "요약 완료",
+          summaryTone: "quiet",
+          summaryType: "AI 요약",
+          tags: ["SSRF", "보안", "OkHttp", "DNS 검증", "네트워크"],
+          isRead: false,
+          readHref: "read.html?state=ai-summary"
+        },
+        {
+          id: "art-6",
+          title: "PostgreSQL SKIP LOCKED로 작업 큐를 안전하게 소비하는 방법",
+          source: "blog.example.com",
+          savedAt: "2026-12-12",
+          extractLabel: "수집 완료",
+          extractTone: "quiet",
+          summaryLabel: "요약 완료",
+          summaryTone: "quiet",
+          summaryType: "AI 요약",
+          tags: ["PostgreSQL", "작업 큐", "동시성", "fencing"],
+          isRead: true,
+          readHref: "read.html?state=no-author"
+        },
+        {
+          id: "art-7",
+          title: "긴 기술 문서를 앞부분 기준으로 요약할 때 토큰 예산 계산하기",
+          source: "arch.example.com",
+          savedAt: "2026-12-11",
+          extractLabel: "수집 완료",
+          extractTone: "quiet",
+          summaryLabel: "요약 완료",
+          summaryTone: "quiet",
+          summaryType: "AI 요약",
+          tags: ["로컬 LLM", "토큰 예산", "요약 설계", "JSON Schema"],
+          isRead: false,
+          readHref: "read.html?state=ai-partial"
+        },
+        {
+          id: "art-8",
+          title: "PostgreSQL 부분 유니크 인덱스로 중복 저장과 동시성 제어하기",
+          source: "snippets.example.com",
+          savedAt: "2026-12-11",
+          extractLabel: "수집 완료",
+          extractTone: "quiet",
+          summaryLabel: "요약 완료",
+          summaryTone: "quiet",
+          summaryType: "AI 요약",
+          tags: ["PostgreSQL", "작업 큐", "동시성"],
+          isRead: true,
+          readHref: "read.html?state=no-summary"
+        },
+        {
+          id: "art-9",
+          title: "로컬 LLM 타임아웃과 회로 차단으로 서버 과부하 줄이기",
+          source: "arch.example.com",
+          savedAt: "2026-12-10",
+          extractLabel: "수집 완료",
+          extractTone: "quiet",
+          summaryLabel: "요약 완료",
+          summaryTone: "quiet",
+          summaryType: "AI 요약",
+          tags: ["로컬 LLM", "작업 큐", "보안", "장애 복구"],
+          isRead: true,
+          readHref: "read.html?state=ai-summary"
+        },
+        {
+          id: "art-10",
+          title: "Jsoup Safelist로 본문 HTML을 정제할 때 빠뜨리기 쉬운 속성들",
+          source: "sec.example.com",
+          savedAt: "2026-12-10",
+          extractLabel: "수집 완료",
+          extractTone: "quiet",
+          summaryLabel: "AI 요약 실패",
+          summaryTone: "error",
+          summaryType: "본문 발췌",
+          tags: [],
+          isRead: false,
+          readHref: "read.html?state=ai-failed"
+        },
+        {
+          id: "art-11",
+          title: "https://app.example.com/reports/client-rendered-page",
+          source: "app.example.com",
+          savedAt: "2026-12-09",
+          extractLabel: "수집 실패",
+          extractTone: "error",
+          summaryLabel: "요약 불가",
+          summaryTone: "quiet",
+          summaryType: "요약 없음",
+          tags: [],
+          isRead: true,
+          readHref: "read.html?state=extract-failed"
+        }
+      ];
+
+      var listEl = document.getElementById("article-list");
+      var listCountEl = document.getElementById("list-count");
+      var searchForm = document.getElementById("search-form");
+      var searchInput = document.getElementById("search-query");
+      var searchClear = document.getElementById("search-clear");
+      var noResultsDesc = document.getElementById("no-results-desc");
+      var resetFiltersBtn = document.getElementById("reset-filters-btn");
+      var retryListBtn = document.getElementById("retry-list-btn");
+      var paginationEl = document.getElementById("pagination");
+      var paginationInfoEl = document.getElementById("pagination-info");
+      var pagePrevBtn = document.getElementById("page-prev-btn");
+      var pageNextBtn = document.getElementById("page-next-btn");
+
+      var readFilterBtns = document.querySelectorAll("[data-read-filter]");
+      var activeTagBar = document.getElementById("active-tag-bar");
+      var activeTagNameEl = document.getElementById("active-tag-name");
+      var clearTagBtn = document.getElementById("clear-tag-btn");
+
+      var openSaveBtn = document.getElementById("open-save-modal-btn");
+      var emptyOpenSaveBtn = document.getElementById("empty-open-save-btn");
+      var saveDialog = document.getElementById("save-dialog");
+      var saveDialogClose = document.getElementById("save-dialog-close");
+      var saveCancelBtn = document.getElementById("save-cancel-btn");
+      var saveForm = document.getElementById("save-form");
+      var saveUrlInput = document.getElementById("article-url");
+      var saveUrlField = document.getElementById("save-url-field");
+      var saveSubmitBtn = document.getElementById("save-submit-btn");
+      var saveFeedback = document.getElementById("save-feedback");
+      var saveDemoNotice = document.getElementById("save-demo-notice");
+      var bookmarkletGuide = document.getElementById("bookmarklet-guide");
+      var bookmarkletLink = document.getElementById("bookmarklet-link");
+      var listControlsEl = document.querySelector(".list-controls");
+      var saveStateBtns = document.querySelectorAll("[data-save-state]");
+      var toolbarSaveBtns = document.querySelectorAll("[data-open-save-state]");
+      var isTourSavePreview = false;
+      var tour = null;
+      var controller = null;
+
+      var acceptedBanner = document.getElementById("save-accepted-banner");
+      var acceptedText = document.getElementById("save-accepted-text");
+      var closeAcceptedBanner = document.getElementById("close-accepted-banner");
+
+      var views = {
+        default: document.getElementById("view-default"),
+        loading: document.getElementById("view-loading"),
+        empty: document.getElementById("view-empty"),
+        "no-results": document.getElementById("view-no-results"),
+        error: document.getElementById("view-error")
+      };
+
+      var initialParams = new URLSearchParams(window.location.search);
+      var currentReadFilter = initialParams.get("read") || "all";
+      if (["all", "unread", "read"].indexOf(currentReadFilter) === -1) {
+        currentReadFilter = "all";
+      }
+      var currentTag = initialParams.get("tag") || "";
+      var currentSaveState = "default";
+      var validSaveStates = ["default", "submitting", "accepted", "duplicate", "invalid", "limit"];
+
+      // 상태 텍스트와 톤에 맞는 요소를 만든다(끝난 상태는 조용히, 진행·실패만 배지).
+      function makeStatusNode(label, tone) {
+        var span = document.createElement("span");
+        if (tone === "active") {
+          span.className = "status-pill status-pill--active";
+        } else if (tone === "warn") {
+          span.className = "status-pill status-pill--warn";
+        } else if (tone === "error") {
+          span.className = "status-pill status-pill--error";
+        } else {
+          span.className = "status-quiet";
+        }
+        span.textContent = label;
+        return span;
+      }
+
+      // 읽음 필터 버튼의 눌림 상태를 갱신한다.
+      function updateReadFilterButtons() {
+        for (var i = 0; i < readFilterBtns.length; i++) {
+          var btn = readFilterBtns[i];
+          var isActive = btn.getAttribute("data-read-filter") === currentReadFilter;
+          btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+        }
+      }
+
+      // 적용된 AI 태그 표시 막대를 갱신한다.
+      function updateActiveTagBar() {
+        if (currentTag) {
+          activeTagNameEl.textContent = currentTag;
+          activeTagBar.hidden = false;
+        } else {
+          activeTagNameEl.textContent = "";
+          activeTagBar.hidden = true;
+        }
+      }
+
+      // 항목 배열을 줄형 목록 DOM으로 그린다.
+      function renderRows(items, role) {
+        listEl.innerHTML = "";
+        var isDemo = role === "demo";
+
+        for (var i = 0; i < items.length; i++) {
+          var item = items[i];
+          var li = document.createElement("li");
+          li.className = "article-row" + (item.isRead ? " article-row--read" : "");
+          li.setAttribute("data-article-id", item.id);
+
+          // 1. 상단 행: 제목(최우선)과 읽음 체크 버튼
+          var head = document.createElement("div");
+          head.className = "article-row-head";
+
+          var href = window.LaterboxMockup.appendRole(item.readHref, role);
+
+          var titleHeading = document.createElement("h2");
+          titleHeading.className = "article-title";
+          var titleLink = document.createElement("a");
+          titleLink.href = href;
+          titleLink.textContent = item.title;
+          titleHeading.appendChild(titleLink);
+          head.appendChild(titleHeading);
+
+          var readLabelText = item.isRead ? "읽음" : "안 읽음";
+          if (isDemo) {
+            var readSpan = document.createElement("span");
+            readSpan.className = "read-status-text";
+            readSpan.textContent = readLabelText;
+            head.appendChild(readSpan);
+          } else {
+            var readBtn = document.createElement("button");
+            readBtn.type = "button";
+            readBtn.className = "read-toggle";
+            readBtn.setAttribute("aria-pressed", item.isRead ? "true" : "false");
+            readBtn.setAttribute("aria-label", item.title + " — " + readLabelText);
+            readBtn.setAttribute("data-toggle-read-id", item.id);
+
+            var boxSpan = document.createElement("span");
+            boxSpan.className = "read-toggle-box";
+            boxSpan.setAttribute("aria-hidden", "true");
+            boxSpan.textContent = item.isRead ? "✓" : "";
+            readBtn.appendChild(boxSpan);
+            readBtn.appendChild(document.createTextNode(readLabelText));
+            head.appendChild(readBtn);
+          }
+
+          // 2. 중간 행: 출처, 날짜, 추출·요약 상태(줄 끝 구분점 없음)
+          var meta = document.createElement("div");
+          meta.className = "article-row-meta";
+
+          var sourceSpan = document.createElement("span");
+          sourceSpan.className = "meta-source";
+          sourceSpan.textContent = item.source;
+          meta.appendChild(sourceSpan);
+
+          var dateSpan = document.createElement("span");
+          dateSpan.className = "meta-date";
+          dateSpan.textContent = item.savedAt;
+          meta.appendChild(dateSpan);
+
+          var statusGroup = document.createElement("span");
+          statusGroup.className = "status-group";
+
+          var isAiDone =
+            item.extractLabel === "수집 완료" &&
+            item.summaryLabel === "요약 완료" &&
+            item.summaryType === "AI 요약";
+          var hideSummaryType =
+            item.extractLabel === "수집 대기" ||
+            item.extractLabel === "본문 수집 중" ||
+            item.extractLabel === "수집 실패";
+
+          if (isAiDone) {
+            statusGroup.appendChild(makeStatusNode("AI 요약 완료", "quiet"));
+          } else {
+            statusGroup.appendChild(makeStatusNode(item.extractLabel, item.extractTone));
+            statusGroup.appendChild(makeStatusNode(item.summaryLabel, item.summaryTone));
+            if (!hideSummaryType && item.summaryType) {
+              var typeSpan = document.createElement("span");
+              typeSpan.className = "status-quiet";
+              typeSpan.textContent = item.summaryType;
+              statusGroup.appendChild(typeSpan);
+            }
+          }
+          meta.appendChild(statusGroup);
+
+          li.appendChild(head);
+          li.appendChild(meta);
+
+          // 3. 하단 행: AI 요약이 완료된 글에만 최대 3개 태그 + 나머지 개수 표시
+          if (item.tags && item.tags.length > 0) {
+            var tagList = document.createElement("div");
+            tagList.className = "tag-list";
+            var visibleCount = Math.min(3, item.tags.length);
+
+            for (var t = 0; t < visibleCount; t++) {
+              var tagText = item.tags[t];
+              var tagBtn = document.createElement("button");
+              tagBtn.type = "button";
+              tagBtn.className = "tag-chip";
+              tagBtn.setAttribute("data-tag-value", tagText);
+              tagBtn.setAttribute("aria-pressed", currentTag === tagText ? "true" : "false");
+              tagBtn.textContent = "#" + tagText;
+              tagList.appendChild(tagBtn);
+            }
+
+            if (item.tags.length > 3) {
+              var moreSpan = document.createElement("span");
+              moreSpan.className = "tag-more";
+              moreSpan.textContent = "+" + (item.tags.length - 3);
+              tagList.appendChild(moreSpan);
+            }
+
+            li.appendChild(tagList);
+          }
+
+          listEl.appendChild(li);
+        }
+      }
+
+      // 검색어, 읽음 필터, AI 태그 필터를 함께 적용해 목록을 걸러낸다.
+      function getFilteredArticles() {
+        var q = searchInput.value.trim().toLowerCase();
+        return articles.filter(function (a) {
+          if (q) {
+            var matchText =
+              a.title.toLowerCase().indexOf(q) !== -1 ||
+              a.source.toLowerCase().indexOf(q) !== -1;
+            if (!matchText) return false;
+          }
+          if (currentReadFilter === "unread" && a.isRead) return false;
+          if (currentReadFilter === "read" && !a.isRead) return false;
+          if (currentTag && a.tags.indexOf(currentTag) === -1) return false;
+          return true;
+        });
+      }
+
+      // 투어 2·3단계에서 데모에게만 저장 창을 미리보기로 연다.
+      function openTourSavePreview(expandBookmarklet) {
+        if (saveDialog.open && !isTourSavePreview) {
+          saveDialog.close();
+        }
+        isTourSavePreview = true;
+        saveDialog.classList.add("save-dialog--tour-preview");
+        saveDialog.setAttribute("open", "");
+
+        saveDemoNotice.hidden = false;
+        saveFeedback.hidden = true;
+        saveUrlInput.value = "https://blog.example.com/posts/postgres-skip-locked";
+        saveUrlInput.disabled = true;
+        saveSubmitBtn.disabled = true;
+        saveSubmitBtn.textContent = "저장";
+        saveCancelBtn.disabled = true;
+        saveDialogClose.disabled = true;
+        bookmarkletGuide.open = Boolean(expandBookmarklet);
+
+        // 3단계는 펼친 빠른 저장 안내가 좁은 화면에서도 잘 보이도록 아래로 맞춘다.
+        if (expandBookmarklet) {
+          saveDialog.scrollTop = saveDialog.scrollHeight;
+        } else {
+          saveDialog.scrollTop = 0;
+        }
+      }
+
+      // 투어 저장 창 미리보기를 닫고 일반 저장 모달 상태로 되돌린다.
+      function closeTourSavePreview() {
+        if (!isTourSavePreview) return;
+        isTourSavePreview = false;
+        saveDialog.classList.remove("save-dialog--tour-preview");
+        saveDialog.removeAttribute("open");
+        saveDemoNotice.hidden = true;
+        saveUrlInput.disabled = false;
+        saveSubmitBtn.disabled = false;
+        saveCancelBtn.disabled = false;
+        saveDialogClose.disabled = false;
+        bookmarkletGuide.open = false;
+      }
+
+      // 투어 누르기 유도에서 임시로 강조한 버튼·글 상태를 되돌린다.
+      function clearTourInteractiveTargets() {
+        openSaveBtn.classList.remove("tour-interactive-target");
+        if (controller && controller.getRole() === "demo") {
+          openSaveBtn.hidden = true;
+        }
+        var highlightedRows = listEl.querySelectorAll(".tour-interactive-target");
+        for (var i = 0; i < highlightedRows.length; i++) {
+          highlightedRows[i].classList.remove("tour-interactive-target", "tour-interactive-row");
+        }
+        var pulsingTitles = listEl.querySelectorAll(".tour-pulse-title");
+        for (var j = 0; j < pulsingTitles.length; j++) {
+          pulsingTitles[j].classList.remove("tour-pulse-title");
+        }
+      }
+
+      // 현재 상태와 역할에 맞게 목록 화면을 표시한다.
+      function renderList(state, role, step, sub) {
+        var isTour = state === "tour" && role === "demo";
+        var viewState = isTour ? "default" : state;
+        var isTour2Btn = isTour && step === 2 && sub !== "modal";
+        var isTour2Modal = isTour && step === 2 && sub === "modal";
+        var isTour3 = isTour && step === 3;
+        var isTour7Click = isTour && step === 7 && sub !== "summary";
+
+        clearTourInteractiveTargets();
+
+        var keys = Object.keys(views);
+        for (var i = 0; i < keys.length; i++) {
+          views[keys[i]].hidden = keys[i] !== viewState;
+        }
+
+        // 투어 2단계 미리보기·3단계가 아니면 미리보기 모달을 닫는다.
+        if (!isTour2Modal && !isTour3) {
+          closeTourSavePreview();
+        }
+
+        // 데모로 바뀌면 열려 있던 일반 저장 모달을 즉시 닫는다.
+        if (role === "demo" && saveDialog.open && !isTourSavePreview) {
+          saveDialog.close();
+        } else if (saveDialog.open && !isTourSavePreview && (currentSaveState === "limit" || currentSaveState === "duplicate")) {
+          renderSaveModal(currentSaveState, false);
+        }
+
+        updateReadFilterButtons();
+        updateActiveTagBar();
+
+        if (viewState === "default") {
+          var q = searchInput.value.trim();
+          var hasCondition = Boolean(q || currentReadFilter !== "all" || currentTag);
+          searchClear.hidden = !q;
+
+          var filtered = getFilteredArticles();
+
+          if (hasCondition && filtered.length === 0) {
+            views.default.hidden = true;
+            views["no-results"].hidden = false;
+            // 이전 줄을 비워, 숨은 읽음 버튼으로 포커스가 가지 않게 한다.
+            listEl.innerHTML = "";
+            var parts = [];
+            if (q) parts.push('검색어 "' + q + '"');
+            if (currentReadFilter === "unread") parts.push("안 읽음");
+            if (currentReadFilter === "read") parts.push("읽음");
+            if (currentTag) parts.push("태그 #" + currentTag);
+            noResultsDesc.textContent =
+              parts.join(", ") + " 조건에 맞는 글을 찾지 못했습니다.";
+            listCountEl.textContent = "조건에 맞는 글 0개 / 전체 " + articles.length + "개";
+            if (!isTour && tour) tour.hide();
+            return;
+          }
+
+          renderRows(filtered, role);
+
+          var totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+          paginationInfoEl.textContent =
+            "1 / " + totalPages + " 페이지 (페이지당 " + PAGE_SIZE + "개)";
+          pagePrevBtn.disabled = true;
+          pageNextBtn.disabled = totalPages <= 1;
+          paginationEl.hidden = filtered.length === 0;
+
+          listCountEl.textContent = hasCondition
+            ? "조건에 맞는 글 " + filtered.length + "개 / 전체 " + articles.length + "개"
+            : "총 " + articles.length + "개의 글";
+
+          // 투어 모드(1~7단계 목록 측 장면) 처리
+          if (isTour && tour) {
+            if (isTour2Btn) {
+              // 2단계 첫 화면에서만 데모 머리글에 + 글 저장 버튼을 잠시 띄워 클릭을 유도한다.
+              openSaveBtn.hidden = false;
+              openSaveBtn.classList.add("tour-interactive-target");
+              window.scrollTo(0, 0);
+            } else if (isTour2Modal) {
+              openTourSavePreview(false);
+            } else if (isTour3) {
+              openTourSavePreview(true);
+            } else if (step === 4 || step === 5 || step === 6) {
+              window.scrollTo(0, 0);
+            } else if (isTour7Click) {
+              // AI 요약이 완료된 예시 글(art-5)이 화면 안에 보이지 않을 때만 스크롤해 클릭을 유도한다.
+              var sampleRow = listEl.querySelector('[data-article-id="art-5"]');
+              if (sampleRow) {
+                sampleRow.classList.add("tour-interactive-target", "tour-interactive-row");
+                // 글 상자 바깥은 이미 어두워 테두리 효과가 보이지 않으므로 상자 안 제목을 깜박인다.
+                var sampleTitle = sampleRow.querySelector(".article-title a");
+                if (sampleTitle) {
+                  sampleTitle.classList.add("tour-pulse-title");
+                }
+                var rowRect = sampleRow.getBoundingClientRect();
+                var isNarrow = window.innerWidth <= 600;
+                var safeBottom = isNarrow
+                  ? Math.max(240, window.innerHeight * 0.5)
+                  : window.innerHeight - 40;
+                if (rowRect.top < 72 || rowRect.bottom > safeBottom) {
+                  var topOffset = isNarrow ? 84 : 180;
+                  var rowTop = rowRect.top + window.scrollY;
+                  window.scrollTo(0, Math.max(0, rowTop - topOffset));
+                }
+              }
+            }
+            tour.show(step || 1, sub);
+          } else if (tour) {
+            tour.hide();
+          }
+          return;
+        }
+
+        if (tour) {
+          tour.hide();
+        }
+
+        if (state === "loading") {
+          listCountEl.textContent = "불러오는 중...";
+          searchClear.hidden = true;
+          return;
+        }
+
+        if (state === "empty") {
+          searchInput.value = "";
+          searchClear.hidden = true;
+          listCountEl.textContent = "총 0개의 글";
+          return;
+        }
+
+        if (state === "no-results") {
+          if (!searchInput.value.trim() && !currentTag && currentReadFilter === "all") {
+            searchInput.value = "kubernetes";
+          }
+          searchClear.hidden = !searchInput.value.trim();
+          noResultsDesc.textContent =
+            '"' + (searchInput.value.trim() || currentTag) + '" 조건에 맞는 글을 찾지 못했습니다.';
+          listCountEl.textContent = "조건에 맞는 글 0개 / 전체 " + articles.length + "개";
+          return;
+        }
+
+        if (state === "error") {
+          listCountEl.textContent = "목록을 불러오지 못함";
+        }
+      }
+
+      // 저장 모달 상태에 맞게 포커스를 입력칸 또는 결과 안내로 옮긴다.
+      function focusSaveModalTarget() {
+        if (!saveDialog.open) return;
+        if (currentSaveState === "default" || currentSaveState === "invalid") {
+          saveUrlInput.focus();
+        } else if (!saveFeedback.hidden) {
+          saveFeedback.focus();
+        }
+      }
+
+      // 저장 모달 내부의 6가지 상태를 그린다.
+      function renderSaveModal(saveState, shouldFocus) {
+        currentSaveState = validSaveStates.indexOf(saveState) !== -1 ? saveState : "default";
+
+        for (var i = 0; i < saveStateBtns.length; i++) {
+          var b = saveStateBtns[i];
+          var active = b.getAttribute("data-save-state") === currentSaveState;
+          b.setAttribute("aria-pressed", active ? "true" : "false");
+        }
+
+        var isSubmitting = currentSaveState === "submitting";
+        saveUrlInput.disabled = isSubmitting;
+        saveSubmitBtn.disabled = isSubmitting;
+        saveSubmitBtn.textContent = isSubmitting ? "저장 중..." : "저장";
+        saveUrlInput.removeAttribute("aria-invalid");
+        saveUrlInput.setAttribute("aria-describedby", "save-url-help");
+
+        saveFeedback.hidden = true;
+        saveFeedback.className = "notice";
+        saveFeedback.setAttribute("role", "status");
+        saveFeedback.innerHTML = "";
+
+        if (currentSaveState === "default") {
+          if (shouldFocus) focusSaveModalTarget();
+          return;
+        }
+
+        if (currentSaveState === "submitting") {
+          saveUrlInput.value = "https://blog.example.com/posts/okhttp-dns-pinning";
+          return;
+        }
+
+        if (currentSaveState === "accepted") {
+          saveUrlInput.value = "";
+          saveFeedback.hidden = false;
+          saveFeedback.className = "notice notice--info";
+          saveFeedback.innerHTML =
+            "<p><strong>저장 요청이 접수되었습니다.</strong></p>" +
+            "<p>본문 수집이 차례로 진행됩니다. 목록 맨 위에 새 글이 추가됩니다.</p>" +
+            '<div class="notice-actions">' +
+            '  <button type="button" id="apply-accepted-btn" class="btn btn-sm">목록에 반영하고 닫기</button>' +
+            "</div>";
+          var applyBtn = document.getElementById("apply-accepted-btn");
+          if (applyBtn) {
+            applyBtn.addEventListener("click", function () {
+              acceptNewArticle("https://docs.example.com/articles/new-queued-post");
+            });
+          }
+          if (shouldFocus) focusSaveModalTarget();
+          return;
+        }
+
+        if (currentSaveState === "duplicate") {
+          saveUrlInput.value = "https://blog.example.com/posts/postgres-skip-locked";
+          saveFeedback.hidden = false;
+          saveFeedback.className = "notice notice--warn";
+          var dupHref = window.LaterboxMockup.appendRole("read.html?state=no-author", controller.getRole());
+          saveFeedback.innerHTML =
+            "<p><strong>이미 저장된 글입니다.</strong></p>" +
+            "<p>새 작업을 만들지 않았고 오늘의 저장 한도에서도 차감되지 않았습니다.</p>" +
+            '<div class="notice-actions">' +
+            '  <a class="btn btn-sm" href="' + dupHref + '">기존 글 보러 가기</a>' +
+            "</div>";
+          if (shouldFocus) focusSaveModalTarget();
+          return;
+        }
+
+        if (currentSaveState === "invalid") {
+          saveUrlInput.value = "http://localhost:8080/internal-admin";
+          saveUrlInput.setAttribute("aria-invalid", "true");
+          saveUrlInput.setAttribute("aria-describedby", "save-url-help save-feedback");
+          saveFeedback.hidden = false;
+          saveFeedback.className = "notice notice--error";
+          saveFeedback.setAttribute("role", "alert");
+          saveFeedback.innerHTML =
+            "<p><strong>올바르지 않거나 허용되지 않는 주소입니다.</strong></p>" +
+            "<p>외부에서 접근할 수 있는 http 또는 https(기본 포트) 주소만 저장할 수 있습니다.</p>";
+          if (shouldFocus) focusSaveModalTarget();
+          return;
+        }
+
+        if (currentSaveState === "limit") {
+          var dailyLimit = controller.getRole() === "member" ? 20 : 50;
+          saveUrlInput.value = "https://docs.example.com/guides/jsoup-safelist";
+          saveFeedback.hidden = false;
+          saveFeedback.className = "notice notice--error";
+          saveFeedback.setAttribute("role", "alert");
+          saveFeedback.innerHTML =
+            "<p><strong>오늘 저장할 수 있는 개수(" + dailyLimit + "개)를 모두 사용했습니다.</strong></p>" +
+            "<p>자정(한국 시간 기준)이 지나면 다시 저장할 수 있습니다.</p>";
+          if (shouldFocus) focusSaveModalTarget();
+        }
+      }
+
+      // 소유자 모드일 때만 저장 모달을 연다.
+      function openSaveModal(saveState) {
+        if (controller.getRole() === "demo") {
+          return;
+        }
+        renderSaveModal(saveState || "default", false);
+        if (!saveDialog.open) {
+          saveDialog.showModal();
+        }
+        focusSaveModalTarget();
+      }
+
+      // 새 글 접수를 목록 맨 위에 반영하고 모달을 닫는다.
+      function acceptNewArticle(rawUrl) {
+        var host = "example.com";
+        try {
+          host = new URL(rawUrl).hostname || "example.com";
+        } catch (err) {
+          host = "example.com";
+        }
+
+        articles.unshift({
+          id: "art-new-" + Date.now(),
+          title: rawUrl,
+          source: host,
+          savedAt: "2026-12-13",
+          extractLabel: "수집 대기",
+          extractTone: "active",
+          summaryLabel: "요약 대기",
+          summaryTone: "quiet",
+          summaryType: "요약 없음",
+          tags: [],
+          isRead: false,
+          readHref: "read.html?state=extracting"
+        });
+
+        saveUrlInput.value = "";
+        if (saveDialog.open) {
+          saveDialog.close();
+        }
+
+        acceptedText.textContent =
+          "저장 요청이 접수되었습니다. 목록 맨 위에 수집 대기 상태로 추가되었습니다.";
+        acceptedBanner.hidden = false;
+        controller.setState("default");
+      }
+
+      // 투어 단계별 강조 대상의 화면 좌표를 계산한다.
+      function getListTourTargetRect(targetKey) {
+        if (targetKey === "save-btn") {
+          return openSaveBtn && !openSaveBtn.hidden ? openSaveBtn.getBoundingClientRect() : null;
+        }
+        if (targetKey === "save-dialog") {
+          return saveDialog.getBoundingClientRect();
+        }
+        if (targetKey === "save-url") {
+          return saveUrlField.getBoundingClientRect();
+        }
+        if (targetKey === "bookmarklet") {
+          return bookmarkletGuide.getBoundingClientRect();
+        }
+        if (targetKey === "article-list") {
+          var rows = listEl.querySelectorAll(".article-row");
+          if (rows.length === 0) return listEl.getBoundingClientRect();
+          var firstRect = rows[0].getBoundingClientRect();
+          var lastIndex = Math.min(4, rows.length - 1);
+          var lastRect = rows[lastIndex].getBoundingClientRect();
+          return {
+            top: firstRect.top,
+            left: firstRect.left,
+            right: firstRect.right,
+            bottom: lastRect.bottom,
+            width: firstRect.width,
+            height: lastRect.bottom - firstRect.top
+          };
+        }
+        if (targetKey === "article-status") {
+          var statusEl = listEl.querySelector(".article-row .status-group");
+          return statusEl ? statusEl.getBoundingClientRect() : null;
+        }
+        if (targetKey === "search-and-tags") {
+          return listControlsEl ? listControlsEl.getBoundingClientRect() : null;
+        }
+        if (targetKey === "sample-article") {
+          var sampleRow = listEl.querySelector('[data-article-id="art-5"]');
+          return sampleRow ? sampleRow.getBoundingClientRect() : null;
+        }
+        return null;
+      }
+
+      // 누르기 유도 단계에서 Tab 포커스가 갈 수 있는 요소를 돌려준다.
+      function getListTourInteractiveElement(targetKey) {
+        if (targetKey === "save-btn") {
+          return openSaveBtn;
+        }
+        if (targetKey === "sample-article") {
+          var sampleRow = listEl.querySelector('[data-article-id="art-5"]');
+          return sampleRow ? sampleRow.querySelector(".article-title a") : null;
+        }
+        return null;
+      }
+
+      tour = window.LaterboxMockup.createTour({
+        page: "list",
+        getTargetRect: getListTourTargetRect,
+        getInteractiveElement: getListTourInteractiveElement,
+        onGoStep: function (stepNum, sub) {
+          controller.setTourStep(stepNum, sub);
+        },
+        onClose: function () {
+          clearTourInteractiveTargets();
+          closeTourSavePreview();
+          controller.setState("default");
+        }
+      });
+
+      controller = window.LaterboxMockup.init({
+        defaultState: "default",
+        defaultRole: "owner",
+        defaultTourStep: 1,
+        validStates: ["default", "loading", "empty", "no-results", "error", "tour"],
+        includeRole: true,
+        onRender: renderList
+      });
+
+      // 북마클릿 링크는 끌어다 놓기 전용이므로 시안에서 클릭 이동을 막는다.
+      if (bookmarkletLink) {
+        bookmarkletLink.addEventListener("click", function (event) {
+          event.preventDefault();
+        });
+      }
+
+      // 목록 항목 내 읽음 토글과 AI 태그 클릭을 위임 처리한다.
+      listEl.addEventListener("click", function (event) {
+        // 투어 7단계 예시 글 누르기 유도에서는 예시 글 어디를 눌러도 읽기 화면 투어로 이어진다.
+        if (
+          controller.getState() === "tour" &&
+          controller.getRole() === "demo" &&
+          controller.getStep() === 7
+        ) {
+          var sampleRow = event.target.closest('[data-article-id="art-5"]');
+          if (sampleRow) {
+            event.preventDefault();
+            window.location.href = "read.html?role=demo&state=tour&step=7";
+            return;
+          }
+        }
+
+        var readBtn = event.target.closest("[data-toggle-read-id]");
+        if (readBtn) {
+          if (controller.getRole() === "demo") return;
+          var targetId = readBtn.getAttribute("data-toggle-read-id");
+
+          // 1. 토글 전 현재 목록에서 이 글의 위치를 기억한다.
+          var beforeItems = getFilteredArticles();
+          var prevIndex = -1;
+          for (var b = 0; b < beforeItems.length; b++) {
+            if (beforeItems[b].id === targetId) {
+              prevIndex = b;
+              break;
+            }
+          }
+
+          // 2. 읽음 상태를 바꾸고 목록을 다시 그린다.
+          for (var i = 0; i < articles.length; i++) {
+            if (articles[i].id === targetId) {
+              articles[i].isRead = !articles[i].isRead;
+              break;
+            }
+          }
+          renderList(controller.getState(), controller.getRole());
+
+          // 3. 포커스를 같은 버튼 → 다음 글 → 이전 글 → 조건 지우기 순으로 복원한다.
+          var sameBtn = listEl.querySelector('[data-toggle-read-id="' + targetId + '"]');
+          if (sameBtn) {
+            sameBtn.focus();
+          } else {
+            var remainingBtns = listEl.querySelectorAll("[data-toggle-read-id]");
+            if (remainingBtns.length > 0) {
+              var nextIndex = prevIndex >= 0 ? Math.min(prevIndex, remainingBtns.length - 1) : 0;
+              remainingBtns[nextIndex].focus();
+            } else if (!views["no-results"].hidden) {
+              resetFiltersBtn.focus();
+            }
+          }
+          return;
+        }
+
+        var tagBtn = event.target.closest("[data-tag-value]");
+        if (tagBtn) {
+          var clickedTag = tagBtn.getAttribute("data-tag-value");
+          currentTag = currentTag === clickedTag ? "" : clickedTag;
+          controller.setState("default");
+        }
+      });
+
+      // 읽음 필터 버튼 클릭 처리
+      for (var rf = 0; rf < readFilterBtns.length; rf++) {
+        readFilterBtns[rf].addEventListener("click", function () {
+          currentReadFilter = this.getAttribute("data-read-filter");
+          controller.setState("default");
+        });
+      }
+
+      clearTagBtn.addEventListener("click", function () {
+        currentTag = "";
+        controller.setState("default");
+      });
+
+      // 검색 폼과 조건 초기화 처리
+      searchForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        controller.setState("default");
+      });
+
+      function clearAllConditions() {
+        searchInput.value = "";
+        currentReadFilter = "all";
+        currentTag = "";
+        controller.setState("default");
+        searchInput.focus();
+      }
+
+      searchClear.addEventListener("click", function () {
+        searchInput.value = "";
+        controller.setState("default");
+        searchInput.focus();
+      });
+
+      resetFiltersBtn.addEventListener("click", clearAllConditions);
+
+      retryListBtn.addEventListener("click", function () {
+        controller.setState("default");
+      });
+
+      closeAcceptedBanner.addEventListener("click", function () {
+        acceptedBanner.hidden = true;
+      });
+
+      // 저장 모달 열기/닫기 및 포커스 복귀
+      openSaveBtn.addEventListener("click", function () {
+        // 투어 2단계 버튼 누르기 유도에서는 저장 창 미리보기(입력칸 강조)로 이어진다.
+        if (
+          controller.getState() === "tour" &&
+          controller.getRole() === "demo" &&
+          controller.getStep() === 2 &&
+          controller.getSub() !== "modal"
+        ) {
+          controller.setTourStep(2, "modal");
+          return;
+        }
+        openSaveModal("default");
+      });
+
+      emptyOpenSaveBtn.addEventListener("click", function () {
+        openSaveModal("default");
+      });
+
+      saveDialogClose.addEventListener("click", function () {
+        saveDialog.close();
+      });
+
+      saveCancelBtn.addEventListener("click", function () {
+        saveDialog.close();
+      });
+
+      saveDialog.addEventListener("close", function () {
+        if (openSaveBtn && !openSaveBtn.hidden) {
+          openSaveBtn.focus();
+        }
+      });
+
+      // 모달 내 폼 제출: 유효한 URL이면 접수 후 모달을 닫고 목록 맨 위에 추가한다.
+      saveForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var value = saveUrlInput.value.trim();
+        if (!value || (value.indexOf("http://") !== 0 && value.indexOf("https://") !== 0)) {
+          renderSaveModal("invalid", true);
+          return;
+        }
+        acceptNewArticle(value);
+      });
+
+      // 모달 내부와 하단 시안 도구의 저장 상태 버튼 연결
+      for (var s = 0; s < saveStateBtns.length; s++) {
+        saveStateBtns[s].addEventListener("click", function () {
+          renderSaveModal(this.getAttribute("data-save-state"), true);
+        });
+      }
+
+      for (var ts = 0; ts < toolbarSaveBtns.length; ts++) {
+        toolbarSaveBtns[ts].addEventListener("click", function () {
+          openSaveModal(this.getAttribute("data-open-save-state"));
+        });
+      }
+
+      // 주소에 ?save=...가 있으면 소유자 모드에서만 모달을 바로 연다.
+      var initialSave = initialParams.get("save");
+      if (initialSave && controller.getRole() !== "demo") {
+        openSaveModal(initialSave);
+      }
+    })();
+  </script>
+</body>
+</html>

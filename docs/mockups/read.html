@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>읽기 — laterbox</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="list.html" data-preserve-role>laterbox</a>
+      <nav class="site-nav" aria-label="주요 메뉴">
+        <a class="btn btn-link" href="admin.html" data-admin-only>회원 관리</a>
+        <a class="btn btn-primary" href="list.html?save=default" data-owner-only data-preserve-role><span class="btn-plus" aria-hidden="true">+</span>글 저장</a>
+        <a class="btn btn-link" href="login.html">로그아웃</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="demo-banner" data-demo-only hidden>
+    <div class="demo-banner-inner">
+      <span>데모 계정으로 보는 중입니다. 읽기 전용이므로 저장·읽음 변경·삭제는 할 수 없습니다.</span>
+      <button id="tour-restart-btn" type="button" class="btn btn-sm demo-banner-action">안내 다시 보기</button>
+    </div>
+  </div>
+
+  <main id="main-content" class="page-main page-main--reading">
+    <div class="reading-topbar">
+      <a href="list.html" data-preserve-role>목록으로 돌아가기</a>
+      <div class="reading-topbar-actions">
+        <button id="read-toggle-btn" type="button" class="read-toggle" aria-pressed="false" data-owner-only>
+          <span id="read-toggle-box" class="read-toggle-box" aria-hidden="true"></span>
+          <span id="read-toggle-label">안 읽음</span>
+        </button>
+        <span id="read-status-demo" class="read-status-text" data-demo-only hidden>안 읽음</span>
+        <button id="delete-open-btn" type="button" class="btn btn-danger" data-owner-only>
+          삭제
+        </button>
+      </div>
+    </div>
+
+    <!-- 브라우저 기본 confirm 대신 사용하는 인라인 삭제 확인 영역 -->
+    <section
+      id="delete-confirm-box"
+      class="delete-confirm-box"
+      role="alertdialog"
+      aria-labelledby="delete-confirm-title"
+      aria-describedby="delete-confirm-desc"
+      hidden
+    >
+      <h2 id="delete-confirm-title" class="delete-confirm-title">이 글을 삭제할까요?</h2>
+      <p id="delete-confirm-desc" class="delete-confirm-desc">
+        삭제하면 목록과 검색에서 즉시 사라지며, 대기 중인 수집·요약 작업은 취소됩니다.
+      </p>
+      <div class="delete-confirm-actions">
+        <button id="delete-confirm-btn" type="button" class="btn btn-danger-solid">삭제하기</button>
+        <button id="delete-cancel-btn" type="button" class="btn">취소</button>
+      </div>
+    </section>
+
+    <div id="delete-done-notice" class="notice notice--info" role="status" hidden>
+      <p>글이 삭제되었습니다. (시안 동작이며 실제 데이터는 바뀌지 않습니다.)</p>
+      <div class="notice-actions">
+        <a class="btn" href="list.html" data-preserve-role>목록으로 돌아가기</a>
+      </div>
+    </div>
+
+    <article aria-labelledby="article-title">
+      <header class="reading-header">
+        <h1 id="article-title" class="reading-title"></h1>
+        <div id="article-meta" class="reading-meta"></div>
+        <div class="reading-origin">
+          원문:
+          <a id="article-origin-link" href="#" target="_blank" rel="noopener noreferrer"></a>
+        </div>
+      </header>
+
+      <!-- 요약 상자 (일반 텍스트로만 렌더링, AI 요약 완료 글에는 태그 전체 표시) -->
+      <section id="summary-box" class="summary-box" aria-labelledby="summary-heading">
+        <div class="summary-header">
+          <h2 id="summary-heading" class="summary-heading">요약</h2>
+          <div id="summary-badges" class="summary-tags-meta"></div>
+        </div>
+        <div id="summary-content"></div>
+      </section>
+
+      <!-- 정제한 본문 (좁은 폭, 이미지 없음) -->
+      <div id="article-body" class="article-body"></div>
+
+      <!-- 본문 다시 넣기 링크: 수집이 끝난 글(성공)에서 관리자·회원에게만 보인다(Task 111) -->
+      <p id="manual-reopen-row" class="form-help" hidden>
+        본문이 원문과 다른가요?
+        <button id="manual-reopen-btn" type="button" class="btn btn-link" aria-describedby="manual-lock-note">본문 다시 넣기</button>
+        <!-- AI가 요약하는 중이면 버튼을 잠그고 같은 문장을 옆에 글자로도 보인다(마우스 없는 환경 대비) -->
+        <span id="manual-lock-note" hidden>해당 글은 AI가 작업 중에 있어 수정이 불가능합니다.</span>
+      </p>
+
+      <!-- 본문 직접 넣기 입력 상자(Task 111). 붙여넣은 서식(HTML)은 화면 상태에만 보관하고, 없으면 일반 텍스트 -->
+      <section id="manual-content-box" class="notice" aria-labelledby="manual-content-title" hidden>
+        <div class="notice-head">
+          <strong id="manual-content-title">본문 직접 넣기</strong>
+        </div>
+        <p>원문 페이지에서 본문을 복사해 붙여넣으세요. 소제목·목록·코드 같은 서식은 함께 저장하고 이미지는 빠집니다.</p>
+        <p id="manual-content-limit-note" hidden>이미 본문이 있는 글이라 다시 넣으면 오늘 저장 한도 1개를 씁니다.</p>
+        <div class="form-field">
+          <label class="form-label" for="manual-title-input">제목 (선택)</label>
+          <input id="manual-title-input" class="form-input" type="text" maxlength="500" placeholder="비워 두면 지금 제목을 유지합니다">
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="manual-content-input">본문</label>
+          <textarea id="manual-content-input" class="form-input" rows="12" aria-describedby="manual-content-help manual-content-error"></textarea>
+          <p id="manual-content-help" class="form-help">빈 줄로 문단을 나눕니다. 200,000자를 넘으면 앞부분만 저장합니다.</p>
+          <p id="manual-format-note" class="form-help" aria-live="polite">일반 텍스트로 저장합니다.</p>
+          <p id="manual-content-error" class="form-error" hidden>본문을 입력해 주세요.</p>
+        </div>
+        <p class="form-help">저장한 글과 직접 넣은 본문은 본인만 볼 수 있으며, 그 내용에 대한 책임은 저장한 본인에게 있습니다.</p>
+        <div class="notice-actions">
+          <button id="manual-save-btn" type="button" class="btn btn-primary">저장</button>
+          <button id="manual-cancel-btn" type="button" class="btn">취소</button>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <aside class="mockup-toolbar" aria-label="시안 도구">
+    <div class="mockup-toolbar-inner">
+      <div class="mockup-toolbar-row">
+        <span class="mockup-badge">시안 도구</span>
+        <span>보기:</span>
+        <button type="button" class="mockup-btn" data-set-role="owner">관리자</button>
+        <button type="button" class="mockup-btn" data-set-role="member">회원</button>
+        <button type="button" class="mockup-btn" data-set-role="demo">데모(읽기 전용)</button>
+        <span class="mockup-sep" aria-hidden="true">|</span>
+        <a href="index.html">시안 모음</a>
+      </div>
+      <div class="mockup-toolbar-row">
+        <span>예시:</span>
+        <button type="button" class="mockup-btn" data-set-state="ai-summary">AI 요약</button>
+        <button type="button" class="mockup-btn" data-set-state="ai-partial">앞부분 기반 AI 요약</button>
+        <button type="button" class="mockup-btn" data-set-state="ai-pending">AI 요약 대기 중</button>
+        <button type="button" class="mockup-btn" data-set-state="ai-failed">AI 요약 실패</button>
+        <button type="button" class="mockup-btn" data-set-state="no-summary">요약 없음</button>
+        <button type="button" class="mockup-btn" data-set-state="extracting">본문 수집 중</button>
+        <button type="button" class="mockup-btn" data-set-state="extract-failed">본문 수집 실패</button>
+        <button type="button" class="mockup-btn" data-set-state="no-author">작성자 없음</button>
+        <button type="button" class="mockup-btn" data-set-state="manual-content">직접 넣은 본문</button>
+        <button type="button" class="mockup-btn" data-set-state="ai-processing">AI 요약 중(다시 넣기 잠금)</button>
+      </div>
+      <div class="mockup-toolbar-row">
+        <span>투어 단계:</span>
+        <button type="button" class="mockup-btn" data-tour-step="1">1</button>
+        <button type="button" class="mockup-btn" data-tour-step="2">2</button>
+        <button type="button" class="mockup-btn" data-tour-step="3">3</button>
+        <button type="button" class="mockup-btn" data-tour-step="4">4</button>
+        <button type="button" class="mockup-btn" data-tour-step="5">5</button>
+        <button type="button" class="mockup-btn" data-tour-step="6">6</button>
+        <button type="button" class="mockup-btn" data-tour-step="7">7</button>
+        <button type="button" class="mockup-btn" data-tour-step="8">8</button>
+      </div>
+    </div>
+  </aside>
+
+  <script src="mockup.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      // 각 예시 제목에 맞는 정제 본문(허용 태그만 사용: p, h2, ul, blockquote, pre, code, a, strong)
+      var BODY_SSRF =
+        "<p>집 안 서버나 내부망과 같은 네트워크에서 외부 웹 페이지를 수집할 때는 단순한 URL 문자열 검사만으로 충분하지 않습니다. DNS 응답이 조회 시점과 실제 연결 시점 사이에 달라질 수 있기 때문입니다.</p>" +
+        "<h2>검증한 IP로만 연결하기</h2>" +
+        "<p>가장 확실한 원칙은 도메인 조회 단계에서 받은 모든 IP 주소를 검사하고, 통과한 주소 목록만 HTTP 클라이언트에 넘겨 실제 연결에 사용하는 것입니다. 하나라도 사설 대역이나 루프백이 섞여 있으면 요청 전체를 거절합니다.</p>" +
+        "<ul>" +
+        "<li>스킴은 <code>http</code>와 <code>https</code>, 포트는 80과 443만 허용합니다.</li>" +
+        "<li>리다이렉트는 자동 추적 대신 최대 3회까지 단계마다 주소를 다시 검사합니다.</li>" +
+        "<li>응답 본문은 압축 해제 후 5MB에서 끊어 과도한 메모리 사용을 막습니다.</li>" +
+        "</ul>" +
+        "<blockquote>외부 HTML 파서가 직접 네트워크 요청을 보내지 않도록 차단하고, 전용 HTTP 클라이언트 하나만 거치게 두면 검증 경로가 단순해집니다.</blockquote>" +
+        "<pre><code>// 검증된 IP 목록만 반환하는 커스텀 DNS 예시\nList&lt;InetAddress&gt; addresses = dnsLookup(hostname);\nfor (InetAddress addr : addresses) {\n    if (ipClassifier.isBlocked(addr)) {\n        throw new SsrfBlockedException(hostname);\n    }\n}\nreturn addresses;</code></pre>" +
+        '<p>세부 대역 분류 기준은 <a href="https://docs.example.com/specs/iana-special-purpose" target="_blank" rel="noopener noreferrer">IANA 특수 목적 주소 목록 안내</a>를 참고해 단위 테스트로 고정해 두는 편이 안전합니다.</p>';
+
+      var BODY_TOKEN_BUDGET =
+        "<p>로컬 CPU 환경에서 7~8B 양자화 모델로 긴 기술 글을 요약할 때는 컨텍스트 크기(<code>num_ctx</code>)와 응답 시간 사이의 균형을 먼저 잡아야 합니다. 입력이 길어질수록 프롬프트 평가 시간이 크게 늘어납니다.</p>" +
+        "<h2>입력·출력 예산 나누기</h2>" +
+        "<p><code>num_ctx</code>를 8192로 잡았다면 시스템 지시, 본문 입력, JSON 출력 상한(<code>num_predict</code>)이 모두 그 안에 들어가야 합니다. 한국어 기술 글은 영어보다 토큰 수가 더 많이 나오는 경향이 있어 문자 수 기준 상한을 보수적으로 정합니다.</p>" +
+        "<ul>" +
+        "<li>시작값으로 본문 앞 4,000자만 입력하고 실제 <code>prompt_eval_count</code>를 기록합니다.</li>" +
+        "<li>출력은 핵심 3줄과 키워드 3~5개로 고정하고 <code>num_predict</code>를 512로 제한합니다.</li>" +
+        "<li>본문이 잘렸다면 화면에 <strong>앞부분 기반 요약</strong>이라고 분명히 알려 오해를 막습니다.</li>" +
+        "</ul>" +
+        "<blockquote>전체 글을 억지로 한 번에 넣기보다, 입력 범위를 투명하게 밝히고 측정값을 바탕으로 길이를 조정하는 편이 예측 가능합니다.</blockquote>";
+
+      var BODY_STRUCTURED_OUTPUT =
+        "<p>로컬 LLM에 JSON Schema를 지정해 요약 결과를 받을 때도 가끔 스키마에 맞지 않는 출력이 나오거나 응답이 중간에 끊길 수 있습니다. 이때 모든 실패를 똑같이 무한 재시도하면 CPU만 소모됩니다.</p>" +
+        "<h2>형식 오류와 실행 오류 구분하기</h2>" +
+        "<p>네트워크 연결 끊김이나 모델 일시 오류는 잠시 뒤 다시 시도할 가치가 있지만, 같은 입력에서 반복해서 잘못된 JSON을 뱉는 문서는 빠르게 실패로 확정하는 편이 낫습니다.</p>" +
+        "<ul>" +
+        "<li>스키마 검증 실패는 1회만 재시도하고 다시 실패하면 최종 실패로 끝냅니다.</li>" +
+        "<li>요약이 실패해도 이미 저장된 본문과 대체 요약은 그대로 유지합니다.</li>" +
+        "<li>본문은 시스템 지시와 분리된 데이터 영역에 넣어 본문 속 지시를 따르지 않게 완화합니다.</li>" +
+        "</ul>";
+
+      var BODY_JSOUP_SAFELIST =
+        "<p>외부 웹 페이지에서 추출한 HTML을 그대로 화면에 넣으면 스크립트 삽입 위험이 생깁니다. 위험한 태그 몇 개만 지우는 블랙리스트 방식은 브라우저별 예외 구문을 모두 막기 어렵습니다.</p>" +
+        "<h2>허용 목록으로 본문 정제하기</h2>" +
+        "<p>Jsoup <code>Safelist</code>를 쓸 때는 문단, 제목, 목록, 인용, 코드, 링크, 강조처럼 읽기에 필요한 태그와 속성만 명시적으로 허용해야 합니다.</p>" +
+        "<ul>" +
+        "<li><code>onclick</code>, <code>onerror</code> 같은 이벤트 속성과 <code>style</code>, <code>src</code>, <code>srcdoc</code>는 제거합니다.</li>" +
+        "<li><code>href</code>는 <code>a</code> 태그에만 허용하고 <code>http</code>·<code>https</code> 스킴만 통과시킵니다.</li>" +
+        "<li>모든 외부 링크에 <code>rel=\"noopener noreferrer\"</code>를 붙이고, 요약 영역은 HTML이 아닌 일반 텍스트로만 렌더링합니다.</li>" +
+        "</ul>" +
+        "<pre><code>Safelist safelist = Safelist.none()\n    .addTags(\"p\", \"h2\", \"ul\", \"ol\", \"li\", \"blockquote\", \"pre\", \"code\", \"a\", \"strong\")\n    .addAttributes(\"a\", \"href\")\n    .addProtocols(\"a\", \"href\", \"http\", \"https\");</code></pre>";
+
+      var BODY_PARTIAL_UNIQUE =
+        "<p>글을 소프트 삭제(<code>deleted_at</code> 기록)하는 테이블에 일반 유니크 인덱스를 걸면, 삭제한 URL을 나중에 다시 저장할 때 중복 충돌이 납니다.</p>" +
+        "<h2>삭제되지 않은 행만 유일하게 보장하기</h2>" +
+        "<p>PostgreSQL의 부분 유니크 인덱스를 쓰면 <code>deleted_at IS NULL</code>인 행에 대해서만 사용자별 정규화 URL 중복을 막을 수 있습니다.</p>" +
+        "<pre><code>CREATE UNIQUE INDEX uq_articles_user_url_active\n    ON articles (user_id, normalized_url)\n    WHERE deleted_at IS NULL;</code></pre>" +
+        "<p>저장 시 <code>INSERT ... ON CONFLICT DO NOTHING</code>으로 먼저 시도하고, 충돌 시 기존 글을 돌려주며 일일 한도를 차감하지 않으면 동시 요청에서도 중복 글이 생기지 않습니다.</p>";
+
+      var BODY_SKIP_LOCKED =
+        "<p>작업 큐에서 여러 워커가 동시에 대기 작업을 가져갈 때 <strong>FOR UPDATE SKIP LOCKED</strong>를 쓰면 이미 다른 워커가 잡은 행을 건너뛰고 다음 작업을 바로 잠글 수 있습니다.</p>" +
+        "<h2>트랜잭션 밖 실행과 소유권 검증</h2>" +
+        "<p>외부 HTTP 요청이나 로컬 AI 추론처럼 수십 초 이상 걸리는 일은 반드시 DB 트랜잭션 밖에서 실행해야 합니다. 그렇지 않으면 DB 커넥션이 오래 묶이고 잠금이 풀리지 않습니다.</p>" +
+        "<p>실행이 끝난 뒤 결과를 반영할 때는 발급받은 <code>lock_token</code>이 여전히 유효한지 조건부 갱신으로 확인해, lease 만료 뒤 뒤늦게 끝난 이전 작업이 최신 결과를 덮어쓰지 못하게 막습니다.</p>";
+
+      var READ_SAMPLES = {
+        "ai-summary": {
+          title: "OkHttp 커스텀 Dns와 SocketFactory로 내부망 접근 차단하기",
+          source: "blog.example.com",
+          author: "백엔드 엔지니어링 노트",
+          savedAt: "2026-12-12",
+          url: "https://blog.example.com/posts/okhttp-dns-pinning",
+          isRead: false,
+          summaryBoxClass: "summary-box",
+          summaryType: "AI 요약",
+          summaryExtra: "",
+          summaryLines: [
+            "외부 URL 수집 시 DNS 조회 결과의 모든 IP를 검사하고 검증된 주소로만 연결해야 DNS 리바인딩을 막을 수 있습니다.",
+            "리다이렉트 단계마다 동일 검사를 반복하고, 연결 풀 재사용을 끄며 응답 크기를 5MB로 제한합니다.",
+            "HTML 파서가 직접 네트워크를 호출하지 못하도록 전용 HTTP 클라이언트 단일 경로를 유지합니다."
+          ],
+          tags: ["SSRF", "보안", "OkHttp", "DNS 검증", "네트워크"],
+          bodyHtml: BODY_SSRF
+        },
+        "ai-partial": {
+          title: "긴 기술 문서를 앞부분 기준으로 요약할 때 토큰 예산 계산하기",
+          source: "arch.example.com",
+          author: "로컬 AI 연구 기록",
+          savedAt: "2026-12-11",
+          url: "https://arch.example.com/posts/local-llm-token-budget",
+          isRead: false,
+          summaryBoxClass: "summary-box",
+          summaryType: "AI 요약",
+          summaryExtra: "앞부분 기반 요약",
+          summaryLines: [
+            "컨텍스트 크기(num_ctx) 안에 시스템 지시, 본문 앞부분 입력, 출력 상한이 모두 들어가도록 예산을 나눕니다.",
+            "본문이 입력 한도(4,000자)보다 길면 앞부분만 요약하고 화면에 앞부분 기반 요약임을 분명히 표시합니다.",
+            "실제 실행 뒤 프롬프트·출력 토큰 수를 기록해 모델 특성에 맞게 입력 길이를 조정합니다."
+          ],
+          tags: ["로컬 LLM", "토큰 예산", "요약 설계", "JSON Schema"],
+          summaryNote: "본문이 길어 앞부분을 입력으로 만든 요약입니다.",
+          bodyHtml: BODY_TOKEN_BUDGET
+        },
+        "ai-pending": {
+          title: "로컬 LLM 구조화 출력에서 스키마 검증 실패를 다루는 전략",
+          source: "notes.example.com",
+          author: "시스템 설계 아카이브",
+          savedAt: "2026-12-12",
+          url: "https://notes.example.com/posts/structured-output-retry",
+          isRead: false,
+          summaryBoxClass: "summary-box summary-box--muted",
+          summaryType: "메타 설명",
+          summaryExtra: "AI 요약 대기 중",
+          summaryText:
+            "로컬 언어 모델에 JSON Schema를 강제했을 때 발생하는 형식 오류를 분류하고, 불필요한 무한 재시도를 막기 위해 재시도 횟수를 제한하는 설계를 정리합니다.",
+          summaryNote: "AI 요약이 완료되기 전까지 원문의 메타 설명을 먼저 보여 줍니다.",
+          tags: [],
+          bodyHtml: BODY_STRUCTURED_OUTPUT
+        },
+        "manual-content": {
+          title: "로컬 LLM 구조화 출력에서 스키마 검증 실패를 다루는 전략",
+          source: "notes.example.com",
+          author: "",
+          savedAt: "2026-12-12",
+          url: "https://notes.example.com/posts/structured-output-retry",
+          isRead: false,
+          manualContent: true,
+          summaryBoxClass: "summary-box summary-box--muted",
+          summaryType: "본문 발췌",
+          summaryExtra: "AI 요약 대기 중",
+          summaryText:
+            "로컬 LLM에 JSON Schema를 지정해 요약 결과를 받을 때도 가끔 스키마에 맞지 않는 출력이 나오거나 응답이 중간에 끊길 수 있습니다.",
+          summaryNote: "직접 넣은 본문에서 앞부분을 발췌해 먼저 보여 줍니다.",
+          tags: [],
+          bodyHtml: BODY_STRUCTURED_OUTPUT
+        },
+        "ai-processing": {
+          title: "로컬 LLM 구조화 출력에서 스키마 검증 실패를 다루는 전략",
+          source: "notes.example.com",
+          author: "시스템 설계 아카이브",
+          savedAt: "2026-12-12",
+          url: "https://notes.example.com/posts/structured-output-retry",
+          isRead: false,
+          manualLocked: true,
+          summaryBoxClass: "summary-box summary-box--muted",
+          summaryType: "메타 설명",
+          summaryExtra: "AI 요약 중",
+          summaryText:
+            "로컬 언어 모델에 JSON Schema를 강제했을 때 발생하는 형식 오류를 분류하고, 불필요한 무한 재시도를 막기 위해 재시도 횟수를 제한하는 설계를 정리합니다.",
+          summaryNote: "AI 요약이 끝나면 이 자리에 핵심 3줄이 표시됩니다.",
+          tags: [],
+          bodyHtml: BODY_STRUCTURED_OUTPUT
+        },
+        "ai-failed": {
+          title: "Jsoup Safelist로 본문 HTML을 정제할 때 빠뜨리기 쉬운 속성들",
+          source: "sec.example.com",
+          author: "웹 보안 노트",
+          savedAt: "2026-12-10",
+          url: "https://sec.example.com/posts/jsoup-safelist-checklist",
+          isRead: false,
+          summaryBoxClass: "summary-box summary-box--warn",
+          summaryType: "본문 발췌",
+          summaryExtra: "AI 요약 실패",
+          summaryText:
+            "외부 HTML을 그대로 렌더링하면 이벤트 속성이나 javascript 스킴 링크를 통해 스크립트가 실행될 수 있습니다. 허용할 태그와 속성을 명시적으로 화이트리스트에 등록하고, 요약 영역은 HTML로 해석하지 않고 일반 텍스트로만 표시해야 합니다.",
+          summaryNote: "AI 요약에 실패해 본문 발췌를 유지하고 있습니다. 본문은 정상적으로 읽을 수 있습니다.",
+          tags: [],
+          bodyHtml: BODY_JSOUP_SAFELIST
+        },
+        "no-summary": {
+          title: "단문 메모: PostgreSQL 부분 유니크 인덱스로 소프트 삭제 중복 막기",
+          source: "snippets.example.com",
+          author: "데이터베이스 노트",
+          savedAt: "2026-12-10",
+          url: "https://snippets.example.com/posts/partial-unique-soft-delete",
+          isRead: true,
+          summaryBoxClass: "summary-box summary-box--muted",
+          summaryType: "요약 없음",
+          summaryExtra: "",
+          summaryText: "표시할 요약이 없습니다.",
+          tags: [],
+          bodyHtml: BODY_PARTIAL_UNIQUE
+        },
+        extracting: {
+          title: "https://eng.example.com/posts/dns-rebinding-defense",
+          source: "eng.example.com",
+          author: "",
+          savedAt: "2026-12-13",
+          url: "https://eng.example.com/posts/dns-rebinding-defense",
+          isRead: false,
+          hideSummaryBox: true,
+          tags: [],
+          bodyNoticeClass: "notice notice--info",
+          bodyNoticeBadge: "본문 수집 중",
+          bodyNoticeBadgeClass: "status-pill status-pill--active",
+          bodyNoticeTitle: "본문을 수집하고 있습니다",
+          bodyNoticeDesc: "수집이 끝나면 정제된 본문과 대체 요약이 먼저 표시되고, 이후 AI 요약이 차례로 채워집니다. 지금 바로 보려면 위 원문 링크를 열어 주세요."
+        },
+        "extract-failed": {
+          title: "https://app.example.com/reports/client-rendered-page",
+          source: "app.example.com",
+          author: "",
+          savedAt: "2026-12-09",
+          url: "https://app.example.com/reports/client-rendered-page",
+          isRead: true,
+          hideSummaryBox: true,
+          tags: [],
+          bodyNoticeClass: "notice notice--error",
+          bodyNoticeBadge: "수집 실패",
+          bodyNoticeBadgeClass: "status-pill status-pill--error",
+          bodyNoticeTitle: "본문을 수집하지 못했습니다",
+          bodyNoticeDesc: "정적 HTML에서 본문을 찾을 수 없거나 페이지 응답을 읽지 못해 본문과 요약을 만들 수 없습니다. 위 원문 링크에서 직접 확인할 수 있습니다.",
+          allowManualContent: true
+        },
+        "no-author": {
+          title: "PostgreSQL SKIP LOCKED로 작업 큐를 안전하게 소비하는 방법",
+          source: "blog.example.com",
+          author: "",
+          savedAt: "2026-12-12",
+          url: "https://blog.example.com/posts/postgres-skip-locked",
+          isRead: true,
+          summaryBoxClass: "summary-box",
+          summaryType: "AI 요약",
+          summaryExtra: "",
+          summaryLines: [
+            "FOR UPDATE SKIP LOCKED를 쓰면 여러 워커가 대기 작업을 겹치지 않고 안전하게 가져올 수 있습니다.",
+            "외부 요청과 AI 추론은 DB 트랜잭션 밖에서 실행하고, 완료 시 lock_token으로 결과 소유권을 검증합니다.",
+            "lease 만료 복구와 최대 시도 횟수를 함께 두면 서버가 갑자기 종료되어도 작업이 유실되지 않습니다."
+          ],
+          tags: ["PostgreSQL", "작업 큐", "동시성", "fencing"],
+          bodyHtml: BODY_SKIP_LOCKED
+        }
+      };
+
+      // 예시별 읽음 상태를 유지해 체크 조작이 반영되게 한다(열기만으로는 자동 변경 안 함).
+      var readStateBySample = {};
+      var sampleKeys = Object.keys(READ_SAMPLES);
+      for (var k = 0; k < sampleKeys.length; k++) {
+        readStateBySample[sampleKeys[k]] = READ_SAMPLES[sampleKeys[k]].isRead;
+      }
+
+      var titleEl = document.getElementById("article-title");
+      var metaEl = document.getElementById("article-meta");
+      var originLinkEl = document.getElementById("article-origin-link");
+      var summaryBoxEl = document.getElementById("summary-box");
+      var summaryBadgesEl = document.getElementById("summary-badges");
+      var summaryContentEl = document.getElementById("summary-content");
+      var bodyEl = document.getElementById("article-body");
+
+      var readToggleBtn = document.getElementById("read-toggle-btn");
+      var readToggleBox = document.getElementById("read-toggle-box");
+      var readToggleLabel = document.getElementById("read-toggle-label");
+      var readStatusDemo = document.getElementById("read-status-demo");
+
+      var deleteOpenBtn = document.getElementById("delete-open-btn");
+      var deleteConfirmBox = document.getElementById("delete-confirm-box");
+      var deleteConfirmBtn = document.getElementById("delete-confirm-btn");
+      var deleteCancelBtn = document.getElementById("delete-cancel-btn");
+      var deleteDoneNotice = document.getElementById("delete-done-notice");
+
+      var manualReopenRow = document.getElementById("manual-reopen-row");
+      var manualReopenBtn = document.getElementById("manual-reopen-btn");
+      var manualBox = document.getElementById("manual-content-box");
+      var manualLimitNote = document.getElementById("manual-content-limit-note");
+      var manualInput = document.getElementById("manual-content-input");
+      var manualError = document.getElementById("manual-content-error");
+      var manualSaveBtn = document.getElementById("manual-save-btn");
+      var manualCancelBtn = document.getElementById("manual-cancel-btn");
+      var manualFormatNote = document.getElementById("manual-format-note");
+      var manualOpener = null; // 입력 상자를 연 버튼(닫을 때 포커스를 돌려준다)
+      var pastedHtml = null; // 빈 칸에 한 번 붙여넣은 서식(HTML). 화면에 넣지 않고 서버로만 보낸다
+      var MAX_HTML_LENGTH = 1000000; // 넘으면 서식을 버리고 텍스트로 저장
+
+      // 본문 직접 넣기 상자를 연다. 이미 본문이 있는 글이면 한도 안내를 함께 보인다(Task 111)
+      function openManualBox(opener, hasContent) {
+        manualOpener = opener;
+        manualLimitNote.hidden = !hasContent;
+        manualError.hidden = true;
+        manualInput.removeAttribute("aria-invalid");
+        manualBox.hidden = false;
+        pastedHtml = null;
+        manualFormatNote.textContent = "일반 텍스트로 저장합니다.";
+        manualInput.focus();
+      }
+
+      // 본문 직접 넣기 상자를 닫고 연 버튼으로 포커스를 돌려준다
+      function closeManualBox() {
+        manualBox.hidden = true;
+        if (manualOpener) manualOpener.focus();
+      }
+
+      // 읽기 화면 상단의 읽음 표시(소유자 버튼 / 데모 읽기 전용 글자)를 갱신한다.
+      function updateReadToggleButton(state) {
+        var sample = READ_SAMPLES[state] || READ_SAMPLES["ai-summary"];
+        var isRead = Boolean(readStateBySample[state]);
+        var labelText = isRead ? "읽음" : "안 읽음";
+
+        readToggleBtn.setAttribute("aria-pressed", isRead ? "true" : "false");
+        readToggleBtn.setAttribute("aria-label", sample.title + " — " + labelText);
+        readToggleBox.textContent = isRead ? "✓" : "";
+        readToggleLabel.textContent = labelText;
+        readStatusDemo.textContent = labelText;
+      }
+
+      // 읽기 화면 예시 데이터를 DOM에 반영한다(요약은 textContent로만 렌더링).
+      var tour = null;
+      var controller = null;
+
+      function renderRead(state, role, step, sub) {
+        var isTour = state === "tour" && role === "demo";
+        var sampleKey = isTour ? "ai-summary" : state;
+        var sample = READ_SAMPLES[sampleKey] || READ_SAMPLES["ai-summary"];
+        var isDemo = role === "demo";
+
+        updateReadToggleButton(sampleKey);
+
+        // 1. 제목, 출처, 작성자(있을 때만), 저장일, 원문 링크를 채운다.
+        titleEl.textContent = sample.title;
+
+        metaEl.innerHTML = "";
+        var metaParts = [sample.source];
+        if (sample.author) {
+          metaParts.push("작성: " + sample.author);
+        }
+        metaParts.push("저장: " + sample.savedAt);
+
+        for (var i = 0; i < metaParts.length; i++) {
+          var span = document.createElement("span");
+          span.textContent = metaParts[i];
+          metaEl.appendChild(span);
+        }
+
+        originLinkEl.href = sample.url;
+        originLinkEl.textContent = sample.url;
+
+        // 2. 요약 상자를 일반 텍스트로만 렌더링한다(수집 중·실패는 단일 안내 상자로 합쳐 숨김).
+        if (sample.hideSummaryBox) {
+          summaryBoxEl.hidden = true;
+        } else {
+          summaryBoxEl.hidden = false;
+          summaryBoxEl.className = sample.summaryBoxClass;
+          summaryBadgesEl.innerHTML = "";
+
+          var typeTag = document.createElement("span");
+          typeTag.textContent = sample.summaryType;
+          summaryBadgesEl.appendChild(typeTag);
+
+          if (sample.summaryExtra) {
+            var extraPill = document.createElement("span");
+            var pillTone =
+              sample.summaryExtra.indexOf("실패") !== -1
+                ? "status-pill status-pill--error"
+                : sample.summaryExtra.indexOf("대기") !== -1 || sample.summaryExtra.indexOf("앞부분") !== -1
+                  ? "status-pill status-pill--warn"
+                  : "status-pill status-pill--active";
+            extraPill.className = pillTone;
+            extraPill.textContent = sample.summaryExtra;
+            summaryBadgesEl.appendChild(extraPill);
+          }
+
+          summaryContentEl.innerHTML = "";
+          if (sample.summaryLines && sample.summaryLines.length > 0) {
+            var ul = document.createElement("ul");
+            ul.className = "summary-list";
+            for (var j = 0; j < sample.summaryLines.length; j++) {
+              var li = document.createElement("li");
+              li.textContent = sample.summaryLines[j];
+              ul.appendChild(li);
+            }
+            summaryContentEl.appendChild(ul);
+          } else if (sample.summaryText) {
+            var p = document.createElement("p");
+            p.className = "summary-text";
+            p.textContent = sample.summaryText;
+            summaryContentEl.appendChild(p);
+          }
+
+          // AI 요약이 끝난 글에만 AI 태그 전체를 클릭 가능한 링크로 보여 준다.
+          if (sample.tags && sample.tags.length > 0) {
+            var kwDiv = document.createElement("div");
+            kwDiv.className = "summary-keywords";
+
+            var kwLabel = document.createElement("span");
+            kwLabel.className = "summary-keywords-label";
+            kwLabel.textContent = "AI 태그";
+            kwDiv.appendChild(kwLabel);
+
+            for (var t = 0; t < sample.tags.length; t++) {
+              var tagText = sample.tags[t];
+              var tagLink = document.createElement("a");
+              tagLink.className = "tag-chip";
+              var tagHref = window.LaterboxMockup.appendRole(
+                "list.html?tag=" + encodeURIComponent(tagText),
+                role
+              );
+              tagLink.href = tagHref;
+              tagLink.textContent = "#" + tagText;
+              kwDiv.appendChild(tagLink);
+            }
+
+            summaryContentEl.appendChild(kwDiv);
+          }
+
+          if (sample.summaryNote) {
+            var noteP = document.createElement("p");
+            noteP.className = "summary-note";
+            noteP.textContent = sample.summaryNote;
+            summaryContentEl.appendChild(noteP);
+          }
+        }
+
+        // 3. 본문 또는 수집 중·실패 단일 안내 상자를 표시한다.
+        if (sample.bodyHtml) {
+          bodyEl.innerHTML = sample.bodyHtml;
+        } else {
+          bodyEl.innerHTML = "";
+          var notice = document.createElement("div");
+          notice.className = sample.bodyNoticeClass || "notice";
+
+          var noticeHead = document.createElement("div");
+          noticeHead.className = "notice-head";
+          if (sample.bodyNoticeBadge) {
+            var badge = document.createElement("span");
+            badge.className = sample.bodyNoticeBadgeClass || "status-pill status-pill--active";
+            badge.textContent = sample.bodyNoticeBadge;
+            noticeHead.appendChild(badge);
+          }
+          var strong = document.createElement("strong");
+          strong.textContent = sample.bodyNoticeTitle;
+          noticeHead.appendChild(strong);
+          notice.appendChild(noticeHead);
+
+          var nDesc = document.createElement("p");
+          nDesc.textContent = sample.bodyNoticeDesc;
+          notice.appendChild(nDesc);
+
+          // 수집 실패 글은 관리자·회원에게 본문 직접 넣기 버튼을 보인다(Task 111)
+          if (sample.allowManualContent && !isDemo) {
+            var actions = document.createElement("div");
+            actions.className = "notice-actions";
+            var manualBtn = document.createElement("button");
+            manualBtn.type = "button";
+            manualBtn.className = "btn btn-primary";
+            manualBtn.textContent = "본문 직접 넣기";
+            manualBtn.addEventListener("click", function () {
+              openManualBox(manualBtn, false);
+            });
+            actions.appendChild(manualBtn);
+            notice.appendChild(actions);
+          }
+          bodyEl.appendChild(notice);
+        }
+
+        // 3-1. 직접 넣은 본문이면 메타 줄에 표시하고, 수집이 끝난 글에는 다시 넣기 링크를 보인다
+        if (sample.manualContent) {
+          var manualTag = document.createElement("span");
+          manualTag.textContent = "직접 넣은 본문";
+          metaEl.appendChild(manualTag);
+        }
+        manualReopenRow.hidden = !(sample.bodyHtml && !isDemo);
+        manualBox.hidden = true;
+
+        // 3-2. AI가 요약하는 중인 글은 다시 넣기를 잠근다(서버도 409로 막는다). 대기 중이면 잠그지 않는다
+        var locked = Boolean(sample.manualLocked);
+        manualReopenBtn.disabled = locked;
+        // 비활성 버튼에는 마우스 안내가 뜨지 않는 브라우저가 있어 감싼 줄에도 같은 안내를 건다
+        manualReopenRow.title = locked ? "해당 글은 AI가 작업 중에 있어 수정이 불가능합니다." : "";
+        document.getElementById("manual-lock-note").hidden = !locked;
+
+        // 4. 데모 모드로 바뀌면 열려 있던 삭제 확인 상자를 닫는다.
+        if (isDemo) {
+          deleteConfirmBox.hidden = true;
+          deleteDoneNotice.hidden = true;
+        }
+
+        // 5. 투어 모드(7~8단계) 처리
+        if (isTour && tour) {
+          if (step === 7) {
+            if (window.innerWidth <= 600 && summaryBoxEl) {
+              window.scrollTo(0, Math.max(0, summaryBoxEl.offsetTop - 16));
+            } else {
+              window.scrollTo(0, 0);
+            }
+          }
+          tour.show(step || 7, sub);
+        } else if (tour) {
+          tour.hide();
+        }
+      }
+
+      tour = window.LaterboxMockup.createTour({
+        page: "read",
+        getTargetRect: function (targetKey) {
+          if (targetKey === "summary-box") {
+            return summaryBoxEl ? summaryBoxEl.getBoundingClientRect() : null;
+          }
+          return null;
+        },
+        onGoStep: function (stepNum, sub) {
+          controller.setTourStep(stepNum, sub);
+        },
+        onClose: function () {
+          controller.setState("ai-summary");
+        }
+      });
+
+      controller = window.LaterboxMockup.init({
+        defaultState: "ai-summary",
+        defaultRole: "owner",
+        defaultTourStep: 7,
+        validStates: [
+          "ai-summary",
+          "ai-partial",
+          "ai-pending",
+          "ai-failed",
+          "no-summary",
+          "extracting",
+          "extract-failed",
+          "no-author",
+          "manual-content",
+          "ai-processing",
+          "tour"
+        ],
+        includeRole: true,
+        onRender: renderRead
+      });
+
+      // 읽음 토글 버튼 클릭 처리(소유자 모드에서만 변경)
+      readToggleBtn.addEventListener("click", function () {
+        if (controller.getRole() === "demo") return;
+        var st = controller.getState();
+        readStateBySample[st] = !readStateBySample[st];
+        updateReadToggleButton(st);
+      });
+
+      // 삭제 확인 상자 열기/닫기(키보드 접근성 포함)
+      deleteOpenBtn.addEventListener("click", function () {
+        deleteDoneNotice.hidden = true;
+        deleteConfirmBox.hidden = false;
+        deleteCancelBtn.focus();
+      });
+
+      deleteCancelBtn.addEventListener("click", function () {
+        deleteConfirmBox.hidden = true;
+        deleteOpenBtn.focus();
+      });
+
+      deleteConfirmBtn.addEventListener("click", function () {
+        deleteConfirmBox.hidden = true;
+        deleteDoneNotice.hidden = false;
+      });
+
+      // 본문 다시 넣기 링크, 저장, 취소 처리(시안이라 저장은 빈 값 검사만 한다)
+      manualReopenBtn.addEventListener("click", function () {
+        openManualBox(manualReopenBtn, true);
+      });
+
+      manualCancelBtn.addEventListener("click", closeManualBox);
+
+      // 1. 빈 칸에 붙여넣을 때만 서식(HTML)을 보관한다. 입력 칸에는 브라우저가 텍스트만 넣는다
+      manualInput.addEventListener("paste", function (event) {
+        var html = event.clipboardData ? event.clipboardData.getData("text/html") : "";
+        var wasEmpty = manualInput.value === "" ||
+          (manualInput.selectionStart === 0 && manualInput.selectionEnd === manualInput.value.length);
+        if (wasEmpty && html && html.length <= MAX_HTML_LENGTH) {
+          pastedHtml = html;
+          manualFormatNote.textContent = "서식을 포함해 저장합니다.";
+        } else {
+          pastedHtml = null;
+          manualFormatNote.textContent = "일반 텍스트로 저장합니다.";
+        }
+        // 2. 붙여넣기로 생기는 input 이벤트가 방금 보관한 서식을 지우지 않게 한 번 건너뛴다
+        skipNextInput = true;
+      });
+
+      // 3. 붙여넣은 뒤 한 글자라도 고치면 서식을 버린다(고친 내용이 무시되지 않게)
+      var skipNextInput = false;
+      manualInput.addEventListener("input", function () {
+        if (skipNextInput) {
+          skipNextInput = false;
+          return;
+        }
+        if (pastedHtml !== null) {
+          pastedHtml = null;
+          manualFormatNote.textContent = "일반 텍스트로 저장합니다.";
+        }
+      });
+
+      manualSaveBtn.addEventListener("click", function () {
+        if (manualInput.value.trim() === "") {
+          manualError.hidden = false;
+          manualInput.setAttribute("aria-invalid", "true");
+          manualInput.focus();
+          return;
+        }
+        closeManualBox();
+      });
+
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && !manualBox.hidden) {
+          closeManualBox();
+          return;
+        }
+        if (event.key === "Escape" && !deleteConfirmBox.hidden) {
+          deleteConfirmBox.hidden = true;
+          deleteOpenBtn.focus();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

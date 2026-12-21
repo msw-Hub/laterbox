@@ -1,6 +1,9 @@
-﻿# 비밀 값·키 (security.md)
+# 비밀 값·키 (security.md)
 .env
 .env.*
+*.env
+.envrc
+# 이름만 적는 예시 파일은 올린다
 !.env.example
 *.key
 *.pem
@@ -19,8 +22,18 @@ out/
 node_modules/
 dist/
 
+# 생성물 (infra/scripts/roadmap-view.ps1이 만든다), 브라우저 확인 도구 산출물
+docs/roadmap.html
+.playwright-mcp/
+
 # IDE·개인 설정
 .idea/
 *.iml
 .vscode/
 .claude/settings.local.json
+
+# 인수인계 메모: 로컬 전용, 커밋하지 않는다 (AGENTS.md 6절, 2026-12-12 결정)
+docs/HANDOFF.md
+
+# 크롬 확장의 실제 사이트 주소: 로컬 전용, 커밋하지 않는다 (Task 108, infra/.env와 같은 방식)
+extension/config.js

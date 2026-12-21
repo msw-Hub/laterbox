@@ -1,0 +1,43 @@
+# Task 012: Ollama 모델 후보 속도 측정용 Compose (0단계 실험용, 운영 compose 아님)
+# 근거: PRD IC-03(호스트 포트 미공개, named volume), 6.3. 이 파일은 측정이 끝나면 지워도 된다.
+# 실행 위치: 노트북 서버 (사용자 허락 후). 개발 PC에서는 `docker compose config` 문법 검사만 한다.
+name: ollama-stage0
+
+services:
+  ollama:
+    # 고정 태그(latest 금지, versions.md). 0.40.21은 2026-12-11 기준 최신 정식 릴리스 (출처: https://github.com/ollama/ollama/releases , Docker Hub ollama/ollama 태그 0.40.21 존재 확인)
+    image: ollama/ollama:0.40.21
+    container_name: ollama-stage0
+    # ports: 를 두지 않는다. 호스트 포트를 공개하지 않고 같은 Docker 네트워크에서만 접근한다 (IC-03)
+    restart: "no"
+    environment:
+      # 컨테이너 안에서 모든 인터페이스로 listen. 포트 매핑이 없으므로 호스트에는 노출되지 않는다
+      OLLAMA_HOST: "0.0.0.0:11434"
+      # 순차 요청 1개 (IC-03 확정값)
+      OLLAMA_NUM_PARALLEL: "1"
+      # 모델을 메모리에 유지하는 시간. 수치는 PRD에 없음: 측정용 임시값 (공식 기본값은 5m)
+      OLLAMA_KEEP_ALIVE: "10m"
+    # 아래 두 값도 PRD에 수치가 없다: 측정용 임시값. 노트북 WSL2 메모리 상한은 기본 16GB
+    # 환경 변수로 덮어쓸 수 있다 (예: $env:OLLAMA_MEM_LIMIT = "12g")
+    mem_limit: ${OLLAMA_MEM_LIMIT:-10g}
+    cpus: ${OLLAMA_CPUS:-6}
+    volumes:
+      # 모델 경로는 Windows 폴더 바인드 마운트가 아니라 named volume (바인드 마운트는 로딩이 매우 느리다, IC-03)
+      - ollama_models:/root/.ollama
+    healthcheck:
+      # 이미지 안의 ollama CLI가 서버에 연결되는지 확인 (CLI 존재는 `docker exec ... ollama pull` 안내와 같은 전제)
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    networks:
+      - default
+
+volumes:
+  ollama_models:
+
+networks:
+  default:
+    # bench.ps1이 일회용 curl 컨테이너를 붙일 수 있도록 네트워크 이름을 고정한다
+    name: ollama-stage0-net
