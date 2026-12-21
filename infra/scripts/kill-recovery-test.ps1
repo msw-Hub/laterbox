@@ -8,7 +8,7 @@
   시나리오 A: 한 번 죽인 뒤 다시 켜면 복구되어 완료된다
   시나리오 B: 처리 중 강제 종료를 4번 되풀이하면 4회째 복구에서 FAILED로 멈춘다
 재시도 간격(1분 → 10분 → 1시간)은 기다리지 않고 DB에서 재시도 시각을 지금으로 당긴다. 점유 시간 만료와 복구는 실제로 기다린다.
-infra/.env(DB 계정, 관리자 계정)가 있어야 한다. 끝나면 -Cleanup으로 이 확인 전용 프로젝트(laterbox-killtest)의 컨테이너와 볼륨만 지운다. 중간에 실패해도 지운다.
+infra/.env(DB 계정, 관리자 계정)가 있어야 한다. 기본 프로젝트(laterbox)가 떠 있거나 그 네트워크가 남아 있으면 고정 서브넷(public·admin 연결망)이 겹쳐 네트워크를 만들지 못하므로, 먼저 docker compose -f infra/docker-compose.yml down으로 내린다(Task 081). 끝나면 -Cleanup으로 이 확인 전용 프로젝트(laterbox-killtest)의 컨테이너와 볼륨만 지운다. 중간에 실패해도 지운다.
 
 .EXAMPLE
 .\infra\scripts\kill-recovery-test.ps1 -Cleanup

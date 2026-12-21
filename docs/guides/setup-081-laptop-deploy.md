@@ -9,15 +9,15 @@
 
 ## 0. 노트북에서 Claude Code로 진행할 때
 
-- 언제: 2절에서 `main`을 받은 뒤, 저장소 폴더(`C:\laterbox`)에서 켠다. 그 전 준비(Git 설치, AI 모델 미리 받기)는 Claude 없이 한다.
+- 언제: 1절(전원·Docker)과 2절(`main` 받기)을 Claude 없이 마친 뒤, 저장소 폴더(`C:\laterbox`)에서 켠다. 6절의 모델 받기는 오래 걸리므로 그보다 먼저 Claude 밖에서 따로 해 둘 수 있다(6절 "미리 받아 두기").
 - 노트북 Claude는 저장소의 `AGENTS.md`·`CLAUDE.md`와 이 문서를 읽고 따라간다. 개발 PC의 로컬 메모(`docs/HANDOFF.md` 등)는 노트북에 없으므로 필요한 것은 모두 이 문서에 있다.
 - 노트북 Claude는 **리더가 아니라 실행 담당**이다. 결과는 12절 항목대로 정리해 개발자에게 넘기고, 개발 PC의 리더 세션이 DEVLOG·진행표에 옮긴다.
 - 첫 지시(그대로 붙여 넣는다):
 
   ```text
   너는 laterbox 노트북 서버의 실행 담당이다. 리더는 개발 PC의 Claude Code 세션이고, 너는 리더가 아니다.
-  docs/guides/setup-081-laptop-deploy.md를 1절부터 순서대로 따라 Task 081 배포와 확인을 진행해라. 단계마다 무엇을 할지 말하고 내 허락을 받은 뒤 명령을 실행해라.
-  지킬 것: 코드·설정 파일을 고치지 않는다(IC-11, 막히면 멈추고 증상만 정리한다). infra/.env는 읽거나 출력하지 않는다(내가 직접 쓴다). 토큰·비밀번호·공개 도메인·tailnet 전체 주소·IP를 출력에 옮기지 않는다. 커밋·푸시하지 않는다.
+  docs/guides/setup-081-laptop-deploy.md를 읽고, 1~2절 준비가 끝났는지 확인한 뒤 3절부터 순서대로 Task 081 배포와 확인을 진행해라. 단계마다 무엇을 할지 말하고 내 허락을 받은 뒤 명령을 실행해라.
+  지킬 것: 코드·설정·문서 어떤 파일도 만들거나 고치지 않는다(docs/HANDOFF.md·PENDING-DOCS.md·DEVLOG.md 포함, IC-11. 막히면 멈추고 증상만 정리한다). infra/.env는 읽거나 출력하지 않는다(내가 직접 쓴다). 토큰·비밀번호·공개 도메인·tailnet 전체 주소·IP를 출력에 옮기지 않는다. 커밋·푸시하지 않는다.
   끝나면 12절 항목대로 결과를 정리해 docs 밖 임시 파일이 아니라 대화로 보여 줘라.
   ```
 
@@ -139,18 +139,28 @@ notepad infra\.env
    docker compose -f infra/docker-compose.yml --profile server logs --tail 30 cloudflared tailscale admin-relay api
    ```
    - cloudflared: 연결 등록 문구, tailscale: 로그인 성공, admin-relay: `[emerg]`나 `unknown directive "stream"`이 없어야 한다.
-   - `unknown directive "stream"`이 나오면 이미지에 stream 모듈이 없는 것이다. 멈추고 개발자에게 알린다(대안은 http 프록시, 보고 참고).
+   - `unknown directive "stream"`이 나오면 이미지에 stream 모듈이 없는 것이다. 멈추고 개발자에게 알린다(대안은 nginx `http` 프록시로 바꾸고 `Host` 헤더를 유지하는 것이며, 개발 PC에서 고쳐 다시 배포한다).
 
 ## 6. Ollama 모델 받기 (노트북)
 
-본 서비스는 새 Compose 프로젝트(`laterbox`)라 모델 볼륨이 새로 생겼다. 모델이 비어 있다. 기본 모델 이름은 `OLLAMA_MODEL`의 기본값 `gemma4:e4b`다(`.env`에서 바꿨다면 그 값).
+본 서비스는 새 Compose 프로젝트(`laterbox`)라 모델 볼륨(`laterbox_ollama-models`)이 새로 생긴다. 0단계에서 받은 모델은 다른 볼륨에 있어 쓰이지 않는다. 아래 "미리 받아 두기"를 했다면 `ollama list`로 확인만 한다. 기본 모델 이름은 `OLLAMA_MODEL`의 기본값 `gemma4:e4b`다(`.env`에서 바꿨다면 그 값).
 
 ```powershell
 docker compose -f infra/docker-compose.yml exec ollama ollama pull gemma4:e4b
 docker compose -f infra/docker-compose.yml exec ollama ollama list   # gemma4:e4b가 보이면 된다
 ```
 
-- 용량이 커서 시간이 걸린다. 0단계에서 받은 모델은 다른 볼륨에 있어 쓰이지 않는다.
+- 용량이 커서 시간이 걸린다.
+
+**미리 받아 두기(배포 전, Claude 없이, 저장소 없이도 된다)**: 본 서비스가 쓸 이름 그대로 볼륨을 먼저 만들고 받아 둔다. 기동 때 Compose가 "Compose가 만든 볼륨이 아니다"라는 경고를 낼 수 있으나 그대로 쓴다(미확인).
+
+```powershell
+docker volume create laterbox_ollama-models
+docker run -d --name ollama-prefetch -v laterbox_ollama-models:/root/.ollama ollama/ollama:0.40.21
+docker exec ollama-prefetch ollama pull gemma4:e4b
+docker exec ollama-prefetch ollama list
+docker rm -f ollama-prefetch
+```
 
 ## 7. 확인 (완료 기준)
 
@@ -229,18 +239,18 @@ Invoke-RestMethod "$admin/internal/jobs/status" -WebSession $s
 |---|---|
 | 공개 도메인이 502·1033 | `cloudflared` 로그, 4절의 Service가 `http://api:8080`인지, `TUNNEL_TOKEN`(`CLOUDFLARE_TUNNEL_TOKEN`)이 비어 있지 않은지 |
 | cloudflared가 바로 종료 | `.env`의 토큰이 비어 있거나 틀림 |
-| Machines에 기기가 안 생김 | `TS_AUTHKEY` 값·만료, `docker compose logs tailscale` |
-| 관리 주소는 열리는데 오류 | `admin-relay`와 `api`가 Up인지. `docker compose logs admin-relay` |
+| Machines에 기기가 안 생김 | `TS_AUTHKEY` 값·만료, `docker compose -f infra/docker-compose.yml --profile server logs tailscale` |
+| 관리 주소는 열리는데 오류 | `admin-relay`와 `api`가 Up인지. `docker compose -f infra/docker-compose.yml --profile server logs admin-relay` |
 | 관리 주소 로그인에서 403 | `ADMIN_ALLOWED_ORIGINS`가 실제 주소와 같은지(5절 3번) |
-| `api`가 계속 재시작 | `docker compose logs api`. `DB_*`·관리자 변수 확인 |
+| `api`가 계속 재시작 | `docker compose -f infra/docker-compose.yml logs api`. `DB_*`·관리자 변수 확인 |
 | 네트워크 생성 오류(주소 겹침) | `172.30.10.0/24`·`172.30.20.0/24`가 이미 쓰이는지 `docker network ls`·`docker network inspect`로 확인. 겹치면 개발 PC에서 `docker-compose.yml`의 subnet과 짝이 되는 값(`TRUSTED_PROXIES` 또는 `ADMIN_PORT_ADDRESS`)을 함께 바꾼다 | <!-- secret-scan:allow Docker 내부 주소 -->
 
 ## 11. 접속자 IP 확인 (로그인 실패 제한, Task 025·101)
 
 - 준비: 네트워크가 다른 기기 2대(예: 휴대폰 LTE와 집 Wi-Fi PC). 같은 집 Wi-Fi의 기기들은 밖에서 보면 같은 공인 IP라 함께 계산되는 것이 정상이다.
-- 방법 A(빠름): 두 기기에서 각각 없는 아이디로 로그인을 한 번씩 틀린 뒤, 노트북에서 기록된 키를 본다. 두 줄이 서로 다른 IP이고 `172.30.10.2`가 아니면 된다(값은 DEVLOG에 적지 않는다). <!-- secret-scan:allow Docker 내부 주소 -->
+- 방법 A(빠름): 두 기기에서 각각 없는 아이디로 로그인을 한 번씩 틀린 뒤, 노트북에서 기록된 IP의 **개수만** 본다(실제 IP는 출력하지 않는다). `LOGIN_IP`의 `ip_count`가 2이고 `has_proxy_ip`가 `f`면 된다. DB 계정은 컨테이너 안의 값을 쓰므로 `.env`를 읽지 않는다. <!-- secret-scan:allow Docker 내부 주소 -->
   ```powershell
-  docker compose -f infra/docker-compose.yml exec db psql -U <DB_USERNAME> -d laterbox -c "select limit_type, limit_key from request_limits where limit_type <> 'LOGIN_ACCOUNT' order by 1;"
+  "select limit_type, count(distinct limit_key) as ip_count, bool_or(limit_key = '172.30.10.2') as has_proxy_ip from request_limits where limit_type <> 'LOGIN_ACCOUNT' group by 1;" | docker compose -f infra/docker-compose.yml exec -T db sh -c 'psql -U "$POSTGRES_USER" -d laterbox'  # secret-scan:allow Docker 내부 주소
   ```
 - 방법 B(가입 제한 Task 101 확인 겸용): 한쪽 네트워크에서 가입 신청을 6번 해 6번째가 막히는지, 다른 네트워크에서는 막히지 않는지 본다. 만든 시험 계정은 관리자 화면에서 정리한다. 계정당 제한(5회)이 IP 제한(20회)보다 먼저 걸리므로 로그인 실패 몇 번으로는 IP 제한을 판별할 수 없다.
 - 모든 외부 요청이 하나의 IP(`172.30.10.2`)로 계산되면 `CF-Connecting-IP`를 못 읽는 것이다. 개발자에게 알린다. 이 확인은 노트북에서 실제로 해 본 적이 없다(미확인). <!-- secret-scan:allow Docker 내부 주소 -->
