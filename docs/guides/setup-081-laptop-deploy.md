@@ -86,7 +86,7 @@ notepad infra\.env
 | `DB_USERNAME`, `DB_PASSWORD` | 직접 정한다. 비밀번호는 길고 무작위로 |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_NAME` | 관리자 계정. 처음 기동할 때만 만들고, 이미 있으면 바꾸지 않는다 |
 | `ALLOWED_ORIGINS` | `https://우리도메인` (공개 도메인 주소 그대로, 끝에 `/` 없이) |
-| `ADMIN_ALLOWED_ORIGINS` | `https://<Tailscale 기기 이름>.<tailnet 이름>.ts.net` (5절에서 기기 이름을 확인한 뒤 채우거나 고친다) |
+| `ADMIN_ALLOWED_ORIGINS` | `https://<Tailscale 기기 이름>.<tailnet 이름>.ts.net` (5절에서 기기 이름을 확인한 뒤 채우거나 고친다). `=` 바로 뒤에 `https://`, 끝에 `/` 없이, 앞뒤 공백·따옴표·변수 이름 중복 없이. 글자 하나만 달라도 관리 로그인이 403이 된다(10절) |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Cloudflare 대시보드 > Zero Trust > Networks > Tunnels > 0단계에서 만든 터널 > 커넥터 설치 화면의 토큰(`setup-008` 참고) |
 | `TS_AUTHKEY` | Tailscale 관리 콘솔 > Settings > Keys > Generate auth key(Reusable 켬, Ephemeral 끔, `setup-009` 3절). 0단계 `.env`의 키가 아직 유효하면 같은 값을 써도 된다 |
 | `TS_HOSTNAME` | 비워 두면 `laterbox-server` |
@@ -152,7 +152,7 @@ docker compose -f infra/docker-compose.yml exec ollama ollama list   # gemma4:e4
 
 - 용량이 커서 시간이 걸린다.
 
-**미리 받아 두기(배포 전, Claude 없이, 저장소 없이도 된다)**: 본 서비스가 쓸 이름 그대로 볼륨을 먼저 만들고 받아 둔다. 기동 때 Compose가 "Compose가 만든 볼륨이 아니다"라는 경고를 낼 수 있으나 그대로 쓴다(미확인).
+**미리 받아 두기(배포 전, Claude 없이, 저장소 없이도 된다)**: 본 서비스가 쓸 이름 그대로 볼륨을 먼저 만들고 받아 둔다. 기동 때 Compose가 "Compose가 만든 볼륨이 아니다"라는 경고를 내지만 그대로 쓰인다(2026-12-22 노트북에서 확인).
 
 ```powershell
 docker volume create laterbox_ollama-models
@@ -173,7 +173,7 @@ docker rm -f ollama-prefetch
 | 5 | tailnet 기기에서 Tailscale 끔 | 같은 주소 | 열리지 않음 |
 | 6 | tailnet 기기 | 관리자 로그인 후 수동 요약 실행. 대상 글은 먼저 관리자로 공개 도메인에서 글 하나를 저장해 수집이 끝난 것을 쓴다(데모 예시 글 번호는 쓰지 않는다) | 요약이 `COMPLETED` |
 | 7 | 서로 다른 네트워크의 기기 2대 | 접속자 IP가 제대로 읽히는지(11절) | 기기마다 다른 IP로 기록된다 |
-| 8 | 노트북 | `infra\scripts\check-versions.ps1` | Docker·Compose·이미지 태그 줄이 개발 PC와 같다. 노트북에 없는 Java·Node·에이전트 도구 줄은 `확인 불가`가 정상이다 |
+| 8 | 노트북 | `infra\scripts\check-versions.ps1` | Docker·Compose·이미지 태그 줄이 개발 PC와 같다. 노트북의 Java·Node·npm·에이전트 도구 줄은 `확인 불가`나 `불일치`여도 정상이다(빌드는 이미지 안에서 하므로 노트북에 따로 깔린 버전과 무관) |
 
 **4번 (tailnet 기기, PowerShell)**
 ```powershell
@@ -201,7 +201,7 @@ Invoke-RestMethod "$admin/internal/articles/<글 번호>/summarize" -Method Post
 # 5. 작업 상태 조회로 COMPLETED 확인
 Invoke-RestMethod "$admin/internal/jobs/status" -WebSession $s
 ```
-- 시간대(01:00~07:00) 밖에 실행해 `MANUAL`로 요약이 끝나는지 본다. 이 PowerShell 예시는 개발 PC에서 실행해 보지 않았다(미확인). 안 맞으면 API.md 기준으로 고친다.
+- 시간대(01:00~07:00) 밖에 실행해 `MANUAL`로 요약이 끝나는지 본다. 같은 흐름(토큰 → 로그인 → 토큰 다시 받기 → 요약 → 상태 조회)을 2026-12-22 개발 PC(Tailscale 로그인)에서 실행해 `COMPLETED`까지 확인했다. 관리 주소는 `tailscale status --json`의 `laterbox-server` 기기 이름으로 채우면 화면에 내지 않고 쓸 수 있다.
 
 ## 8. 요약 중 API 응답 시간 측정 (6.3 측정 항목)
 
@@ -241,9 +241,10 @@ Invoke-RestMethod "$admin/internal/jobs/status" -WebSession $s
 | cloudflared가 바로 종료 | `.env`의 토큰이 비어 있거나 틀림 |
 | Machines에 기기가 안 생김 | `TS_AUTHKEY` 값·만료, `docker compose -f infra/docker-compose.yml --profile server logs tailscale` |
 | 관리 주소는 열리는데 오류 | `admin-relay`와 `api`가 Up인지. `docker compose -f infra/docker-compose.yml --profile server logs admin-relay` |
-| 관리 주소 로그인에서 403 | `ADMIN_ALLOWED_ORIGINS`가 실제 주소와 같은지(5절 3번) |
 | `api`가 계속 재시작 | `docker compose -f infra/docker-compose.yml logs api`. `DB_*`·관리자 변수 확인 |
 | 네트워크 생성 오류(주소 겹침) | `172.30.10.0/24`·`172.30.20.0/24`가 이미 쓰이는지 `docker network ls`·`docker network inspect`로 확인. 겹치면 개발 PC에서 `docker-compose.yml`의 subnet과 짝이 되는 값(`TRUSTED_PROXIES` 또는 `ADMIN_PORT_ADDRESS`)을 함께 바꾼다 | <!-- secret-scan:allow Docker 내부 주소 -->
+| 관리 주소 로그인이 403 `CSRF_INVALID` (공개 도메인 로그인은 됨) | 출처 거부와 토큰 오류는 같은 응답이다. 대개 `.env`의 `ADMIN_ALLOWED_ORIGINS`가 실제 관리 주소와 글자 하나라도 다른 것이다(끝의 `/`, 변수 이름 중복, 공백). 값을 화면에 내지 않고 비교: `$n = (docker compose -f infra/docker-compose.yml --profile server exec -T tailscale tailscale status --json \| ConvertFrom-Json).Self.DNSName.TrimEnd('.')` → `$v = ((Select-String -Path infra/.env -Pattern '^ADMIN_ALLOWED_ORIGINS=').Line -split '=', 2)[1].Trim()` → `$v -eq ('https://' + $n)`. 고친 뒤 `docker compose -f infra/docker-compose.yml --profile server up -d api`(5절 3번) |
+| 휴대폰에서 관리 주소가 `DNS_PROBE_FINISHED_NXDOMAIN` (Tailscale 켬) | 크롬 설정 > 개인 정보 보호 및 보안 > 보안 DNS가 특정 제공업체(Cloudflare 등)로, 또는 안드로이드 프라이빗 DNS가 호스트 이름(AdGuard 등)으로 지정돼 있으면 `…ts.net`을 외부 DNS에 물어 못 찾는다. 관리 주소를 쓸 때만 "현재 서비스 제공업체 사용"·"자동"으로 바꾼다 |
 
 ## 11. 접속자 IP 확인 (로그인 실패 제한, Task 025·101)
 
@@ -253,7 +254,7 @@ Invoke-RestMethod "$admin/internal/jobs/status" -WebSession $s
   "select limit_type, count(distinct limit_key) as ip_count, bool_or(limit_key = '172.30.10.2') as has_proxy_ip from request_limits where limit_type <> 'LOGIN_ACCOUNT' group by 1;" | docker compose -f infra/docker-compose.yml exec -T db sh -c 'psql -U "$POSTGRES_USER" -d laterbox'  # secret-scan:allow Docker 내부 주소
   ```
 - 방법 B(가입 제한 Task 101 확인 겸용): 한쪽 네트워크에서 가입 신청을 6번 해 6번째가 막히는지, 다른 네트워크에서는 막히지 않는지 본다. 만든 시험 계정은 관리자 화면에서 정리한다. 계정당 제한(5회)이 IP 제한(20회)보다 먼저 걸리므로 로그인 실패 몇 번으로는 IP 제한을 판별할 수 없다.
-- 모든 외부 요청이 하나의 IP(`172.30.10.2`)로 계산되면 `CF-Connecting-IP`를 못 읽는 것이다. 개발자에게 알린다. 이 확인은 노트북에서 실제로 해 본 적이 없다(미확인). <!-- secret-scan:allow Docker 내부 주소 -->
+- 모든 외부 요청이 하나의 IP(`172.30.10.2`)로 계산되면 `CF-Connecting-IP`를 못 읽는 것이다. 개발자에게 알린다. 2026-12-22 노트북에서 방법 A로 확인했다(기기 2대가 서로 다른 IP 2개로 기록, cloudflared 주소 섞이지 않음). <!-- secret-scan:allow Docker 내부 주소 -->
 - 관리 포트 로그인은 연결 주소를 쓴다(API.md 18번). 중계기를 거치므로 관리자 접속은 모두 같은 내부 주소로 보인다. 관리자 한 명뿐이라 문제는 없다.
 
 ## 12. 기록할 것 (DEVLOG)

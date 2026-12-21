@@ -98,6 +98,7 @@ docker compose --profile admin down
 | Machines에 `laterbox-server`가 안 생긴다 | `.env`의 `TS_AUTHKEY` 값, 키가 만료·폐기되지 않았는지, `docker compose logs tailscale` |
 | `tailscale` 컨테이너가 계속 재시작된다 | 로그 문구를 Claude에게 알린다. 권한(`cap_add`)이 필요한 경우가 있다(미확인, 출처 절) |
 | 주소가 열리지 않거나 인증서 오류 | 2절 HTTPS·MagicDNS가 켜졌는지, 관리용 기기의 Tailscale이 켜져 있는지 |
+| 휴대폰에서 `DNS_PROBE_FINISHED_NXDOMAIN` (Tailscale 켬) | 크롬 보안 DNS가 특정 제공업체로, 또는 안드로이드 프라이빗 DNS가 호스트 이름으로 지정돼 있으면 `…ts.net`을 못 찾는다. 관리 주소를 쓸 때만 "현재 서비스 제공업체 사용"·"자동"으로 바꾼다(2026-12-22, Task 081) |
 | 열리는데 `admin ok`가 아니고 오류 | `docker compose --profile admin ps`에서 `admin-test`가 Up인지 |
 
 ## 9. 기록할 것 (DEVLOG)
