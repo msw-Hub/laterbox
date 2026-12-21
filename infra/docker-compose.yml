@@ -4,7 +4,13 @@
 #   개발 PC에서 DB·API에 직접 접속할 때만: -f infra/docker-compose.dev.yml 을 덧붙인다
 # 이 파일의 어떤 서비스도 호스트 포트(ports)를 열지 않는다.
 # 외부 공개는 cloudflared가, 관리 접근은 Tailscale이 Docker 내부 네트워크로 연결한다(PRD 8장, SEC-06).
-# 두 통로 컨테이너는 노트북 배포 때(Task 081) 이 파일에 합친다(ROADMAP R-39).
+# 두 통로(cloudflared, tailscale)와 관리 중계기(admin-relay)는 profile "server"로 묶었다(Task 081, ROADMAP R-39).
+#   개발 PC: 통로 없이 위 기본 명령 그대로 띄운다.
+#   노트북 서버: docker compose -f infra/docker-compose.yml --profile server up -d --build
+# 네트워크 구성(SEC-06):
+#   public: api + cloudflared                  (공개 통로. 관리 쪽 컨테이너는 붙지 않는다)
+#   admin : api + tailscale + admin-relay      (관리 통로. cloudflared는 붙지 않는다)
+#   default: db, ollama, api                   (api만 db·ollama에 닿는다. 통로 컨테이너는 붙지 않는다)
 name: laterbox
 
 services:
@@ -40,10 +46,15 @@ services:
       ADMIN_NAME: ${ADMIN_NAME:-}
       # 변경 요청을 받아 줄 출처(쉼표로 구분). 운영에서는 공개 주소를 넣는다(Task 024)
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
-      # CF-Connecting-IP를 믿을 cloudflared 주소. 통로 컨테이너를 붙이는 Task 081에서 정한다(Task 025)
-      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
-      # 관리 포트에서 변경 요청을 받아 줄 출처. Tailscale Serve 주소를 붙이는 Task 081에서 정한다(Task 027)
+      # CF-Connecting-IP를 믿을 출발지. cloudflared에 고정한 내부 IP 하나만 믿는다(Task 025, 081).
+      # 백엔드는 IP 문자열이 정확히 같을 때만 믿는다(CIDR 불가). 아래 networks.public의 값과 반드시 같아야 한다.
+      # 개발 PC에는 이 IP를 가진 컨테이너가 없으므로 헤더를 믿는 일이 없다.
+      TRUSTED_PROXIES: 172.30.10.2  # secret-scan:allow Docker 내부 네트워크 주소(집 네트워크 아님)
+      # 관리 포트에서 변경 요청을 받아 줄 출처. Tailscale Serve 주소(https://<기기 이름>.<tailnet>.ts.net)를 .env에 넣는다(Task 027, 081)
       ADMIN_ALLOWED_ORIGINS: ${ADMIN_ALLOWED_ORIGINS:-http://localhost:8081}
+      # 관리 포트(8081)는 admin 연결망의 api 주소에서만 받는다. public 연결망(cloudflared 쪽)에서 8081로 오면 연결이 거부된다(SEC-06).
+      # 아래 networks.admin의 api 고정 주소와 반드시 같아야 한다
+      ADMIN_PORT_ADDRESS: 172.30.20.2  # secret-scan:allow Docker 내부 네트워크 주소(집 네트워크 아님)
       # AI 요약에 쓰는 로컬 LLM(Task 065). 모델은 ollama 컨테이너에 미리 받아 둔다
       OLLAMA_BASE_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:e4b}
@@ -51,7 +62,13 @@ services:
       db:
         condition: service_healthy
     restart: "no"
-    # 관리 포트(8081)는 ports로 노트북 호스트에 매핑하지 않는다. Docker 내부 네트워크에서 Tailscale 컨테이너만 연결한다(SEC-06, Task 081)
+    # default: db·ollama와 통신 / public: cloudflared가 8080으로 들어옴 / admin: admin-relay가 8081로 들어옴
+    networks:
+      default: {}
+      public: {}
+      admin:
+        ipv4_address: 172.30.20.2  # secret-scan:allow Docker 내부 주소. ADMIN_PORT_ADDRESS와 같은 값
+    # 관리 포트(8081)는 ports로 노트북 호스트에 매핑하지 않는다. Docker 내부 네트워크에서 Tailscale 쪽(admin-relay)만 연결한다(SEC-06, Task 081)
     expose:
       - "8081"
 
@@ -68,6 +85,84 @@ services:
       - ollama-models:/root/.ollama  # 바인드 마운트는 모델 로딩이 느려 named volume을 쓴다(IC-03)
     restart: "no"
 
+  # ---- 아래 세 서비스는 노트북 서버에서만 띄운다(profile "server"). 0단계 시험 구성(infra/stage0)을 본 서비스로 옮긴 것이다 ----
+
+  # Cloudflare Tunnel 커넥터. 대시보드 공개 호스트 이름의 서비스 대상은 http://api:8080 으로 지정한다.
+  # 토큰은 .env의 값으로만 주입한다(TUNNEL_TOKEN은 cloudflared가 읽는 환경 변수).
+  # 변수에 필수 표시(:?)를 쓰지 않는 이유: 필수로 두면 profile을 켜지 않은 개발 PC 실행(config 포함)도 값이 없다고 멈춘다.
+  #   값이 비어 있으면 cloudflared가 시작에서 실패하므로 조용히 넘어가지 않는다.
+  # 호스트 포트가 없는 이유: cloudflared가 밖으로 먼저 연결(outbound)하므로 들어오는 포트가 필요 없다(IC-08).
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    profiles: ["server"]
+    command: tunnel --no-autoupdate run
+    # public에만 붙인다. admin·default에 없어서 DB·Ollama·Tailscale에는 닿을 수 없다.
+    # api는 public에도 붙어 있지만 관리 포트는 admin 연결망 주소에만 열려 있어 cloudflared 쪽에서 8081로는 연결이 거부된다.
+    # 그 위에 터널 대상을 api:8080 하나로 두고(IC-08) 공개 포트의 /internal/**은 404로 막는다(Task 027, SEC-06)
+    networks:
+      public:
+        ipv4_address: 172.30.10.2  # secret-scan:allow Docker 내부 주소. api의 TRUSTED_PROXIES와 같은 값. 로그인 실패 제한의 접속자 IP를 믿는 유일한 출발지(SEC-02)
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - api
+    restart: "no"  # 서버로 쓸 때만 띄운다(IC-07)
+
+  # 노트북 쪽 Tailscale. tailscale serve 설정(tailscale/serve.json)으로 관리 중계기를 tailnet 안에만 공개한다(IC-09).
+  # TS_SERVE_CONFIG는 파일이 아니라 폴더로 마운트해야 변경을 감지한다(공식 문서).
+  # TS_STATE_DIR을 named volume에 두어 재시작해도 같은 기기로 유지한다.
+  # 호스트 포트가 없는 이유: tailnet 접속은 Tailscale 터널로만 들어온다.
+  # 변수에 필수 표시(:?)를 쓰지 않는 이유는 cloudflared와 같다.
+  tailscale:
+    image: tailscale/tailscale:v1.104.7
+    profiles: ["server"]
+    networks: [admin]  # 공개용 네트워크(public)와 분리한다(SEC-06)
+    hostname: ${TS_HOSTNAME:-laterbox-server}
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: ${TS_HOSTNAME:-laterbox-server}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./tailscale:/config:ro
+    depends_on:
+      - api
+    restart: "no"  # 서버로 쓸 때만 띄운다(IC-07)
+
+  # 관리 중계기. Tailscale Serve는 http://127.0.0.1 만 프록시할 수 있어서(R-39) 같은 네트워크 공간에 두고
+  # 127.0.0.1:8081에서 받은 TCP를 admin 네트워크의 api:8081로 그대로 넘긴다.
+  # nginx stream은 TCP를 해석하지 않고 넘기므로 Host·Origin 헤더가 바뀌지 않는다(관리 포트의 Origin 검사가 그대로 동작, Task 027).
+  # network_mode: service:tailscale 이라 networks·hostname을 따로 줄 수 없고, 호스트 포트도 없다.
+  admin-relay:
+    image: nginx:1.30.9-alpine
+    profiles: ["server"]
+    network_mode: service:tailscale
+    volumes:
+      - ./admin-relay/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - tailscale
+      - api
+    restart: "no"  # 서버로 쓸 때만 띄운다(IC-07)
+
+networks:
+  # 공개 통로용. 고정 서브넷을 주어 cloudflared의 내부 IP를 항상 같게 한다.
+  # ip_range를 따로 둔 이유: 다른 컨테이너(api)가 먼저 .2를 자동으로 받아 고정 IP와 겹치는 것을 막는다.
+  public:
+    ipam:
+      config:
+        - subnet: 172.30.10.0/24  # secret-scan:allow Docker 내부 네트워크 대역
+          gateway: 172.30.10.1  # secret-scan:allow Docker 기본값(.1)을 적어 둔다
+          ip_range: 172.30.10.128/25  # secret-scan:allow Docker 내부 네트워크 대역
+  # 관리 통로용. api의 관리 포트를 이 연결망 주소에만 묶기 위해 고정 서브넷을 준다(Task 081 설계 검토 A'안)
+  admin:
+    ipam:
+      config:
+        - subnet: 172.30.20.0/24  # secret-scan:allow Docker 내부 네트워크 대역
+          gateway: 172.30.20.1  # secret-scan:allow Docker 기본값(.1)을 적어 둔다
+          ip_range: 172.30.20.128/25  # secret-scan:allow 자동 배정 범위. api의 고정 주소(.2)와 겹치지 않게 한다
+
 volumes:
   db-data:
   ollama-models:
+  tailscale-state:  # 0단계 볼륨과 별개다. 새로 시작하므로 tailnet에 새 기기로 등록된다

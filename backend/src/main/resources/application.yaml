@@ -63,6 +63,8 @@ laterbox:
   # 관리 포트 (PRD SEC-06). 노트북 호스트에 매핑하지 않고 Tailscale 컨테이너만 연결한다
   admin-port:
     port: ${ADMIN_PORT:8081}
+    # 관리 포트가 연결을 받을 주소. 비우면 모든 주소. 노트북은 Compose가 관리 연결망 주소를 넣는다(Task 081)
+    address: ${ADMIN_PORT_ADDRESS:}
     session-timeout: 30m # 마지막 사용 뒤 30분 (SEC-03)
     # 관리 포트에서 변경 요청을 받아 줄 출처. 운영에서는 Tailscale Serve 주소를 넣는다(Task 081)
     allowed-origins: ${ADMIN_ALLOWED_ORIGINS:http://localhost:8081}

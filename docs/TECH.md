@@ -117,8 +117,9 @@
 | `ollama/ollama` | 0.40.21 | 로컬 LLM | 0단계에서 모델 속도를 잰 버전(`infra/stage0/ollama/compose.yaml`, DEVLOG Task 012) |
 | `cloudflare/cloudflared` | 2026.12.0 | 공개 통로 | 0단계에서 동작 확인(`infra/stage0/compose.yaml`, DEVLOG Task 008) |
 | `tailscale/tailscale` | v1.104.7 | 관리 통로 | 0단계에서 동작 확인(`infra/stage0/compose.yaml`, DEVLOG Task 009) |
+| `nginx` | 1.30.9-alpine | 관리 통로 중계기(`infra/docker-compose.yml`의 `admin-relay`, nginx `stream`으로 TCP를 그대로 넘김) | 0단계에서 동작 확인(`infra/stage0/compose.yaml`, test-web). 중계 설정은 nginx 공식 문서 stream 모듈(context7 `/websites/nginx`, 2026-12-21 확인). 이 태그에 stream 모듈이 들어 있음(`nginx -V`에 `--with-stream`)과 중계 동작을 개발 PC Docker에서 확인(2026-12-21) |
 
-- 0단계 시험에만 쓴 이미지: `nginx:1.30.9-alpine`, `busybox:1.38.0`, `curlimages/curl:8.24.0`. 본 서비스에는 쓰지 않는다.
+- 0단계 시험에만 쓴 이미지: `busybox:1.38.0`, `curlimages/curl:8.24.0`. 본 서비스에는 쓰지 않는다.
 - 백업 컨테이너(postgres 클라이언트 + `age`)의 버전은 7단계 백업 Task에서 정한다.
 
 ### 3.1 GitHub Actions (2026-12-15)
