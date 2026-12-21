@@ -330,12 +330,13 @@ try {
 
     # 6. 백업 컨테이너로 덤프를 만들어 잠근다. 종료 코드를 먼저 보고, 출력은 파일 이름 정확히 한 줄이어야 한다
     #    지난번에 강제로 끝나 남은 같은 이름의 컨테이너가 있으면 먼저 지운다(없으면 오류가 나지만 무시한다)
-    [void](Invoke-Native 'docker' @('rm', '-f', $backupContainer) 60)
+    #    -v: 기반 이미지(postgres)가 데이터 자리를 볼륨으로 정해 두어 컨테이너마다 이름 없는 빈 볼륨이 따라 생기므로 함께 지운다
+    [void](Invoke-Native 'docker' @('rm', '-f', '-v', $backupContainer) 60)
     $r = Invoke-Compose @('run', '--rm', '-T', '--name', $backupContainer, 'backup') 1800
     Write-ContainerLog $r.StdErr
     if ($r.TimedOut) {
         # 프로그램을 끝내도 Docker 엔진 안의 컨테이너는 계속 돌 수 있어 이름으로 지운다. 남은 .partial은 다음 실행의 2단계가 지운다
-        [void](Invoke-Native 'docker' @('rm', '-f', $backupContainer) 60)
+        [void](Invoke-Native 'docker' @('rm', '-f', '-v', $backupContainer) 60)
         Stop-Backup '덤프·암호화가 30분 안에 끝나지 않았습니다'
     }
     if ($r.ExitCode -ne 0) {
