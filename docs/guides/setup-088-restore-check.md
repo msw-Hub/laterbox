@@ -72,9 +72,11 @@ if (Compare-Object (Get-Content backups/counts-before.txt) (Get-Content backups/
 docker compose -f infra/docker-compose.yml --profile backup build backup
 
 $dir = "$env:USERPROFILE/Downloads/laterbox-restore"
-$backup = (Get-ChildItem $dir | Where-Object { $_.Name.StartsWith('laterbox-') -and $_.Name.EndsWith('.dump.age') }).FullName
-$counts = (Get-ChildItem $dir | Where-Object { $_.Name.StartsWith('counts-') -and $_.Name.EndsWith('.txt') }).FullName
-"백업 파일 수: $(@($backup).Count), 건수 파일 수: $(@($counts).Count)"
+$backupItems = @(Get-ChildItem $dir | Where-Object { $_.Name.StartsWith('laterbox-') -and $_.Name.EndsWith('.dump.age') })
+$countsItems = @(Get-ChildItem $dir | Where-Object { $_.Name.StartsWith('counts-') -and $_.Name.EndsWith('.txt') })
+"백업 파일 수: $($backupItems.Count), 건수 파일 수: $($countsItems.Count)"
+$backup = $backupItems.FullName
+$counts = $countsItems.FullName
 ```
 
 - 두 수가 모두 `1`이어야 한다. 아니면 폴더에 파일이 더 있거나 이름이 다르다. 남길 것만 두거나 전체 경로를 직접 넣는다.

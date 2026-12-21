@@ -219,9 +219,14 @@ function Invoke-RestoreCheck {
         if ($expected.Contains($key)) { $want = $expected[$key] }
         if ($restored.Contains($key)) { $got = $restored[$key] }
         $tableName = $key.Substring($key.IndexOf(':') + 1)
-        # 세션 표는 복원 쪽에 표가 있고 0건일 때만 통과(표가 빠졌거나 데이터가 들어갔으면 불일치)
-        if ($key.StartsWith('count:') -and $sessionTables -contains $tableName -and $restored.Contains($key) -and $got -eq '0') {
-            $verdict = '제외(세션 데이터는 백업하지 않음)'
+        # 세션 표는 복원 쪽에 표가 있고 0건일 때만 통과. 표가 없거나 데이터가 들어갔으면(양쪽 건수가 같아도) 불일치
+        if ($key.StartsWith('count:') -and $sessionTables -contains $tableName) {
+            if ($restored.Contains($key) -and $got -eq '0') {
+                $verdict = '제외(세션 데이터는 백업하지 않음)'
+            } else {
+                $verdict = '불일치'
+                $script:failed = $true
+            }
         } elseif ($want -eq $got) {
             $verdict = '일치'
         } else {
