@@ -71,7 +71,7 @@ infra/backup/backup.sh     ← 컨테이너 안의 bash가 읽는다: 실행할 
        1. infra/.env에서 BACKUP_NAS_DIR·BACKUP_DIR·웹훅 주소만 읽음
        2. 지난번에 남은 .partial과 (끊긴 실행이 남긴) 완성 파일 삭제
        3. NAS 접속 확인 ── 안 되면 "NAS 접속 불가"(경고), 덤프 전에 끝
-       4. docker info ──── 안 되면 실패
+       4. docker info ──── 꺼져 있으면 최대 10분 기다림(그사이 Docker Desktop을 켜면 이어서), 안 켜지면 실패
        5. db 켜기 → pg_isready(최대 60초)
        6. docker compose run --rm -T backup
             └→ 종료 코드 먼저 → 출력이 파일 이름 정확히 한 줄인지 → 파일 있고 크기 > 0
@@ -110,7 +110,7 @@ infra/backup/backup.sh     ← 컨테이너 안의 bash가 읽는다: 실행할 
 
 - Windows는 NAS 접속 계정을 폴더가 아니라 **주소별**로 기억하고, 같은 주소에 두 계정을 함께 쓰지 못한다(오류 1219).
 - 그래서 노트북에서는 **NAS IP를 백업 계정 전용**으로 둔다. 다른 계정으로 NAS를 쓸 일이 생기면 IP 대신 NAS 이름으로 접속한다. Windows는 둘을 다른 서버로 본다.
-- 작업 스케줄러에서 "암호 저장 안 함"(S4U) 방식을 고르면 네트워크 폴더에 접근하지 못한다(Task 087에서 주의).
+- 작업 스케줄러에서 "암호 저장 안 함"(S4U) 방식을 고르면 네트워크 폴더에 접근하지 못한다. 그래서 `infra/scripts/register-backup-task.ps1`은 평소 계정으로 "로그온할 때만 실행"(Interactive)으로 등록한다(Task 087).
 
 ## 5. 배포할 때 (노트북)
 

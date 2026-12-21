@@ -1,4 +1,4 @@
-# Task 086: 노트북에서 백업 스크립트 첫 실행과 확인
+# Task 086·087: 노트북에서 백업 스크립트 첫 실행, 확인, 매일 자동 실행 등록
 
 - 어디서: **노트북 서버**(PowerShell, 저장소 폴더), NAS(켜 둔 상태)
 - 누가: 개발자. 명령을 실행하고 결과의 **성공·실패 여부만** 개발 PC 세션에 알린다. NAS 주소, 웹훅 주소, 공개키 값은 보내지 않는다
@@ -74,12 +74,17 @@ Remove-Item Env:BACKUP_NAS_DIR
 
 기대: 종료 코드 `1`, 로그 `[경고] 백업 실패: NAS 접속 불가`, **덤프를 만들지 않음**(로그에 "덤프" 줄이 없고 `backups\`에 파일 없음), 디스코드에 실패 한 줄.
 
-### 4.2 Docker 꺼짐
+### 4.2 Docker 꺼짐 → 켜질 때까지 기다림
+
+노트북은 Docker Desktop이 자동으로 켜지지 않으므로(IC-04) 스크립트는 Docker가 꺼져 있으면 **최대 10분 기다린다**. 꺼졌다 켠 날 로그인 직후 도는 놓친 예약이 이 경우다.
 
 1. 작업 표시줄의 Docker Desktop 아이콘 > **Quit Docker Desktop**(서버도 함께 멈춘다)
-2. `powershell -NoProfile -ExecutionPolicy Bypass -File infra\scripts\backup.ps1` → `"종료 코드: $LASTEXITCODE"`
-3. 기대: 종료 코드 `1`, `[오류] 백업 실패: Docker가 꺼져 있거나 응답하지 않습니다`, 디스코드에 실패 한 줄
-4. Docker Desktop을 다시 켜고, 서버를 다시 띄워야 하면 2절의 `up -d` 줄을 실행한다
+2. `powershell -NoProfile -ExecutionPolicy Bypass -File infra\scripts\backup.ps1` → 화면에 `[경고] Docker가 꺼져 있어 켜질 때까지 최대 10분 기다립니다`가 나온다
+3. 그대로 두고 **Docker Desktop을 켠다**(10분 안에)
+4. 기대: `[정보] Docker가 켜져 이어서 진행합니다` → `백업 성공`, `"종료 코드: $LASTEXITCODE"`가 `0`, 디스코드에 성공 한 줄
+5. 서버를 다시 띄워야 하면 2절의 `up -d` 줄을 실행한다
+
+- 10분 안에 켜지 않으면 `[오류] 백업 실패: Docker가 10분 안에 켜지지 않았습니다`, 종료 코드 `1`, 디스코드 실패 알림. 이 경우는 일부러 10분을 기다려 확인하지 않아도 된다(개발 PC에서 확인).
 
 ### 4.3 (선택) DB 준비 안 됨·덤프 실패
 
@@ -97,8 +102,50 @@ Remove-Item Env:BACKUP_NAS_DIR
 | `다른 백업이 실행 중이라…` | 다른 창이나 작업 스케줄러가 돌고 있다. 끝난 뒤 다시 |
 | 로그 한글이 깨짐 | `Get-Content … -Encoding UTF8`로 연다 |
 
-## 6. 끝나면 개발 PC 세션에 알릴 것
+## 6. 매일 자동 실행 등록 (Task 087)
 
-- 3절 확인 1~6, 4.1, 4.2의 통과·실패(값은 빼고)
+3·4절이 통과한 뒤에 한다. **백업을 돌릴 평소 Windows 계정**(NAS 자격 증명을 저장한 계정)으로 로그인한 일반 PowerShell 창에서 실행한다. 관리자 창이 아니어도 된다.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File infra\scripts\register-backup-task.ps1
+```
+
+화면에 아래처럼 나오면 된다.
+
+| 항목 | 기대 |
+|---|---|
+| 실행 시각 | 매일 19:00, 다음 실행이 오늘이나 내일 19:00 |
+| 실행 계정 / 로그온 방식 | 지금 계정 / `Interactive`(로그온했을 때만, 비밀번호 저장 없음) |
+| 놓친 예약 실행 | `True` |
+| 시간 제한 / 겹칠 때 | `PT1H`(1시간) / `IgnoreNew` |
+| 배터리에서 실행 | `True` |
+
+바로 한 번 돌려 확인한다(19시를 기다리지 않음).
+
+```powershell
+Start-ScheduledTask -TaskName laterbox-backup
+# 1~2분 뒤
+Get-ScheduledTaskInfo -TaskName laterbox-backup | Select-Object LastRunTime, LastTaskResult
+Get-Content backups\logs\backup-$(Get-Date -Format yyyy-MM).log -Encoding UTF8 -Tail 5
+```
+
+- `LastTaskResult`가 `0`이면 성공, `1`이면 실패다(로그에 이유). 화면에 창은 뜨지 않는다(숨김 실행).
+- 작업 스케줄러 화면(시작 메뉴 > 작업 스케줄러 > 작업 스케줄러 라이브러리)에서도 `laterbox-backup`과 "마지막 실행 결과"를 볼 수 있다.
+- 시각을 바꾸려면 `-Time 18:30`처럼 붙여 다시 실행한다(08:00~22:00만). 지우려면 `-Remove`를 붙인다.
+
+### 6.1 Task 087 완료 확인 (그날 저녁·다음 날)
+
+| # | 확인 | 기대 |
+|---|---|---|
+| 1 | 19시에 노트북이 켜져 로그인돼 있던 날 | 19:00쯤 로그에 성공 줄, NAS에 새 파일과 `.sha256`, 디스코드 성공 |
+| 2 | 19시에 절전이었다가 22시 전에 깨워 잠금을 푼 날 | Docker가 켜진 채라 바로 돌아 성공 |
+| 2-1 | 19시에 전원이 꺼져 있다가 22시 전에 켜고 로그인한 날 | 로그인 직후 돌기 시작해 Docker를 기다린다. **로그인 뒤 10분 안에 Docker Desktop을 켜면** 이어서 성공, 안 켜면 실패 알림(다음 날 19시에 다시 시도) |
+| 3 | 22시 이후에 처음 켠 날 | 로그인 직후 돌아 `NAS 접속 불가` 실패, 디스코드 실패 알림. 다음 날 19시에 다시 시도 |
+
+- 화면 잠금 상태도 로그인 상태라 1번에 해당한다. 재시작 뒤 로그인하지 않은 상태에서는 돌지 않는다(서버도 로그인해야 뜬다).
+
+## 7. 끝나면 개발 PC 세션에 알릴 것
+
+- 3절 확인 1~6, 4.1, 4.2, 6절 등록·바로 실행의 통과·실패(값은 빼고)
 - 걸린 시간(로그의 시작~성공 시각), 백업 파일 크기
 - 막힌 곳이 있었다면 증상과 로그의 고정 문구
