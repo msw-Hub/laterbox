@@ -1,6 +1,6 @@
 # 백업 이미지. DB와 같은 postgres 이미지에 age만 더한다(PRD 7.1, IC-12, Task 085).
 # pg_dump 버전이 DB 서버와 같아지고, db와 같은 이미지 층을 함께 써서 따로 받을 것이 거의 없다.
-# 실행: docker compose -f infra/docker-compose.yml run --rm backup  (up으로는 뜨지 않는다. profile "backup")
+# 실행: docker compose -f infra/docker-compose.yml run --rm -T backup  (up으로는 뜨지 않는다. profile "backup")
 
 # 1. age 공식 배포본을 받아 지문(SHA-256)을 확인한다. 다르면 빌드가 멈춘다.
 #    지문은 2026-12-22 개발 PC에서 공식 서명 증명(.proof)을 sigsum-verify로 확인한 파일의 값이다(docs/TECH.md 3절).

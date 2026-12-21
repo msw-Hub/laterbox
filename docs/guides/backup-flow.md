@@ -48,14 +48,15 @@ infra/backup/backup.sh     ← 컨테이너 안의 bash가 읽는다: 실행할 
 4. 빈 파일이 아니면 .partial을 떼어 최종 이름으로 바꾸고, 그 이름 한 줄만 출력
 ```
 
-- 어느 단계든 실패하면(DB 꺼짐, 디스크 가득 참, Ctrl+C·정지 신호) `.partial`을 지우고 0이 아닌 종료 코드로 끝난다.
+- 어느 단계든 실패하면(DB 꺼짐, 디스크 가득 참, Ctrl+C·정지 신호) `.partial`을 지우고 0이 아닌 종료 코드로 끝난다. 정지 신호는 덤프가 도는 중에도 바로 받는다(덤프를 뒤에서 돌리고 기다리는 방식, PR #130 검수).
+- `-T`는 로그(표준 오류)와 파일 이름(표준 출력)이 섞이지 않게 터미널 흉내를 끈다. Task 086도 이 형태로 부른다.
 - 컨테이너가 신호 없이 죽거나(전원 차단, Docker 충돌) 하면 `.partial`이 남을 수 있다. 그래서 4절의 규칙이 필요하다.
 
 ### backup 서비스의 성질
 
 | 성질 | 이유 |
 |---|---|
-| `up`으로는 뜨지 않고 `run --rm backup`으로만 돈다(profile `backup`) | 하루 한 번 실행하고 끝나는 작업이다 |
+| `up`으로는 뜨지 않고 `run --rm -T backup`으로만 돈다(profile `backup`) | 하루 한 번 실행하고 끝나는 작업이다 |
 | `depends_on: db`가 없다 | 있으면 DB가 꺼져 있을 때 `run`이 DB를 켜 버린다. DB를 켜고 준비를 확인하는 일은 Task 086 스크립트가 한다 |
 | 포트를 열지 않고 default 연결망으로 db에만 접속 | PRD 8장 |
 | DB 비밀번호는 `db`·`api`와 같이 환경 변수로 받는다 | 노트북에서 `docker inspect`를 쓸 수 있는 사람에게는 보인다. 이 한계는 `db`·`api`와 같다 |
@@ -68,7 +69,7 @@ infra/backup/backup.sh     ← 컨테이너 안의 bash가 읽는다: 실행할 
   └→ PowerShell 백업 스크립트 (Task 086)
        ├→ NAS 공유 폴더 접속 확인 (안 되면 덤프 전에 실패)
        ├→ docker info → db 켜기 → pg_isready 반복
-       ├→ docker compose run --rm backup
+       ├→ docker compose run --rm -T backup
        │     └→ 종료 코드 0인지 먼저 확인, 출력된 파일 이름 하나만 집는다
        ├→ NAS로 복사 → 양쪽 체크섬 비교 → 같을 때만 .sha256 표시 파일
        └→ 노트북의 잠긴 파일 삭제, 성공 로그

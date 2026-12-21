@@ -10,7 +10,7 @@
 # 네트워크 구성(SEC-06):
 #   public: api + cloudflared                  (공개 통로. 관리 쪽 컨테이너는 붙지 않는다)
 #   admin : api + tailscale + admin-relay      (관리 통로. cloudflared는 붙지 않는다)
-#   default: db, ollama, api                   (api만 db·ollama에 닿는다. 통로 컨테이너는 붙지 않는다)
+#   default: db, ollama, api, backup(실행할 때만)  (api만 db·ollama에, backup은 db에만 닿는다. 통로 컨테이너는 붙지 않는다)
 name: laterbox
 
 services:
@@ -147,7 +147,7 @@ services:
 
   # 백업: DB를 덤프해 age 공개키로 잠근 파일 하나를 백업 폴더에 만든다(PRD 7.1, IC-12, Task 085).
   # profile "backup"이라 up으로는 뜨지 않고, 아래처럼 이름을 불러 실행할 때만 돈다.
-  #   실행: docker compose -f infra/docker-compose.yml run --rm backup
+  #   실행: docker compose -f infra/docker-compose.yml run --rm -T backup
   #   빌드: docker compose -f infra/docker-compose.yml --profile backup build backup  (배포 때마다. up --build는 이 이미지를 만들지 않는다)
   # depends_on: db를 두지 않는다. 두면 DB가 꺼져 있을 때 run이 DB를 켜 버린다. DB를 켜고 준비를 확인하는 일은 백업 스크립트(Task 086)가 한다.
   # 포트를 열지 않고 default 연결망으로 db에만 접속한다.
