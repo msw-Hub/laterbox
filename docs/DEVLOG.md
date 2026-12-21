@@ -498,7 +498,7 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 ### Task 025 로그인 실패 제한 — PASS
 
 - 담당(2026-12-15, 개발 PC): Claude 메인 세션.
-- `V3__create_request_limits.sql`(`docs/ERD.md`대로). 실패는 `INSERT ... ON CONFLICT DO UPDATE` 한 문장으로 센다. 세는 시간(15분)이 지났으면 1부터 다시 세고, 허용 횟수(계정 5회, IP 20회)에 닿으면 15분 차단 시각을 적는다. 모두 설정값이다.
+- `V3__create_request_limits.sql`(`docs/ERD.md`대로). 실패는 `INSERT ... ON CONFLICT DO UPDATE` 한 문장으로 센다. 세는 시간(15분)이 지났으면 1부터 다시 세고, 허용 횟수(계정 5회, IP 20회)에 닿으면 15분 차단 시각을 적는다. 모두 설정값이다. 같은 날 세는 시간과 차단 시간을 모두 5분으로 바꿨다(PRD SEC-02 "15분은 너무 길다", 지금 설정 `window: 5m`, `block: 5m`).
 - 로그인 순서: 차단 확인(읽기만) → 입력 형식 → 자격 증명 → 계정 상태. 횟수 제한을 입력 검증보다 먼저 보려고 `@Valid` 결과를 `BindingResult`로 받아 제한 확인 뒤에 400을 던진다(`docs/API.md` 3.1).
 - 실패를 세는 것은 `INVALID_CREDENTIALS`뿐이다. 없는 아이디도 입력한 아이디로 센다. 바깥 트랜잭션은 실패 응답으로 롤백되고 읽기 전용이라, 세는 일은 새 트랜잭션(`REQUIRES_NEW`)에서 한다.
 - 클라이언트 IP(R-08, 추천안 적용·개발자 확인 대기): 설정한 출발지(`TRUSTED_PROXIES`)에서 온 요청만 `CF-Connecting-IP`를 믿는다. 기본값은 비어 있다. cloudflared 주소는 Task 081에서 정한다.
