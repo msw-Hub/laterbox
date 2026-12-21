@@ -142,7 +142,7 @@ Tunnel이 노트북의 한 곳으로 연결되고, 노트북에 둘 것을 줄�
 
 | | 개발 PC (개발할 때) | 노트북 (배포) |
 |---|---|---|
-| 띄우는 방법 | `docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml up -d`로 api·db, 그리고 `npm run dev`로 Vite(5173) | `docker compose -f infra/docker-compose.yml up -d` 하나 |
+| 띄우는 방법 | `docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml up -d`로 api·db, 그리고 `npm run dev`로 Vite(5173) | `docker compose -f infra/docker-compose.yml --profile server up -d --build` 하나(통로 셋 포함, Task 081) |
 | 화면 | Vite가 내주고 `/api`를 api로 전달(1-2-나와 비슷한 모양) | api가 함께 내줌(1-3) |
 | 장점 | 코드를 고치면 화면이 바로 바뀐다 | 프로그램 하나, 주소 하나 |
 
