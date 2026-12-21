@@ -277,11 +277,29 @@ try {
     }
     Write-BackupLog '정보' 'NAS 접속을 확인했습니다'
 
-    # 4. Docker Desktop이 켜져 있는지 확인한다
-    $r = Invoke-Native 'docker' @('info', '--format', '{{.ServerVersion}}') 60
-    if ($r.TimedOut -or $r.ExitCode -ne 0) {
-        Stop-Backup 'Docker가 꺼져 있거나 응답하지 않습니다'
+    # 4. Docker Desktop이 켜져 있는지 확인한다. 꺼져 있으면 최대 10분 기다린다(개발자 결정 2026-12-22).
+    #    이 노트북은 Docker Desktop이 자동으로 켜지지 않아(IC-04), 꺼졌다 켠 날 로그인 직후 도는 놓친 예약은
+    #    개발자가 Docker Desktop을 켤 때까지 기다려야 성공할 수 있다
+    $dockerReady = $false
+    $dockerDeadline = (Get-Date).AddMinutes(10)
+    $waitLogged = $false
+    while ($true) {
+        $r = Invoke-Native 'docker' @('info', '--format', '{{.ServerVersion}}') 60
+        if (-not $r.TimedOut -and $r.ExitCode -eq 0) {
+            $dockerReady = $true
+            break
+        }
+        if ((Get-Date) -ge $dockerDeadline) { break }
+        if (-not $waitLogged) {
+            Write-BackupLog '경고' 'Docker가 꺼져 있어 켜질 때까지 최대 10분 기다립니다'
+            $waitLogged = $true
+        }
+        Start-Sleep -Seconds 15
     }
+    if (-not $dockerReady) {
+        Stop-Backup 'Docker가 10분 안에 켜지지 않았습니다'
+    }
+    if ($waitLogged) { Write-BackupLog '정보' 'Docker가 켜져 이어서 진행합니다' }
 
     # 5. db를 켜고 준비될 때까지 기다린다. 원래 꺼져 있었으면 끝나고 다시 끈다
     try {

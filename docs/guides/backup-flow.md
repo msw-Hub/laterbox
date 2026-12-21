@@ -71,7 +71,7 @@ infra/backup/backup.sh     ← 컨테이너 안의 bash가 읽는다: 실행할 
        1. infra/.env에서 BACKUP_NAS_DIR·BACKUP_DIR·웹훅 주소만 읽음
        2. 지난번에 남은 .partial과 (끊긴 실행이 남긴) 완성 파일 삭제
        3. NAS 접속 확인 ── 안 되면 "NAS 접속 불가"(경고), 덤프 전에 끝
-       4. docker info ──── 안 되면 실패
+       4. docker info ──── 꺼져 있으면 최대 10분 기다림(그사이 Docker Desktop을 켜면 이어서), 안 켜지면 실패
        5. db 켜기 → pg_isready(최대 60초)
        6. docker compose run --rm -T backup
             └→ 종료 코드 먼저 → 출력이 파일 이름 정확히 한 줄인지 → 파일 있고 크기 > 0
