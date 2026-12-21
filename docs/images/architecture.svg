@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1576" height="632" viewBox="0 0 1576 632" role="img" aria-label="laterbox 시스템 구조도">
+  <defs>
+    <style>
+      svg, text {
+        font-family: 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      }
+      .box-title {
+        font-size: 19px;
+        font-weight: 700;
+        fill: #0F172A;
+        text-anchor: middle;
+        dominant-baseline: central;
+      }
+      .box-sub {
+        font-size: 15.5px;
+        font-weight: 500;
+        fill: #334155;
+        text-anchor: middle;
+        dominant-baseline: central;
+      }
+      .blue-title { fill: #1E3A8A; }
+      .orange-title { fill: #9A3412; }
+      .green-title { fill: #14532D; }
+      .group-title {
+        font-size: 20px;
+        font-weight: 700;
+        fill: #0F172A;
+      }
+      .group-sub {
+        font-size: 15.5px;
+        font-weight: 500;
+        fill: #475569;
+      }
+      .api-title {
+        font-size: 23px;
+        font-weight: 800;
+        fill: #0F172A;
+        text-anchor: middle;
+        dominant-baseline: central;
+      }
+      .port-title {
+        font-size: 19px;
+        font-weight: 800;
+        text-anchor: middle;
+        dominant-baseline: central;
+      }
+      .port-sub {
+        font-size: 15.5px;
+        font-weight: 600;
+        fill: #1E293B;
+        text-anchor: middle;
+        dominant-baseline: central;
+      }
+      .arrow-label {
+        font-size: 14.5px;
+        font-weight: 600;
+        fill: #15803D;
+        text-anchor: middle;
+        dominant-baseline: central;
+      }
+      .legend-text {
+        font-size: 15.5px;
+        font-weight: 600;
+        fill: #1E293B;
+        dominant-baseline: central;
+      }
+    </style>
+    <!-- 은은한 카드 그림자 -->
+    <filter id="shadow" x="-6%" y="-6%" width="112%" height="118%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <!-- 화살표 마커 4색 (끝방향 / 시작방향) -->
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#EA580C"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#16A34A"/>
+    </marker>
+    <marker id="arr-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#334155"/>
+    </marker>
+    <marker id="arr-dark-start" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 10 1.2 L 1 5 L 10 8.8 z" fill="#334155"/>
+    </marker>
+  </defs>
+
+  <!-- 배경 -->
+  <rect x="0" y="0" width="1576" height="632" fill="#FFFFFF"/>
+
+  <!-- 노트북 점선 그룹 박스 -->
+  <rect x="404" y="20" width="844" height="524" rx="16" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2" stroke-dasharray="8 6"/>
+  <text x="428" y="54"><tspan class="group-title">노트북 (Windows 11 + Docker Desktop)</tspan><tspan class="group-sub" dx="10">· 호스트 포트를 열지 않음</tspan></text>
+
+  <!-- ==================== 1열: 바깥 왼쪽 ==================== -->
+  <!-- 공개 경로: 인터넷 -->
+  <g filter="url(#shadow)">
+    <rect x="20" y="160" width="166" height="76" rx="12" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+    <text x="103" y="198" class="box-title blue-title">인터넷</text>
+  </g>
+  <!-- 공개 경로: Cloudflare Tunnel -->
+  <g filter="url(#shadow)">
+    <rect x="220" y="160" width="152" height="76" rx="12" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+    <text x="296" y="186" class="box-title blue-title">Cloudflare</text>
+    <text x="296" y="211" class="box-title blue-title">Tunnel</text>
+  </g>
+
+  <!-- 관리 경로: Tailscale에 연결된 내 기기 -->
+  <g filter="url(#shadow)">
+    <rect x="20" y="266" width="166" height="76" rx="12" fill="#FFF7ED" stroke="#F97316" stroke-width="2"/>
+    <text x="103" y="292" class="box-title orange-title" style="font-size:17px;">Tailscale에 연결된</text>
+    <text x="103" y="317" class="box-title orange-title" style="font-size:17px;">내 기기</text>
+  </g>
+  <!-- 관리 경로: Tailscale 망 (Serve는 노트북 안 tailscale 컨테이너가 맡는다) -->
+  <g filter="url(#shadow)">
+    <rect x="220" y="266" width="152" height="76" rx="12" fill="#FFF7ED" stroke="#F97316" stroke-width="2"/>
+    <text x="296" y="292" class="box-title orange-title">Tailscale</text>
+    <text x="296" y="317" class="box-sub" fill="#9A3412">(내 기기끼리만)</text>
+  </g>
+
+  <!-- ==================== 2열: 노트북 안 왼쪽 ==================== -->
+  <g filter="url(#shadow)">
+    <rect x="428" y="160" width="144" height="76" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+    <text x="500" y="198" class="box-title blue-title">cloudflared</text>
+  </g>
+  <g filter="url(#shadow)">
+    <rect x="428" y="266" width="144" height="76" rx="12" fill="#FFEDD5" stroke="#EA580C" stroke-width="2"/>
+    <text x="500" y="292" class="box-title orange-title" style="font-size:16.5px;">tailscale Serve</text>
+    <text x="500" y="317" class="box-title orange-title" style="font-size:16.5px;">→ admin-relay</text>
+  </g>
+
+  <!-- ==================== 3열: 노트북 안 가운데 (api) ==================== -->
+  <g filter="url(#shadow)">
+    <rect x="616" y="102" width="234" height="256" rx="14" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.2"/>
+    <text x="733" y="132" class="api-title">api</text>
+    <!-- :8080 파란 배지 -->
+    <rect x="634" y="156" width="198" height="84" rx="10" fill="#DBEAFE" stroke="#93C5FD" stroke-width="1.5"/>
+    <text x="733" y="185" class="port-title" fill="#1D4ED8">:8080</text>
+    <text x="733" y="216" class="port-sub">화면 + 공개 API</text>
+    <!-- :8081 주황 배지 -->
+    <rect x="634" y="258" width="198" height="84" rx="10" fill="#FFEDD5" stroke="#FDBA74" stroke-width="1.5"/>
+    <text x="733" y="287" class="port-title" fill="#C2410C">:8081</text>
+    <text x="733" y="318" class="port-sub">관리 API</text>
+  </g>
+
+  <!-- ==================== 4열: 노트북 안 오른쪽 ==================== -->
+  <!-- SafeHttpClient -->
+  <g filter="url(#shadow)">
+    <rect x="918" y="82" width="248" height="72" rx="12" fill="#FFFFFF" stroke="#475569" stroke-width="2"/>
+    <text x="1042" y="118" class="box-title">SafeHttpClient</text>
+  </g>
+  <!-- PostgreSQL -->
+  <g filter="url(#shadow)">
+    <rect x="918" y="190" width="248" height="78" rx="12" fill="#FFFFFF" stroke="#1E293B" stroke-width="2"/>
+    <text x="1042" y="216" class="box-title">PostgreSQL</text>
+    <text x="1042" y="245" class="box-sub">(글, 작업 큐, 세션)</text>
+  </g>
+  <!-- Ollama -->
+  <g filter="url(#shadow)">
+    <rect x="918" y="302" width="248" height="78" rx="12" fill="#FFFFFF" stroke="#1E293B" stroke-width="2"/>
+    <text x="1042" y="328" class="box-title">Ollama</text>
+    <text x="1042" y="357" class="box-sub">(AI 요약)</text>
+  </g>
+
+  <!-- ==================== 백업 줄 (노트북 안 하단) ==================== -->
+  <!-- 작업 스케줄러 -->
+  <g filter="url(#shadow)">
+    <rect x="428" y="438" width="186" height="82" rx="12" fill="#FFFFFF" stroke="#64748B" stroke-width="2"/>
+    <text x="521" y="466" class="box-title" style="font-size:18px;">작업 스케줄러</text>
+    <text x="521" y="494" class="box-sub">(매일 19:00)</text>
+  </g>
+  <!-- backup.ps1 -->
+  <g filter="url(#shadow)">
+    <rect x="654" y="438" width="150" height="82" rx="12" fill="#FFFFFF" stroke="#64748B" stroke-width="2"/>
+    <text x="729" y="466" class="box-title">backup.ps1</text>
+    <text x="729" y="494" class="box-sub">(실행·NAS 복사)</text>
+  </g>
+  <!-- 백업 컨테이너 -->
+  <g filter="url(#shadow)">
+    <rect x="846" y="438" width="320" height="82" rx="12" fill="#DCFCE7" stroke="#16A34A" stroke-width="2"/>
+    <text x="1006" y="466" class="box-title green-title">백업 컨테이너</text>
+    <text x="1006" y="494" class="box-sub" fill="#14532D">(pg_dump → age 암호화 파일)</text>
+  </g>
+
+  <!-- ==================== 5열: 바깥 오른쪽 ==================== -->
+  <!-- 외부 글 -->
+  <g filter="url(#shadow)">
+    <rect x="1328" y="80" width="228" height="76" rx="12" fill="#FFFFFF" stroke="#475569" stroke-width="2"/>
+    <text x="1442" y="106" class="box-title">외부 글</text>
+    <text x="1442" y="134" class="box-sub">(내부 주소는 차단)</text>
+  </g>
+  <!-- NAS -->
+  <g filter="url(#shadow)">
+    <rect x="1328" y="438" width="228" height="82" rx="12" fill="#ECFDF5" stroke="#64748B" stroke-width="2"/>
+    <text x="1442" y="466" class="box-title">NAS</text>
+    <text x="1442" y="494" class="box-sub">(쓰기 전용 계정, 스냅샷)</text>
+  </g>
+
+  <!-- ==================== 화살표 ==================== -->
+  <!-- 공개 경로 (파랑) -->
+  <line x1="186" y1="198" x2="217" y2="198" stroke="#2563EB" stroke-width="2.6" marker-end="url(#arr-blue)"/>
+  <line x1="372" y1="198" x2="425" y2="198" stroke="#2563EB" stroke-width="2.6" marker-end="url(#arr-blue)"/>
+  <line x1="572" y1="198" x2="631" y2="198" stroke="#2563EB" stroke-width="2.6" marker-end="url(#arr-blue)"/>
+
+  <!-- 관리 경로 (주황) -->
+  <line x1="186" y1="304" x2="217" y2="304" stroke="#EA580C" stroke-width="2.6" marker-end="url(#arr-orange)"/>
+  <line x1="372" y1="304" x2="425" y2="304" stroke="#EA580C" stroke-width="2.6" marker-end="url(#arr-orange)"/>
+  <line x1="572" y1="304" x2="631" y2="304" stroke="#EA580C" stroke-width="2.6" marker-end="url(#arr-orange)"/>
+
+  <!-- 내부 / 외부 흐름 (짙은 회색) -->
+  <!-- api -> SafeHttpClient -> 외부 글 -->
+  <path d="M 850 190 L 884 190 L 884 118 L 915 118" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#arr-dark)"/>
+  <line x1="1166" y1="118" x2="1325" y2="118" stroke="#334155" stroke-width="2.4" marker-end="url(#arr-dark)"/>
+  <!-- api <-> PostgreSQL -->
+  <line x1="853" y1="229" x2="915" y2="229" stroke="#334155" stroke-width="2.4" marker-start="url(#arr-dark-start)" marker-end="url(#arr-dark)"/>
+  <!-- api <-> Ollama -->
+  <path d="M 853 268 L 884 268 L 884 341 L 915 341" fill="none" stroke="#334155" stroke-width="2.4" marker-start="url(#arr-dark-start)" marker-end="url(#arr-dark)"/>
+
+  <!-- 백업 경로 (초록) -->
+  <line x1="614" y1="479" x2="651" y2="479" stroke="#16A34A" stroke-width="2.6" marker-end="url(#arr-green)"/>
+  <line x1="804" y1="479" x2="843" y2="479" stroke="#16A34A" stroke-width="2.6" marker-end="url(#arr-green)"/>
+  <!-- PostgreSQL -> 백업 컨테이너 (우측 통로로 Ollama 우회) -->
+  <path d="M 1166 229 L 1208 229 L 1208 409 L 1086 409 L 1086 435" fill="none" stroke="#16A34A" stroke-width="2.6" marker-end="url(#arr-green)"/>
+  <rect x="1188" y="294" width="40" height="24" rx="4" fill="#F8FAFC"/>
+  <text x="1208" y="306" class="arrow-label">읽기</text>
+  <!-- backup.ps1 -> NAS: 백업 컨테이너가 만든 파일을 backup.ps1이 체크섬과 함께 올린다 -->
+  <path d="M 729 520 L 729 534 L 1442 534 L 1442 523" fill="none" stroke="#16A34A" stroke-width="2.6" marker-end="url(#arr-green)"/>
+  <text x="1289" y="490" class="arrow-label" style="font-size:13.5px;">암호화 파일</text>
+  <text x="1289" y="510" class="arrow-label" style="font-size:13.5px;">+ 체크섬</text>
+
+  <!-- ==================== 하단 한 줄 범례 ==================== -->
+  <g transform="translate(468, 566)">
+    <rect x="0" y="0" width="640" height="46" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+    <!-- 공개 경로 -->
+    <line x1="24" y1="23" x2="62" y2="23" stroke="#2563EB" stroke-width="2.8" marker-end="url(#arr-blue)"/>
+    <text x="72" y="23" class="legend-text">공개 경로</text>
+    <!-- 관리 경로 -->
+    <line x1="168" y1="23" x2="206" y2="23" stroke="#EA580C" stroke-width="2.8" marker-end="url(#arr-orange)"/>
+    <text x="216" y="23" class="legend-text">관리 경로</text>
+    <!-- 백업 경로 -->
+    <line x1="312" y1="23" x2="350" y2="23" stroke="#16A34A" stroke-width="2.8" marker-end="url(#arr-green)"/>
+    <text x="360" y="23" class="legend-text">백업 경로</text>
+    <!-- 내부 · 외부 흐름 -->
+    <line x1="456" y1="23" x2="494" y2="23" stroke="#334155" stroke-width="2.6" marker-end="url(#arr-dark)"/>
+    <text x="504" y="23" class="legend-text">내부 · 외부 흐름</text>
+  </g>
+</svg>

@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1576" height="540" viewBox="0 0 1576 540" role="img" aria-label="laterbox 공격 경로와 막는 방법">
+  <defs>
+    <style>
+      svg, text { font-family: 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+      .band-title { font-size: 22px; font-weight: 800; }
+      .band-sub { font-size: 15.5px; font-weight: 500; fill: #475569; }
+      .attack { font-size: 17.5px; font-weight: 700; fill: #991B1B; dominant-baseline: central; }
+      .defense { font-size: 16px; font-weight: 600; fill: #14532D; dominant-baseline: central; }
+    </style>
+    <filter id="shadow" x="-6%" y="-6%" width="112%" height="118%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+  <rect width="1576" height="540" fill="#FFFFFF"/>
+  <!-- 집 네트워크를 노림 -->
+  <rect x="20" y="20" width="1536" height="156" rx="14" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1.5"/>
+  <clipPath id="clip-blue"><rect x="20" y="20" width="1536" height="156" rx="14"/></clipPath>
+  <rect x="20" y="20" width="8" height="156" fill="#3B82F6" clip-path="url(#clip-blue)"/>
+  <text x="48" y="76.0" class="band-title" fill="#1E3A8A" dominant-baseline="central">집 네트워크를 노림</text>
+  <text x="48" y="108.0" class="band-sub" dominant-baseline="central">공유기·NAS·노트북</text>
+  <text x="48" y="130.0" class="band-sub" dominant-baseline="central">안으로 들어오려는 공격</text>
+  <g filter="url(#shadow)">
+    <rect x="290" y="36" width="299" height="124" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+  </g>
+  <path d="M 290 46 a 10 10 0 0 1 10 -10 h 279 a 10 10 0 0 1 10 10 v 34 h -299 z" fill="#FEF2F2"/>
+  <line x1="290" y1="80" x2="589" y2="80" stroke="#FECACA"/>
+  <text x="308" y="59" class="attack">공유기 포트 공격</text>
+  <path d="M 317 98 l 9 3.5 v 7 c 0 6 -4 10 -9 12.5 c -5 -2.5 -9 -6.5 -9 -12.5 v -7 z" fill="#16A34A"/>
+  <path d="M 312.5 109 l 3 3 l 6 -6" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="336" y="108" class="defense">포트포워딩 없음</text>
+  <text x="336" y="134" class="defense">Cloudflare 통로로만 받음</text>
+  <g filter="url(#shadow)">
+    <rect x="607" y="36" width="299" height="124" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+  </g>
+  <path d="M 607 46 a 10 10 0 0 1 10 -10 h 279 a 10 10 0 0 1 10 10 v 34 h -299 z" fill="#FEF2F2"/>
+  <line x1="607" y1="80" x2="906" y2="80" stroke="#FECACA"/>
+  <text x="625" y="59" class="attack">관리 기능 노출</text>
+  <path d="M 634 98 l 9 3.5 v 7 c 0 6 -4 10 -9 12.5 c -5 -2.5 -9 -6.5 -9 -12.5 v -7 z" fill="#16A34A"/>
+  <path d="M 629.5 109 l 3 3 l 6 -6" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="653" y="108" class="defense">관리 API는 Tailscale로만</text>
+  <text x="653" y="134" class="defense">공개 주소에서는 404</text>
+  <g filter="url(#shadow)">
+    <rect x="924" y="36" width="299" height="124" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+  </g>
+  <path d="M 924 46 a 10 10 0 0 1 10 -10 h 279 a 10 10 0 0 1 10 10 v 34 h -299 z" fill="#FEF2F2"/>
+  <line x1="924" y1="80" x2="1223" y2="80" stroke="#FECACA"/>
+  <text x="942" y="59" class="attack">SSRF · 저장한 주소로 집 안 접속</text>
+  <path d="M 951 98 l 9 3.5 v 7 c 0 6 -4 10 -9 12.5 c -5 -2.5 -9 -6.5 -9 -12.5 v -7 z" fill="#16A34A"/>
+  <path d="M 946.5 109 l 3 3 l 6 -6" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="970" y="108" class="defense">SafeHttpClient가 연결 직전</text>
+  <text x="970" y="134" class="defense">내부 주소면 차단</text>
+  <!-- 사용자와 글을 노림 -->
+  <rect x="20" y="192" width="1536" height="156" rx="14" fill="#FFF7ED" stroke="#F97316" stroke-width="1.5"/>
+  <clipPath id="clip-orange"><rect x="20" y="192" width="1536" height="156" rx="14"/></clipPath>
+  <rect x="20" y="192" width="8" height="156" fill="#F97316" clip-path="url(#clip-orange)"/>
+  <text x="48" y="248.0" class="band-title" fill="#9A3412" dominant-baseline="central">사용자와 글을 노림</text>
+  <text x="48" y="280.0" class="band-sub" dominant-baseline="central">로그인한 사용자와</text>
+  <text x="48" y="302.0" class="band-sub" dominant-baseline="central">저장된 글을 노리는 공격</text>
+  <g filter="url(#shadow)">
+    <rect x="290" y="208" width="299" height="124" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+  </g>
+  <path d="M 290 218 a 10 10 0 0 1 10 -10 h 279 a 10 10 0 0 1 10 10 v 34 h -299 z" fill="#FEF2F2"/>
+  <line x1="290" y1="252" x2="589" y2="252" stroke="#FECACA"/>
+  <text x="308" y="231" class="attack">XSS · 글 속 스크립트</text>
+  <path d="M 317 270 l 9 3.5 v 7 c 0 6 -4 10 -9 12.5 c -5 -2.5 -9 -6.5 -9 -12.5 v -7 z" fill="#16A34A"/>
+  <path d="M 312.5 281 l 3 3 l 6 -6" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="336" y="280" class="defense">허용한 태그만 남김</text>
+  <text x="336" y="306" class="defense">CSP로 우리 스크립트만 실행</text>
+  <g filter="url(#shadow)">
+    <rect x="607" y="208" width="299" height="124" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+  </g>
+  <path d="M 607 218 a 10 10 0 0 1 10 -10 h 279 a 10 10 0 0 1 10 10 v 34 h -299 z" fill="#FEF2F2"/>
+  <line x1="607" y1="252" x2="906" y2="252" stroke="#FECACA"/>
+  <text x="625" y="231" class="attack">CSRF · 몰래 보내는 요청</text>
+  <path d="M 634 270 l 9 3.5 v 7 c 0 6 -4 10 -9 12.5 c -5 -2.5 -9 -6.5 -9 -12.5 v -7 z" fill="#16A34A"/>
+  <path d="M 629.5 281 l 3 3 l 6 -6" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="653" y="280" class="defense">요청 출처(Origin)와</text>
+  <text x="653" y="306" class="defense">우리 화면의 토큰 확인</text>
+  <g filter="url(#shadow)">
+    <rect x="924" y="208" width="299" height="124" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+  </g>
+  <path d="M 924 218 a 10 10 0 0 1 10 -10 h 279 a 10 10 0 0 1 10 10 v 34 h -299 z" fill="#FEF2F2"/>
+  <line x1="924" y1="252" x2="1223" y2="252" stroke="#FECACA"/>
+  <text x="942" y="231" class="attack">비밀번호 대입 · 가입 폭주</text>
+  <path d="M 951 270 l 9 3.5 v 7 c 0 6 -4 10 -9 12.5 c -5 -2.5 -9 -6.5 -9 -12.5 v -7 z" fill="#16A34A"/>
+  <path d="M 946.5 281 l 3 3 l 6 -6" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="970" y="280" class="defense">여러 번 틀리면 잠시 차단</text>
+  <text x="970" y="306" class="defense">가입은 IP당 횟수 제한</text>
+  <g filter="url(#shadow)">
+    <rect x="1241" y="208" width="299" height="124" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+  </g>
+  <path d="M 1241 218 a 10 10 0 0 1 10 -10 h 279 a 10 10 0 0 1 10 10 v 34 h -299 z" fill="#FEF2F2"/>
+  <line x1="1241" y1="252" x2="1540" y2="252" stroke="#FECACA"/>
+  <text x="1259" y="231" class="attack">IDOR · 남의 글 엿보기</text>
+  <path d="M 1268 270 l 9 3.5 v 7 c 0 6 -4 10 -9 12.5 c -5 -2.5 -9 -6.5 -9 -12.5 v -7 z" fill="#16A34A"/>
+  <path d="M 1263.5 281 l 3 3 l 6 -6" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="1287" y="280" class="defense">남의 글은</text>
+  <text x="1287" y="306" class="defense">"없는 글"(404)로 답함</text>
+  <!-- 요약을 노림 -->
+  <rect x="20" y="364" width="1536" height="156" rx="14" fill="#F5F3FF" stroke="#8B5CF6" stroke-width="1.5"/>
+  <clipPath id="clip-purple"><rect x="20" y="364" width="1536" height="156" rx="14"/></clipPath>
+  <rect x="20" y="364" width="8" height="156" fill="#8B5CF6" clip-path="url(#clip-purple)"/>
+  <text x="48" y="420.0" class="band-title" fill="#5B21B6" dominant-baseline="central">요약을 노림</text>
+  <text x="48" y="452.0" class="band-sub" dominant-baseline="central">글에 숨긴 지시로</text>
+  <text x="48" y="474.0" class="band-sub" dominant-baseline="central">AI 요약을 조작하는 공격</text>
+  <g filter="url(#shadow)">
+    <rect x="290" y="380" width="299" height="124" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+  </g>
+  <path d="M 290 390 a 10 10 0 0 1 10 -10 h 279 a 10 10 0 0 1 10 10 v 34 h -299 z" fill="#FEF2F2"/>
+  <line x1="290" y1="424" x2="589" y2="424" stroke="#FECACA"/>
+  <text x="308" y="403" class="attack">프롬프트 인젝션 · 숨긴 AI 지시</text>
+  <path d="M 317 442 l 9 3.5 v 7 c 0 6 -4 10 -9 12.5 c -5 -2.5 -9 -6.5 -9 -12.5 v -7 z" fill="#16A34A"/>
+  <path d="M 312.5 453 l 3 3 l 6 -6" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="336" y="452" class="defense">숨긴 글은 요약 전에 뺌</text>
+  <text x="336" y="478" class="defense">AI 요약은 글자로만 씀</text>
+</svg>
