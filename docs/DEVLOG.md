@@ -1317,7 +1317,8 @@ laterbox(나중에 읽기 서비스)의 개발 기록이다. 단계별 테스트
 - 버전 확인(`check-versions.ps1`):
   - 노트북(2026-12-22 08:02, main 배포 ① 저장소): 이미지 태그(postgres 18.7, ollama 0.40.21, cloudflared 2026.12.0, tailscale v1.104.7, nginx 1.30.9-alpine, node 24.19.0-bookworm-slim, amazoncorretto 17.0.21)와 Gradle 9.9.4 일치. 백업 이미지 기반 `postgres:18.7`도 같은 줄로 합쳐 일치. age는 이미지 태그가 아니라 Dockerfile의 고정 지문으로 관리한다. Java 11·Node 22·npm 11.4 "불일치"는 다른 용도로 깔린 것이라 배포와 무관(Task 083과 같음). Orca는 노트북에 설치하지 않아 확인 불가. Docker 29.9.3 / Compose 5.7.0. <!-- secret-scan:allow 버전 번호 -->
   - 개발 PC(2026-12-22 08:03): 불일치 0, 확인 불가 0. Java 17.0.21.1, Node.js 24.19.0, npm 11.17.0, Docker 29.10.1 / Compose 5.8.1, Orca 1.4.314. 이미지 태그는 노트북과 같다. <!-- secret-scan:allow 버전 번호 -->
-- 남은 일: 배포 ②(develop → main, 스크립트·문서만), `backup.ps1` 시간 초과 때 컨테이너 정리에 볼륨 삭제 추가(빈 볼륨만 남음, 다음 코드 작업 때).
+- 배포 ②: PR #138(develop → main, #134~#137) Merge commit `5abe49b`, 태그 `v0.1.1`(2026-12-22). 앱 코드·Compose·백업 이미지 변경이 없어 노트북은 `git pull --ff-only`만 했다(`5abe49b` 확인, 개발자). 각 PR이 유출 점검을 포함한 검수를 받아 배포 PR 검수는 생략했다(개발자 결정, 배포 ①과 같음).
+- 마무리 수정: `backup.ps1`이 시간 초과 때 백업 컨테이너를 지우면서 볼륨은 남겼다. 기반 이미지(postgres)가 데이터 자리(`/var/lib/postgresql`)를 볼륨으로 정해 두어 컨테이너마다 이름 없는 빈 볼륨이 생기기 때문이다. 덤프는 `/backups` 폴더에 쓰므로 볼륨은 비어 있고 보안 영향은 없다. `docker rm -f -v`로 바꿨다. 개발 PC에서 같은 이미지로 확인: `rm -f`는 볼륨 1개를 남기고 `rm -f -v`는 남기지 않았다.
 
 ## 결정 기록
 
