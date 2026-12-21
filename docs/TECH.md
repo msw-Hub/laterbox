@@ -120,7 +120,10 @@
 | `nginx` | 1.30.9-alpine | 관리 통로 중계기(`infra/docker-compose.yml`의 `admin-relay`, nginx `stream`으로 TCP를 그대로 넘김) | 0단계에서 동작 확인(`infra/stage0/compose.yaml`, test-web). 중계 설정은 nginx 공식 문서 stream 모듈(context7 `/websites/nginx`, 2026-12-21 확인). 이 태그에 stream 모듈이 들어 있음(`nginx -V`에 `--with-stream`)과 중계 동작을 개발 PC Docker에서 확인(2026-12-21) |
 
 - 0단계 시험에만 쓴 이미지: `busybox:1.38.0`, `curlimages/curl:8.24.0`. 본 서비스에는 쓰지 않는다.
-- 백업 컨테이너(postgres 클라이언트 + `age`)의 버전은 7단계 백업 Task에서 정한다.
+- 백업 이미지(`infra/backup/Dockerfile`, 직접 빌드 `laterbox-backup:local`, Task 085): `postgres` 18.7(DB와 같은 이미지라 `pg_dump`가 서버와 같은 버전) + `age` **v1.4.0** 실행 파일(`age-v1.4.0-linux-amd64.tar.gz`, 2026-12-01 배포).
+  - 받는 방법: Dockerfile `ADD --checksum=sha256:…`으로 받아 지문이 다르면 빌드가 멈춘다. 공식 배포본에는 체크섬 파일이 없고 서명 증명(`.proof`)만 있어, 2026-12-22 개발 PC에서 공식 안내(age 저장소 `SIGSUM.md`)대로 `sigsum-verify` v0.13.1(임시 Go 컨테이너)로 증명을 확인한 뒤 그 파일의 지문을 고정했다. 다른 파일로는 검증이 실패하는 것도 확인했다.
+  - Debian 기본 패키지 age(1.2.1)는 양자 내성 공개키(`age1pq1…`)를 읽지 못해 쓰지 않는다. v1.4.0 안내가 기존 X25519 키를 경고해 백업 키는 양자 내성으로 만들었다(Task 084).
+  - 버전을 올릴 때는 같은 방법으로 증명을 다시 확인하고 지문을 바꾼다.
 
 ### 3.1 GitHub Actions (2026-12-15)
 
