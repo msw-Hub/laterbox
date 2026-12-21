@@ -15,7 +15,7 @@ NAS에서 가져온 백업으로 빈 DB에 실제 복원해 보고, 노트북에
 param(
     [Parameter(Mandatory = $true)][string]$BackupFile,   # NAS에서 복사해 온 .dump.age (같은 폴더에 .sha256이 있어야 한다)
     [Parameter(Mandatory = $true)][string]$KeyFile,      # age 개인키 파일 경로. 내용은 읽지 않고 컨테이너에 읽기 전용으로만 연결한다
-    [string]$ExpectedCounts                              # 노트북에서 백업 직전에 만든 건수 파일. 없으면 복원 건수만 보여 준다
+    [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string]$ExpectedCounts  # 노트북에서 백업 앞뒤로 만든 건수 파일. 비교 없이는 복구 증명이 아니므로 필수다
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,15 +25,18 @@ $dbImage = 'postgres:18.7'               # 운영 db와 같은 이미지(infra/d
 $restoreImage = 'laterbox-backup:local'  # age와 pg_restore가 들어 있는 백업 이미지(Task 085)
 $network = 'laterbox-restore-net'        # 복원 전용 연결망(--internal: 밖으로 나가지 않음)
 $dbContainer = 'laterbox-restore-db'     # 복원 전용 임시 DB
-# 세션 표는 백업에서 데이터를 뺀다(Task 085). 그래서 건수 비교에서 빼고 따로 표시한다
+$restoreContainer = 'laterbox-restore-run'  # 풀면서 복원하는 컨테이너(개인키가 연결됨). 중단돼도 이 이름으로 찾아 지운다
+# 세션 표는 백업에서 데이터만 뺀다(Task 085). 그래서 복원 쪽에 표가 있고 0건일 때만 "제외"로 통과시킨다
 $sessionTables = @('spring_session', 'spring_session_attributes')
 
 # 표별 건수와 최근 글 3개의 행 지문을 한 열로 낸다. 내용 대신 md5만 내므로 본문·개인정보가 화면에 나오지 않는다.
 # 행 지문은 시각을 글자로 바꾼 값이 들어가므로, DB마다 다른 시간대 설정에 흔들리지 않게 UTC로 맞춘다(-q로 SET 표시를 숨긴다).
-# 노트북에서 쓰는 명령(docs/guides/setup-088-restore-check.md 1절)과 같은 SQL이어야 한다. 바꾸면 둘 다 바꾼다
-$countSql = "set time zone 'UTC'; select 'count,' || c.relname || ',' || (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I', c.relname), false, true, '')))[1]::text from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname = 'public' and c.relkind in ('r', 'p') union all select 'sample,articles:' || a.id || ',' || md5(a::text) from (select * from articles order by id desc limit 3) a order by 1;"
+# 노트북에서 쓰는 명령(docs/guides/setup-088-restore-check.md 1절)과 같은 SQL이어야 한다. 바꾸면 둘 다 바꾼다.
+# 가이드를 화면에서 복사할 때 별표·세로줄·역슬래시가 꾸밈 기호로 사라진 일이 있어 이 세 글자를 쓰지 않는다(count(1), concat)
+$countSql = "set time zone 'UTC'; select concat('count,', c.relname, ',', (xpath('/row/n/text()', query_to_xml(format('select count(1) as n from public.%I', c.relname), false, true, '')))[1]) from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname = 'public' and c.relkind in ('r', 'p') union all (select concat('sample,articles:', a.id, ',', md5(a::text)) from articles a order by a.id desc limit 3) order by 1;"
 
-$script:failed = $false   # 하나라도 실패·불일치면 true
+$script:failed = $false     # 하나라도 실패·불일치면 true
+$script:succeeded = $false  # 비교까지 끝났는지. 중간에 끊기면(Ctrl+C) catch를 건너뛰므로 이 값으로 성공을 판단한다
 
 # 결과 줄을 남긴다. 수준: 정보 / 경고 / 오류
 function Write-Step([string]$level, [string]$message) {
@@ -91,9 +94,11 @@ function ConvertTo-CountTable([string[]]$lines) {
     return $table
 }
 
-# 임시 컨테이너와 연결망을 지운다(없으면 조용히 넘어간다)
+# 임시 컨테이너와 연결망을 지운다(없으면 조용히 넘어간다).
+# -v: postgres 이미지는 데이터 폴더를 익명 볼륨으로 두므로, 볼륨까지 지워야 복원된 평문 데이터가 디스크에 남지 않는다
 function Remove-RestoreResources {
-    [void](Invoke-Docker @('rm', '-f', $dbContainer) 60)
+    [void](Invoke-Docker @('rm', '-f', '-v', $restoreContainer) 60)
+    [void](Invoke-Docker @('rm', '-f', '-v', $dbContainer) 60)
     [void](Invoke-Docker @('network', 'rm', $network) 60)
 }
 
@@ -165,7 +170,7 @@ function Invoke-RestoreCheck {
 
     # 7. 개인키로 풀면서 바로 복원한다. 키와 백업은 읽기 전용으로만 연결하고, 풀린 덤프는 파일로 남지 않는다
     $restoreWatch = [System.Diagnostics.Stopwatch]::StartNew()
-    $r = Invoke-Docker @('run', '--rm', '--network', $network,
+    $r = Invoke-Docker @('run', '--rm', '--name', $restoreContainer, '--network', $network,
         '-v', ($KeyFile + ':/run/restore/key:ro'), '-v', ($BackupFile + ':/run/restore/backup.age:ro'),
         '--entrypoint', 'bash', $restoreImage, '-c',
         'set -euo pipefail; age -d -i /run/restore/key /run/restore/backup.age | pg_restore --no-owner --no-privileges --exit-on-error -h restoredb -U postgres -d laterbox') 1800
@@ -184,12 +189,13 @@ function Invoke-RestoreCheck {
     if ($r.TimedOut -or $r.ExitCode -ne 0) { Write-Step '오류' '복원된 DB의 건수를 읽지 못했습니다'; $script:failed = $true; return }
     $restored = ConvertTo-CountTable ($r.StdOut -split "`r?`n")
 
-    # 9. 노트북 기록과 비교한다. 기록이 없으면 복원 건수만 보여 준다
-    if (-not $ExpectedCounts) {
-        Write-Step '경고' '비교할 건수 파일(-ExpectedCounts)이 없어 복원 결과만 보여 줍니다'
-        foreach ($key in $restored.Keys) { Write-Host ('    ' + $key + ' = ' + $restored[$key]) }
-        return
-    }
+    # 9. 노트북 기록과 비교한다
+    #    (비교를 생략하는 길은 두지 않는다: 건수 파일 없이 끝나면 복구 증명이 아니다)
+    # if (-not $ExpectedCounts) {
+    #     Write-Step '경고' '비교할 건수 파일(-ExpectedCounts)이 없어 복원 결과만 보여 줍니다'
+    #     foreach ($key in $restored.Keys) { Write-Host ('    ' + $key + ' = ' + $restored[$key]) }
+    #     return
+    # }
     if (-not (Test-Path -LiteralPath $ExpectedCounts -PathType Leaf)) {
         Write-Step '오류' '건수 파일이 없습니다'
         $script:failed = $true
@@ -213,7 +219,8 @@ function Invoke-RestoreCheck {
         if ($expected.Contains($key)) { $want = $expected[$key] }
         if ($restored.Contains($key)) { $got = $restored[$key] }
         $tableName = $key.Substring($key.IndexOf(':') + 1)
-        if ($key.StartsWith('count:') -and $sessionTables -contains $tableName) {
+        # 세션 표는 복원 쪽에 표가 있고 0건일 때만 통과(표가 빠졌거나 데이터가 들어갔으면 불일치)
+        if ($key.StartsWith('count:') -and $sessionTables -contains $tableName -and $restored.Contains($key) -and $got -eq '0') {
             $verdict = '제외(세션 데이터는 백업하지 않음)'
         } elseif ($want -eq $got) {
             $verdict = '일치'
@@ -229,6 +236,7 @@ function Invoke-RestoreCheck {
         Write-Host ('{0,-44} {1,10} {2,10}  {3}' -f $key, $want, $got, $verdict)
     }
     Write-Host ''
+    $script:succeeded = $true
 }
 
 $totalWatch = [System.Diagnostics.Stopwatch]::StartNew()
@@ -239,14 +247,14 @@ try {
     $script:failed = $true
 } finally {
     # 10. 임시 DB와 연결망을 지운다. 복원된 데이터는 남기지 않는다
-    try { Remove-RestoreResources } catch { Write-Step '경고' '임시 DB를 지우지 못했습니다. docker rm -f laterbox-restore-db' }
+    try { Remove-RestoreResources } catch { Write-Step '경고' '임시 DB를 지우지 못했습니다. docker rm -f -v laterbox-restore-run laterbox-restore-db' }
     $totalWatch.Stop()
-    if ($script:failed) {
+    if ($script:failed -or -not $script:succeeded) {
         Write-Step '오류' ('복구 확인 실패 (전체 ' + [math]::Round($totalWatch.Elapsed.TotalSeconds, 1) + '초)')
     } else {
         Write-Step '정보' ('복구 확인 끝 (전체 ' + [math]::Round($totalWatch.Elapsed.TotalSeconds, 1) + '초). 임시 DB는 지웠습니다')
     }
 }
 
-if ($script:failed) { exit 1 }
+if ($script:failed -or -not $script:succeeded) { exit 1 }
 exit 0
