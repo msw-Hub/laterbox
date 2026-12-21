@@ -65,23 +65,50 @@ infra/backup/backup.sh     ← 컨테이너 안의 bash가 읽는다: 실행할 
 ## 4. 매일 도는 흐름 (Task 086·087)
 
 ```
-작업 스케줄러 (매일 19시쯤, NAS가 켜진 08~22시 안)
-  └→ PowerShell 백업 스크립트 (Task 086)
-       ├→ NAS 공유 폴더 접속 확인 (안 되면 덤프 전에 실패)
-       ├→ docker info → db 켜기 → pg_isready 반복
-       ├→ docker compose run --rm -T backup
-       │     └→ 종료 코드 0인지 먼저 확인, 출력된 파일 이름 하나만 집는다
-       ├→ NAS로 복사 → 양쪽 체크섬 비교 → 같을 때만 .sha256 표시 파일
-       └→ 노트북의 잠긴 파일 삭제, 성공 로그
+작업 스케줄러 (매일 19시쯤, NAS가 켜진 08~22시 안, 노트북 평소 Windows 계정)
+  └→ infra/scripts/backup.ps1 (Task 086)
+       0. 같은 백업이 돌고 있으면 건너뜀(잠금)
+       1. infra/.env에서 BACKUP_NAS_DIR·BACKUP_DIR·웹훅 주소만 읽음
+       2. 지난번에 남은 .partial 삭제
+       3. NAS 접속 확인 ── 안 되면 "NAS 접속 불가"(경고), 덤프 전에 끝
+       4. docker info ──── 안 되면 실패
+       5. db 켜기 → pg_isready(최대 60초)
+       6. docker compose run --rm -T backup
+            └→ 종료 코드 먼저 → 출력이 파일 이름 정확히 한 줄인지 → 파일 있고 크기 > 0
+       7. NAS로 같은 이름 복사(이미 있으면 실패, 덮어쓰지 않음)
+       8. NAS 파일을 다시 읽은 체크섬 = 원본일 때만
+       9. 옆에 .sha256 표시 파일(sha256sum 형식)
+      10. 로컬 잠긴 파일 삭제(실패한 날도 삭제, 다음 날 새로 만듦)
+      11. 스크립트가 켠 db면 끔(그사이 서버가 떠 있으면 그대로)
+      12. 로그 한 줄 + 디스코드 알림 한 줄
+  종료 코드: 성공 0, 실패 1 (작업 스케줄러 "마지막 실행 결과")
                 │
                 ▼
            NAS에 날짜별로 쌓임 (최근 30일치, 월 1회 개발자가 NAS 관리 화면에서 정리)
 ```
 
-Task 086 스크립트가 지킬 규칙(Task 085 계획 검토에서 나옴):
-- `backup.sh`가 출력한 이름의 파일만 올린다. 폴더를 훑어 고르지 않는다(예전 실패로 남은 파일을 올리지 않게).
-- `*.partial`은 절대 올리지 않는다. 시작할 때 남아 있으면 경고 로그를 남기고 지운다.
+지키는 규칙(Task 085·086 계획 검토에서 나옴):
+- `backup.sh`가 출력한 이름의 파일만 올린다. 폴더를 훑어 고르지 않는다.
+- `*.partial`은 절대 올리지 않는다.
 - 파일 크기만으로 성공을 판단하지 않는다. 빈 덤프도 암호화하면 머리글 때문에 수 KB가 된다. 종료 코드를 먼저 본다.
+- 체크섬이 다르면 NAS 파일은 그대로 둔다(백업 계정은 지울 수 없다). 표시 파일이 없으므로 복구 때 쓰이지 않는다.
+- 로그(`backups/logs/backup-YYYY-MM.log`)와 디스코드에는 고정 문구만 남긴다. NAS 경로(집 안 IP), 웹훅 주소, 오류 원문은 남기지 않는다.
+- db 끄기만 실패하면 백업은 성공으로 두고 경고만 남긴다. 디스코드 전송이 실패해도 백업 결과는 그대로다.
+
+### 결과 확인
+
+| 어디서 | 무엇을 |
+|---|---|
+| 디스코드 | 매번 성공·실패 한 줄. 노트북을 켜지 않은 날은 소식이 없는 것이 정상 |
+| 노트북 로그 | `Get-Content backups\logs\backup-<연-월>.log -Tail 10` (실패 이유가 가장 자세함) |
+| 작업 스케줄러 | 마지막 실행 결과 `0x0` 성공, `0x1` 실패 |
+| NAS 폴더 | 날짜 파일 옆에 `.sha256`이 있어야 진짜 성공 |
+
+### NAS 연결 규칙
+
+- Windows는 NAS 접속 계정을 폴더가 아니라 **주소별**로 기억하고, 같은 주소에 두 계정을 함께 쓰지 못한다(오류 1219).
+- 그래서 노트북에서는 **NAS IP를 백업 계정 전용**으로 둔다. 다른 계정으로 NAS를 쓸 일이 생기면 IP 대신 NAS 이름으로 접속한다. Windows는 둘을 다른 서버로 본다.
+- 작업 스케줄러에서 "암호 저장 안 함"(S4U) 방식을 고르면 네트워크 폴더에 접근하지 못한다(Task 087에서 주의).
 
 ## 5. 배포할 때 (노트북)
 
@@ -92,7 +119,7 @@ docker compose -f infra/docker-compose.yml --profile server up -d --build
 docker compose -f infra/docker-compose.yml --profile backup build backup
 ```
 
-`infra/.env`에 `BACKUP_AGE_RECIPIENT`(공개키)가 있어야 한다. `BACKUP_DIR`은 비워 두면 저장소 맨 위 `backups/`이고, 상대 경로는 `infra/` 기준이다.
+`infra/.env`에 `BACKUP_AGE_RECIPIENT`(공개키), `BACKUP_NAS_DIR`, `BACKUP_DISCORD_WEBHOOK_URL`이 있어야 한다. 노트북 첫 설정은 `docs/guides/setup-086-laptop-backup.md`. `BACKUP_DIR`은 비워 두면 저장소 맨 위 `backups/`이고, 상대 경로는 `infra/` 기준이다.
 
 ## 6. 복구 흐름 (Task 088, 개발 PC)
 
