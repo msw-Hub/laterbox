@@ -2,6 +2,8 @@
 
 0단계(Task 008·009) 임시 구성이다. 본 서비스 Compose(Task 021)와 별개이며, 호스트 포트를 열지 않는다.
 
+본 서비스 배포는 `infra/docker-compose.yml`의 `server` profile로 옮겼다(Task 081). 이 폴더는 0단계 기록용으로 남긴다.
+
 ## 파일
 
 | 파일 | 역할 |
