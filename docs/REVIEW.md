@@ -1385,8 +1385,8 @@ laterbox의 리뷰 기록이다(PRD DP-05). Antigravity CLI의 검수 결과와 
 
 | # | 항목 | 결과 | 비고 |
 |---|---|---|---|
-| 1 | 비밀번호·토큰·API 키·개인키·URL 인증 정보 | 없음 | `tskey`·`eyJ`·`password`·`token`·`secret`·개인키 헤더·`://사용자:값@` 검색 결과는 `review-handler.md` 점검 목록의 패턴 이름뿐 |
-| 2 | 실제 IP·외부 접속 주소 | 없음 | 숫자 4마디 일치는 Corretto 17.0.21.1 등 버전 문자열뿐. `.ts.net`·QuickConnect·DDNS 주소는 `review-handler.md`의 점검 목록에서 패턴 이름으로만 등장 |
+| 1 | 비밀번호·토큰·API 키·개인키·URL 인증 정보 | 없음 | `tskey`·`eyJ`·`password`·`token`·`secret`·개인키 헤더·`://사용자:값@` 검색 결과는 `review-handler.md` 점검 목록의 패턴 이름뿐 | <!-- secret-scan:allow 검수 기록의 패턴 이름 -->
+| 2 | 실제 IP·외부 접속 주소 | 없음 | 숫자 4마디 일치는 Corretto 17.0.21.1 등 버전 문자열뿐. `.ts.net`·QuickConnect·DDNS 주소는 `review-handler.md`의 점검 목록에서 패턴 이름으로만 등장 | <!-- secret-scan:allow 버전 문자열 -->
 | 3 | 이메일·사람 이름·가족 계정 이름 | 없음 | 이메일 형태 0건. 가족 이름 없음 |
 | 4 | 실제 공유 폴더·계정 이름, SID | 없음 | DEVLOG·PRD 모두 `<백업폴더>`, `\\NAS\backup`(PRD 기존 예시)만. SID 형태 0건 |
 | 5 | 조합 시 접근에 도움 되는 정보 | 없음 | DEVLOG에 NAS 모델·파일 시스템·스냅샷 도구와 08:00~22:00 가동 시간이 있으나 주소·계정·폴더가 없어 접근 경로가 되지 않음(PR #18 기록과 같은 판단) |
