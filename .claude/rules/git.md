@@ -12,6 +12,7 @@
 | `hotfix/*` | 운영 중 긴급 수정 | `main` | `main`과 `develop` 둘 다 | `main` 병합 후 노트북 배포 |
 
 - `main`과 `develop`에는 직접 커밋하지 않는다. 항상 작업 브랜치에서 합친다.
+- GitHub 보호 규칙(ruleset `main-develop 보호`)이 두 브랜치를 지킨다: 삭제 금지, 강제 푸시 금지, PR로만 병합(승인 0명), CI 검사 3개 통과 필수. 관리자도 예외가 없다. 규칙을 끄거나 바꾸는 일은 개발자가 한다.
 
 ## 브랜치 이름
 
@@ -77,7 +78,7 @@
 - Claude Code에서는 푸시, PR 생성·병합 명령마다 허락 창이 뜬다(`.claude/settings.json`). 허락 창은 명령 글자를 보고 뜨므로 위 형태 그대로 쓰고, `git -C <폴더> push`처럼 창을 피해 가는 형태로 바꾸지 않는다. 창을 허락받아도 묶음안을 먼저 보이는 규칙은 그대로다.
 - 허락 창이 뜨는 명령은 다른 명령과 이어 붙이지 않고 따로 짧게 실행한다. 명령 설명에는 무슨 작업인지와 왜 허락이 필요한지를 쓴다(명령 글자는 개발자가 읽기 어렵다). PR은 번호만 쓰지 않고 뒤 괄호에 작업 이름을 붙인다(예: PR #61(작업 워커 실행 루프)).
 - PR 본문에는 관련 Task 번호, 바꾼 내용, 실행한 테스트와 결과를 적는다.
-- **GitHub Actions 검사 3개(백엔드, 프론트엔드, 비밀 값)가 모두 통과한 것을 확인한 뒤 병합한다.** 지금 요금제에서는 실패해도 병합이 막히지 않으므로 직접 확인한다: `gh api repos/msw-Hub/laterbox/commits/<커밋>/check-runs --jq ".check_runs[] | [.name, .status, .conclusion] | @tsv"`
+- **GitHub Actions 검사 3개(백엔드, 프론트엔드, 비밀 값)가 모두 통과한 것을 확인한 뒤 병합한다.** 통과하기 전에는 보호 규칙이 병합을 막는다. 막혔을 때 규칙을 우회하지 않고 원인을 고친다. 결과는 이렇게 본다: `gh api repos/msw-Hub/laterbox/commits/<커밋>/check-runs --jq ".check_runs[] | [.name, .status, .conclusion] | @tsv"`
 - **병합 전 리뷰와 지적 처리는 `AGENTS.md` 5절을 따른다.**
 - 반영분 커밋과 병합은 각각 묶음안을 보이고 허락을 받은 뒤 한다.
 - 위 PR 규칙(검수 대상 `git diff develop...<브랜치>`, Squash 병합 `merge_method=squash`)은 `feature/*` → `develop` PR 기준이다. `main` 대상 PR(배포 `develop` → `main`, `hotfix/*` → `main`)은 `git diff main...<브랜치>`로 검수하고 Merge commit으로 병합한다("작업 흐름" 절).
