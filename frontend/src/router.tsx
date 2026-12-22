@@ -15,6 +15,7 @@ import { readAction, readLoader } from './pages/read/readData'
 import { SaveRedirect } from './pages/save/SaveRedirect'
 import { SignupPage } from './pages/signup/SignupPage'
 import { loginPath } from './lib/safeNextPath'
+import { savePath } from './lib/sharedUrl'
 import { signupAction } from './pages/signup/signupAction'
 
 // 로그인하지 않아도 볼 수 있는 화면
@@ -34,7 +35,11 @@ async function rootLoader({ request }: LoaderFunctionArgs) {
   const isPublicPath = PUBLIC_PATHS.includes(url.pathname)
   if (user && isPublicPath) throw redirect('/')
   // 4. 로그인 전이면 보호된 화면 대신 로그인으로 보내되, 로그인 뒤 돌아올 수 있게 지금 경로를 next로 붙인다(FR-17)
-  if (!user && !isPublicPath) throw redirect(loginPath(url.pathname + url.search, url.origin, false))
+  //    빠른 저장은 저장할 주소만 남긴다. 공유로 온 긴 글을 그대로 붙이면 next 길이 상한에 걸려 주소를 잃는다(Task 113)
+  if (!user && !isPublicPath) {
+    const currentPath = url.pathname === '/save' ? savePath(url.searchParams) : url.pathname + url.search
+    throw redirect(loginPath(currentPath, url.origin, false))
+  }
   return { user }
 }
 
@@ -67,7 +72,7 @@ export const router = createBrowserRouter([
       { index: true, Component: ListPage, loader: listLoader, action: listAction },
       { path: 'articles/:articleId', Component: ReadPage, loader: readLoader, action: readAction },
       { path: 'admin', Component: AdminPage, loader: adminLoader, action: adminAction },
-      // 빠른 저장 주소(FR-17). 북마클릿·크롬 확장이 여는 고정 주소이고, 실제 저장 창은 목록 화면이 연다
+      // 빠른 저장 주소(FR-17). 북마클릿·크롬 확장·안드로이드 공유(public/manifest.json)가 여는 고정 주소이고, 실제 저장 창은 목록 화면이 연다
       { path: 'save', Component: SaveRedirect },
     ],
   },
