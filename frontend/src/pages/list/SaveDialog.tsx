@@ -200,6 +200,9 @@ function BookmarkletGuide({ open }: { open?: boolean /* 투어 미리보기에�
         laterbox에 저장
       </a>
       <p className="form-help">일부 사이트에서는 버튼이 동작하지 않을 수 있습니다. 그때는 주소를 복사해 저장해 주세요.</p>
+      <p className="form-help">
+        안드로이드 휴대폰에서는 크롬 메뉴의 &lsquo;홈 화면에 추가&rsquo;로 laterbox를 설치하세요. 그다음 읽던 글의 공유 메뉴에서 laterbox를 고르면 저장 창이 열립니다.
+      </p>
     </details>
   )
 }
