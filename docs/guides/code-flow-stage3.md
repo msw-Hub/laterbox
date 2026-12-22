@@ -1,10 +1,16 @@
 # 3단계 SSRF 방어 코드 흐름 (요청 순서대로 읽기)
 
-3단계에서 만든 SSRF 방어(서버가 남의 주소를 대신 열어 주다가 내부망에 들어가는 공격 막기)를 **요청이 들어와 연결이 열리는 순서**로 따라간다. 이 문서는 2026-12-16의 로컬 브랜치 `feature/052-ssrf-integration`(Task 045~052가 쌓인 브랜치) 코드를 직접 읽고 썼다. 설명 문서이며 근거 문서는 아니다(근거는 PRD 5.2와 `docs/guides/ssrf-scenarios.md`).
+3단계에서 만든 SSRF 방어(서버가 남의 주소를 대신 열어 주다가 내부망에 들어가는 공격 막기)를 **요청이 들어와 연결이 열리는 순서**로 따라간다. 2026-12-16에 처음 썼고, 2026-12-22에 지금 코드와 다시 대조했다. 설명 문서이며 근거 문서는 아니다(근거는 PRD 5.2와 `docs/guides/ssrf-scenarios.md`).
 
 SSRF가 무엇이고 왜 막는지는 `docs/guides/ssrf-scenarios.md` 1~3절에 있다. 이 문서는 "코드가 어떤 순서로 막는가"만 다룬다.
 
-> 아직 연결하지 않은 것: 워커(작업 처리기)가 `SafeHttpClient.fetch`를 부르는 부분은 4단계 Task 055(본문 수집 처리기)에서 붙인다. 지금은 저장 API(흐름 1)만 실제 요청에 연결되어 있고, 흐름 2~6은 테스트가 직접 부른다.
+두 번으로 나뉘어 실행된다. 흐름 1은 저장 요청 안에서, 흐름 2~6은 나중에 워커가 그 글을 수집할 때 돈다.
+
+```text
+저장 요청 → ArticleSaveService.save → 흐름 1 → 작업 등록
+   (최대 5초 뒤)
+JobWorker.runOnce → ExtractJobHandler.handle → SafeHttpClient.fetch → 흐름 2~6
+```
 
 예시는 둘로 통일한다.
 
@@ -81,7 +87,7 @@ SSRF가 무엇이고 왜 막는지는 `docs/guides/ssrf-scenarios.md` 1~3절에 
 
 ## 흐름 2. 수집 한 번: `SafeHttpClient.fetch` 전체 순서
 
-**누가 무엇을 하나**: 워커가 저장된 주소의 HTML을 가져올 때 부르는 유일한 입구다(4단계에서 연결). 안에서 리다이렉트를 직접 따라가며 단계마다 다시 검사하고, 마지막에 HTML을 정해진 양까지만 읽는다. 택배 기사가 "다른 주소로 가 주세요" 쪽지를 받을 때마다 출입 금지 목록을 다시 확인하고, 전체 배달 시간은 15초로 정해 둔 것과 같다.
+**누가 무엇을 하나**: 워커가 저장된 주소의 HTML을 가져올 때 부르는 유일한 입구다(`ExtractJobHandler.handle`의 2번이 부른다). 안에서 리다이렉트를 직접 따라가며 단계마다 다시 검사하고, 마지막에 HTML을 정해진 양까지만 읽는다. 택배 기사가 "다른 주소로 가 주세요" 쪽지를 받을 때마다 출입 금지 목록을 다시 확인하고, 전체 배달 시간은 15초로 정해 둔 것과 같다.
 
 값 예시: 공격 주소 `http://evil.example/` → 302 `Location: http://169.254.169.254/`
 
@@ -184,10 +190,10 @@ reader1의 정상 주소라면 4번에서 200 HTML이 오고, 6번(상태 코드
 | 1 | `readBody` 1번 → `isHtml` | `text/html`, `application/xhtml+xml`만(대소문자·`charset` 무관). 헤더가 없거나 `text/html-evil`, `text/plain`이면 `UNSUPPORTED_CONTENT_TYPE` | 통과 |
 | 2 | `readBody` 2번 | `Content-Length`는 보지 않는다. OkHttp가 gzip을 풀어 주는 스트림에서 8KB씩 읽으며 센다 | 누적 바이트 |
 | 3 | `readBody` 3번 | 누적이 5,242,880바이트를 넘는 순간 `RESPONSE_TOO_LARGE`. 메모리에는 한도 + 한 조각까지만 쌓인다 | 예외 |
-| 4 | `readBody` 4번 (한도 안일 때) | 글자로 바꾸지 않고 바이트와 헤더의 `charset`(없으면 null)을 넘긴다. 글자 변환은 추출 단계(Task 055)가 문서의 meta 태그까지 보고 한다(PRD SSRF-10, EUC-KR 깨짐 방지) | `FetchResult.body`, `FetchResult.charset` |
+| 4 | `readBody` 4번 (한도 안일 때) | 글자로 바꾸지 않고 바이트와 헤더의 `charset`(없으면 null)을 넘긴다. 글자 변환은 다음 단계인 `PageMetadataExtractor.parse`가 문서의 meta 태그까지 보고 한다(PRD SSRF-10, EUC-KR 깨짐 방지) | `FetchResult.body`, `FetchResult.charset` |
 
 - 읽는 시간도 흐름 2의 같은 마감에 들어간다. 첫 바이트가 20초 늦거나 1초에 1바이트씩 오면 마감에 끊겨 `NETWORK_ERROR`(재시도).
-- 이 HTML을 jsoup로 해석하는 것은 4단계다(`Jsoup.parse(InputStream, charsetName, baseUri)`만, SSRF-10).
+- 이 HTML을 jsoup로 해석하는 것은 `ExtractJobHandler.handle`의 3번이다. 받아 둔 바이트만 해석하고(`Jsoup.parse(InputStream, charsetName, baseUri)`), jsoup가 직접 접속하게 하지 않는다(SSRF-10).
 
 ---
 
@@ -195,7 +201,5 @@ reader1의 정상 주소라면 4번에서 200 HTML이 오고, 6번(상태 코드
 
 - **판정은 하나, 묻는 곳은 넷**: 분류기 `isBlocked` 하나를 흐름 1(저장 글자), 흐름 2·5(요청 글자), 흐름 3(DNS 응답), 흐름 4(실제 연결)가 함께 쓴다. 대역을 고치면 네 곳이 같이 바뀐다.
 - **왜 겹이 여러 개인가**: IP 표기는 DNS를 지나지 않아(흐름 3이 못 봄) 흐름 1·2가 막고, 도메인은 글자로는 알 수 없어(흐름 1이 못 봄) 흐름 3이 막는다. 흐름 4는 앞 겹이 놓친 무엇이든 마지막에 막는 안전망이다.
-- **실패 유형의 차이**: 막힌 것(`SSRF_BLOCKED`)과 형식 위반(`INVALID_URL`), 크기·형식(`RESPONSE_TOO_LARGE`, `UNSUPPORTED_CONTENT_TYPE`)은 다시 해도 같아서 즉시 실패, 연결 실패·DNS 실패·시간 초과(`NETWORK_ERROR`)와 408·429·5xx는 재시도다(PRD 4.6). 재시도 횟수 정책은 Task 058에서 유형별로 넣는다.
+- **실패 유형의 차이**: 막힌 것(`SSRF_BLOCKED`)과 형식 위반(`INVALID_URL`), 크기·형식(`RESPONSE_TOO_LARGE`, `UNSUPPORTED_CONTENT_TYPE`)은 다시 해도 같아서 즉시 실패, 연결 실패·DNS 실패·시간 초과(`NETWORK_ERROR`)와 408·429·5xx는 재시도다(PRD 4.6). 유형별 횟수는 `JobRetryPolicy.maxAttempts`가 정한다(즉시 실패 1회, 재시도 4회. `code-flow-stage2.md` 흐름 7).
 - **저장 때와 수집 때가 다른 점**: 저장 때는 막히면 모두 400 `INVALID_URL`(이유를 숨김), 수집 때는 이유별 유형으로 작업에 기록한다.
-
-막히는 단계가 있으면 "흐름 3의 4번"처럼 번호로 물어보면 그 단계 코드를 더 풀어 쓴다.

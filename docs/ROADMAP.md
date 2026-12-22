@@ -455,8 +455,8 @@
 - [x] `ollama`: `mem_limit`, `cpus`, `OLLAMA_KEEP_ALIVE`, `OLLAMA_NUM_PARALLEL=1` (IC-03)
 - [x] 비밀 값은 `.env`로 분리하고 커밋하지 않음. 만든 뒤 `git check-ignore -v <.env 경로>`로 제외되는지 확인한다 — 2026-12-15: `infra/.env`가 `.gitignore`의 `*.env`로 제외됨
 - [x] `.env.example`(신규)에 환경 변수 **이름만** 적는다: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`와 Compose에서 쓰는 변수. 위치는 Compose 파일이 `.env`를 읽는 폴더로 한다 (2026-12-15 개발자 결정, PR #33 검수) — 2026-12-15: `infra/.env.example`. `DB_URL`은 `db` 서비스 주소로 정해져 있어 Compose 파일에 적고, `.env`에는 계정과 Ollama 상한만 둔다
-- [ ] 화면용 컨테이너는 따로 두지 않는다. 화면은 `api` 이미지에 함께 넣으며(명세서 8장, 2026-12-13) 화면이 생긴 뒤 Task 105에서 한다
-- [ ] `backup` 서비스 자리는 7단계(Task 085)에서 추가
+- [x] 화면용 컨테이너는 따로 두지 않는다. 화면은 `api` 이미지에 함께 넣으며(명세서 8장, 2026-12-13) 화면이 생긴 뒤 Task 105에서 한다 — Task 105에서 완료
+- [x] `backup` 서비스 자리는 7단계(Task 085)에서 추가 — Task 085에서 완료
 - [x] 기본 `infra/docker-compose.yml`은 `db`·`ollama` 호스트 포트를 공개하지 않는다. 개발 PC에서 DB 직접 접속이 필요할 때만 개발용 오버라이드 `infra/docker-compose.dev.yml`(신규, 가정 경로)로 `127.0.0.1`에만 매핑한다(`.claude/rules/environment.md` Docker 절). 노트북 서버 배포에는 오버라이드를 쓰지 않는다
 - 완료 기준(개발 PC, 기본 파일 기준 — 오버라이드 없이 실행): `docker compose config` 성공, `docker compose up -d` 후 `docker compose ps`에서 db·api가 정상. `docker compose port db 5432`·`docker compose port ollama 11434`·`docker compose port api <관리 포트>`가 비어 있음을 확인하고, `docker compose config --images`에 `latest` 태그가 없음을 확인해 DEVLOG에 기록 — 결과(2026-12-15): 모두 통과, DEVLOG "Task 021"
 
@@ -1175,7 +1175,7 @@
 #### Task 073: 5단계 리뷰·DEVLOG 기록과 완료 판정 ✅
 - 태그: [H] · 담당: 개발자 (리뷰 Antigravity, 기록 Claude) · 요구사항: 10장 5단계, DP-05, DP-15 · 선행: Task 065~072
 - [x] Antigravity CLI가 리뷰해 Orca `worker_done`으로 보고 → Claude가 `docs/REVIEW.md`에 기록. Antigravity가 구현한 부분이 있으면 Claude가 리뷰해 같은 파일에 기록 — 5단계 백엔드 전체 검수, 중간 1·낮음 4를 PR #116에서 반영(Antigravity 구현분 없음)
-- [ ] 수동 실행 상태 전이 코드와 태그 필터가 들어간 검색 쿼리를 개발자가 설명할 수 있는지 확인 — 2~4단계처럼 전체 작업 뒤로 미룸(개발자 결정 2026-12-19). 흐름 문서 `docs/guides/code-flow-stage5.md` 7절 질문으로 확인
+- [ ] 수동 실행 상태 전이 코드와 태그 필터가 들어간 검색 쿼리를 개발자가 설명할 수 있는지 확인 — 2~4단계처럼 전체 작업 뒤로 미룸(개발자 결정 2026-12-19). 흐름 문서 `docs/guides/code-flow-stage5.md`
 - [x] 요약 결과, 측정값, CPU 확인 결과, 태그 표기에 대한 판단(6절 R-45)이 DEVLOG에 있는지 확인 — DEVLOG Task 071·072
 - [x] check-versions.ps1 결과 기록 (개발 PC, `docs/TECH.md` 버전 표와 비교. Task 072에서 모델을 확정했으면 Ollama 이미지 태그·모델이 표와 맞는지 포함) — 불일치 0, ollama 0.40.21·`gemma4:e4b` 일치
 - 완료 기준: `.\gradlew.bat test` 전체 통과, 5단계 끝났다는 기준이 DEVLOG에 PASS로 남는다
@@ -1732,3 +1732,4 @@
 | 2026-12-22 | 배포 ② main `5abe49b`(PR #138), 태그 `v0.1.1`, 노트북 pull 확인. `backup.ps1` 시간 초과 때 빈 볼륨도 지우게 수정(마무리 PR). 진행 숫자 변화 없음(109/109) |
 | 2026-12-22 | 새 Task 113(안드로이드 공유 메뉴로 저장) 추가(명세서 FR-17 (4), 개발자 결정). 선택 기능 0/3 → 0/4. 필수 진행 숫자 변화 없음(109/109) |
 | 2026-12-22 | Task 113 🔄 → ✅(휴대폰 확인), 선택 기능 0/4 → 1/4. 배포 ③ main `8fbbb75`(PR #141), 태그 `v0.2.0`. 필수 진행 숫자 변화 없음(109/109) |
+| 2026-12-22 | 4단계 코드 흐름 문서 `docs/guides/code-flow-stage4.md` 추가. 끝난 항목 2개(Task 021의 화면 이미지·`backup` 서비스)의 체크 표시 반영. 진행 숫자 변화 없음 |

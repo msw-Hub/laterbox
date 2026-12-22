@@ -1,4 +1,4 @@
-# SSRF 방어 입문: 나중에 읽는 순서 안내 (3단계)
+# SSRF 방어 입문: 전체 그림과 읽는 순서 (3단계)
 
 3단계 코드를 처음 읽는 사람을 위한 문서다. 배경지식이 "남의 서버를 대신 찔러 보게 만드는 공격" 정도라고 가정한다.
 여기서 큰 그림을 잡은 뒤 `ssrf-scenarios.md`(시나리오 목록)와 `code-flow-stage3.md`(코드 호출 순서)로 넘어간다.
@@ -72,11 +72,3 @@ laterbox는 사용자가 준 URL을 **서버가 대신 받아 온다.** 공격�
 3. `code-flow-stage3.md`: 흐름 1(저장) → 흐름 2(수집 전체) → 흐름 3·4(DNS·연결) → 흐름 5·6
 4. 테스트 하나로 실제 모습 보기: `backend/src/test/java/com/laterbox/infra/http/SsrfScenarioReportTest.java`
    (`.\gradlew.bat test --tests "*SsrfScenarioReportTest"` 실행 뒤 `backend/build/ssrf-scenario-report.md`)
-
-## 7. 다 읽었는지 스스로 확인하는 질문 (Task 053 설명 확인 대신)
-
-1. `http://2130706433/`는 어느 겹에서, 왜 막히나?
-2. DNS 검사(겹2)가 있는데 연결 직전 검사(겹3)는 왜 또 필요한가?
-3. 리다이렉트를 OkHttp가 자동으로 따라가게 두면 무엇이 빠지나?
-4. DNS가 공인 IP 둘을 줘도 왜 첫 주소 하나만 넘기나? (힌트: OkHttp는 한 주소 연결이 막히면 DNS가 준 다음 주소로 다시 붙는다)
-5. 압축 폭탄은 왜 "압축을 푼 뒤" 크기로 세야 하나?

@@ -3,6 +3,7 @@
 이 문서는 ROADMAP Task 006을 개발자가 혼자 끝낼 수 있게 정리한 것이다. 노트북(갤럭시북3 프로, Windows 11 Home)은 프로젝트가 끝난 뒤에도 개인용으로 쓴다. 그래서 **기본 설정은 바꾸지 않고**, 서버로 켜 둘 때만 쓰는 **프로젝트 전용 전원 관리 옵션 하나**를 만든다.
 
 - 근거: PRD 1장(배포), IC-04(재부팅), IC-05(Windows 업데이트), IC-06(네트워크), IC-07(전원·발열), 11장(상시 운영 안 함)
+- 갱신: 2026-12-22 (서비스를 켜고 끄는 명령을 배포 가이드로 연결)
 - 결정(2026-12-11): 노트북은 **필요할 때와 포트폴리오 시연 때만** 서버로 켠다. 꺼져 있으면 공개 주소에 접속되지 않으며, 이 한계는 README에 적는다.
 - 어디서: **노트북**. 확인 단계 일부는 개발 PC
 - 준비물: 충전기, 노트북 거치대(서버로 켜 둘 때)
@@ -59,10 +60,10 @@ powercfg /list
    powercfg /setactive <laterbox 서버 GUID>
    powercfg /getactivescheme   # "laterbox 서버"인지 확인
    ```
-3. Docker Desktop을 켜고 서비스를 띄운다(Task 007, 6단계 이후 `docker compose up -d`).
+3. Docker Desktop을 켜고 서비스를 띄운다(명령은 `setup-081-laptop-deploy.md` 5절 2번).
 
 **끌 때**
-1. 서비스를 내린다(6단계 이후 `docker compose down`). Docker Desktop은 필요 없으면 종료한다.
+1. 서비스를 내린다(`setup-081-laptop-deploy.md` 9절. `--profile server`를 빼면 통로 컨테이너가 남는다). Docker Desktop은 필요 없으면 종료한다.
 2. 원래 옵션으로 되돌린다.
    ```powershell
    powercfg /setactive <원래 옵션 GUID>
