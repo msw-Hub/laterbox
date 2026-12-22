@@ -128,7 +128,7 @@
 | 회원   | 자기 글 저장·조회·검색·삭제                                                                  |
 | 데모   | 예시 글 조회·검색만. 변경 요청은 서버가 403으로 막는다                                       |
 
-저장은 화면의 저장 창, 북마클릿, 크롬 확장(`extension/`)으로 할 수 있다.
+저장은 화면의 저장 창, 북마클릿, 크롬 확장(`extension/`), 안드로이드 공유 메뉴로 할 수 있다.
 
 ## 증거
 
@@ -259,6 +259,11 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml up -d
 1. `extension/config.example.js`를 `extension/config.js`로 복사하고, 열 서버 주소를 적는다.
 2. 크롬 `chrome://extensions`에서 개발자 모드를 켜고, "압축해제된 확장 프로그램 로드"로 `extension` 폴더를 고른다.
 3. 툴바에 고정하고, 저장할 글에서 버튼을 누르면 저장 창이 새 탭으로 열린다.
+
+**안드로이드 공유 메뉴**
+
+1. 휴대폰 크롬으로 배포한 주소(HTTPS)를 열고, 메뉴의 "홈 화면에 추가"로 설치한다.
+2. 읽던 글의 공유 메뉴에서 laterbox를 고르면 주소가 채워진 저장 창이 열린다.
 
 노트북 배포는 [`docs/guides/setup-081-laptop-deploy.md`](docs/guides/setup-081-laptop-deploy.md), 백업은 [`docs/guides/setup-086-laptop-backup.md`](docs/guides/setup-086-laptop-backup.md)를 따른다.
 
