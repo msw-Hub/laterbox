@@ -91,6 +91,11 @@ laterbox:
   # 본문 정제(PRD 6.2, Task 056)
   content:
     max-sanitized-length: 200000 # 정제한 HTML 문자열 최대 글자 수
+  # 지운 글 완전 삭제(PRD 6.4, Task 114): 지운 지 30일이 지난 글을 딸린 행까지 DB에서 지운다
+  article-purge:
+    retention: 30d
+    batch-size: 1000        # 한 번에 지울 글의 최대 개수. 넘치면 다음 날 이어서 지운다
+    cron: "0 20 4 * * *"    # 매일 04:20
   # 본문 직접 넣기 요청 크기 상한(docs/API.md 22번). 한글 1,000,000자 두 칸(text, html)을 담는 크기
   request-limit:
     content-max-bytes: 8388608 # 8MB
