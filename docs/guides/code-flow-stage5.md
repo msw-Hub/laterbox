@@ -1,230 +1,123 @@
-# 5단계 코드 흐름: 수동 요약 실행과 태그 필터 (요청 순서대로 읽기)
+# 5단계 코드 흐름: 수동 요약
 
-5단계 완료 판정(Task 073)의 "개발자 설명 확인" 두 가지를 **요청이 들어와 DB가 바뀌는 순서**로 따라간다. 2~4단계처럼 지금 설명을 확인하지 않고, 전체 작업이 끝난 뒤 7절 질문으로 확인한다(개발자 결정 2026-12-19). 이 문서는 2026-12-19의 develop `107b8da` 코드를 직접 읽고 썼다(그 뒤 PR #116은 이 두 흐름을 바꾸지 않았다). 설명 문서이며 근거 문서는 아니다(근거는 PRD 4.3·4.5·6.3, `docs/API.md` 3장 목록·4장 21번).
+관리자가 "이 글을 지금 요약해 달라"고 요청하면 어떤 일이 일어나는지 순서대로 설명한다. 2026-12-22의 develop `3298c80` 코드 기준이며, 2026-12-30에 설명을 다시 썼다. 설명 문서이며 근거 문서는 아니다(근거는 PRD 4.3·4.5, `docs/API.md` 21번). 작업, 워커, 잠금이 처음이면 `code-flow-stage4.md`를 먼저 읽는다.
 
-| 흐름 | 무엇 | 직접 설명할 이유(PRD 1.3) |
+---
+
+## 먼저 알아둘 것
+
+AI 요약은 노트북을 오래 바쁘게 하므로 **새벽 1시부터 7시까지만** 자동으로 돈다. 낮에 저장한 글은 본문만 먼저 가져오고, 요약 작업은 밤까지 기다린다.
+
+그런데 요약에 실패한 글을 다시 돌리거나, 밤까지 기다리지 않고 바로 확인하고 싶을 때가 있다. 이때 관리자가 쓰는 것이 **수동 요약**이다.
+
+자동과 수동은 `jobs` 표의 `run_mode` 칸으로 구분한다.
+
+| `run_mode` | 뜻 | 워커가 가져가는 시간 |
 |---|---|---|
-| A | 수동 요약 실행: 관리자 요청 → 작업 예약 → 워커가 가져가기 | 작업 큐 상태 전이와 잠금 순서 |
-| B | 태그 필터: 목록 요청 → 검색 쿼리 | 검색 쿼리 |
+| `AUTO` | 자동으로 만들어진 작업 | 01:00부터 07:00 전까지 |
+| `MANUAL` | 관리자가 요청한 작업 | 언제든지 |
 
-예시는 하나로 통일한다.
+## 전체 흐름
 
-```text
-회원 reader1(승인됨)의 글 15번: 본문 수집 완료(COMPLETED), AI 요약 완료(COMPLETED), 태그 ["Java", "Spring Boot", "캐시"]
-지금 시각: 14:00 (Asia/Seoul) → 일괄 처리 시간대(01:00~07:00) 밖
-```
+![수동 요약 흐름: 관리자의 요청은 글과 기존 작업을 확인해 작업을 예약만 하고 바로 응답하며, 실제 요약은 그 뒤에 워커가 작업을 가져가 실행한다](../images/manual-summary.png)
 
----
+핵심은 **요청을 받은 서버가 AI를 직접 부르지 않는다**는 것이다. 요약은 2분 가까이 걸리므로, 직접 부르면 관리자가 그동안 응답을 기다려야 한다. 그래서 `jobs` 표에 할 일만 적어 두고 바로 응답한다.
 
-## 1. 미리 알아 둘 상태
-
-작업(`jobs`)과 글(`articles`)은 상태를 따로 가지고, 늘 짝이 맞게 함께 바뀐다(PRD 4.2 표).
-
-| 테이블 | 칸 | 값 | 뜻 |
-|---|---|---|---|
-| `jobs` | `status` | `PENDING` → `PROCESSING` → `COMPLETED` / `FAILED` / `CANCELLED` | 작업 하나의 상태 |
-| `jobs` | `run_mode` | `AUTO` / `MANUAL` | 자동(밤 시간대에만) / 수동(시간대 상관없이) |
-| `jobs` | `next_retry_at` | 시각 | 이 시각이 지나야 가져갈 수 있다 |
-| `articles` | `summary_status` | `PENDING` → `PROCESSING` → `COMPLETED` / `FAILED` | 화면에 보이는 AI 요약 상태 |
-
-규칙 두 개가 흐름 전체에 깔려 있다.
-1. **한 글에 살아 있는(PENDING·PROCESSING) 요약 작업은 하나뿐이다.** 부분 유니크 인덱스 `ux_jobs_article_type_active`가 DB에서 막는다.
-2. **잠그는 순서는 글 → 작업이다.** 글 삭제도, 수동 실행도 글 행을 먼저 잠근다. 순서가 엇갈리면 두 트랜잭션이 서로를 기다리는 교착 상태가 된다(4단계 Task 059에서 실제로 겪음).
-
----
-
-## 흐름 A. 수동 요약 실행
-
-**누가 무엇을 하나**: 관리자가 관리 포트(Tailscale 전용)에서 "이 글 지금 요약해" 버튼을 누른다. 서버는 **AI를 바로 부르지 않고 작업 예약만 한다.** 실제 요약은 워커가 예약을 가져가서 한다.
-
-```text
-POST /internal/articles/15/summarize (관리 포트, 관리자 로그인)
-  └ AdminSummaryController.summarize
-      └ ArticleSummarizeRequestService.request         ← 트랜잭션 시작
-          1. 글 행 잠금 (lockExtractStatus)
-          2. 수집 완료 확인
-          3. ManualSummaryJobService.reserve            ← 같은 트랜잭션에 참여(MANDATORY)
-               ├ 대기 작업 있음 → MANUAL로 바꿈
-               ├ 실행 중 작업 있음 → 그대로 알려 줌
-               └ 둘 다 없음 → MANUAL 작업 새로 만듦
-          4. 글을 요약 대기(PENDING)로                    ← 트랜잭션 끝
-  ... (최대 5초 뒤)
-JobWorker → JobClaimService.claim(SUMMARIZE)            ← 다른 트랜잭션
-          시간대 밖이라 MANUAL만 후보 → 15번 작업을 가져감
-```
-
-### A-1. 컨트롤러: 응답 코드만 고른다 (`AdminSummaryController`)
-
-`request` 결과의 `status`가 `PROCESSING`이면 200(이미 요약 중), 아니면 202(예약함)다. 관리 포트와 관리자만 들어오는 것은 이 클래스가 아니라 보안 설정이 막는다(1단계). 포트와 `/internal/**` 경로가 맞는지는 `PortRoutingFilter`가 보고(아니면 404), 관리 포트 세션과 관리자 권한은 `SecurityConfig`의 `adminPortFilterChain`(`AdminSessionFilter`, `hasRole("ADMIN")`)이 본다.
-
-### A-2. 글 잠그고 확인하기 (`ArticleSummarizeRequestService.request` 1~2단계)
-
-```sql
-SELECT extract_status FROM articles WHERE id = :articleId AND deleted_at IS NULL FOR UPDATE
-```
-
-| 상황 | 결과 |
+| 요청 | 내용 |
 |---|---|
-| 글이 없거나 삭제됨 | 행이 없음 → `ARTICLE_NOT_FOUND`(404) |
-| 본문 수집이 안 끝남(`PENDING`·`FAILED` 등) | `ARTICLE_NOT_SUMMARIZABLE` |
-| 15번(수집 완료) | 다음 단계로. **이 트랜잭션이 끝날 때까지 15번 행은 잠겨 있다** |
+| 누가 | 관리자 |
+| 어디서 | Tailscale로만 접속되는 관리 포트. 화면에는 버튼이 없고 PowerShell로 API를 부른다 |
+| API | `POST /internal/articles/15/summarize` |
+| 받는 컨트롤러 | `AdminSummaryController.summarize` |
+| 부르는 서비스 | `ArticleSummarizeRequestService.request(articleId)` |
+| 응답 | 예약했으면 202, 이미 요약 중이면 200 |
 
-`FOR UPDATE`로 잠그는 이유: 지금부터 작업 상태를 보고 판단하는데, 그 사이에 워커가 가져가거나 삭제가 끼어들면 판단이 틀어진다. 작업을 바꾸는 다른 흐름(가져오기, 결과 반영, 실패, 만료 복구, 삭제)은 모두 글 행도 잠그거나 고치므로, 글을 잠근 동안에는 그 글의 작업 상태가 바뀌어 확정되지 않는다(`ManualRunRepository` 클래스 주석).
+아래 A-1부터 A-3까지가 요청을 받았을 때 한 트랜잭션에서 하는 일이고, A-4와 A-5는 그 뒤에 워커가 하는 일이다.
 
-### A-3. 작업 예약 세 갈래 (`ManualSummaryJobService.reserve`)
+## A-1. 요약할 수 있는 글인지 확인한다
 
-`@Transactional(propagation = MANDATORY)`: 트랜잭션 없이 부르면 예외가 난다. "글을 먼저 잠근 트랜잭션 안에서만 불러라"를 코드로 강제한 것이다.
-
-**갈래 1. 대기 작업이 있으면 바꾼다** (`makePendingManual`)
-
-```sql
-UPDATE jobs SET run_mode = 'MANUAL', next_retry_at = :now, updated_at = :now
- WHERE article_id = :articleId AND job_type = 'SUMMARIZE' AND status = 'PENDING'
-RETURNING id
-```
-
-예: 밤을 기다리던 자동 작업(AUTO, next_retry_at = 내일 01:00) → MANUAL, next_retry_at = 지금. 시도 횟수는 그대로 둔다.
-
-**갈래 2. 실행 중이면 아무것도 바꾸지 않는다** (`findProcessing`)
-
-실행 중인 행은 **잠그지 않고 읽기만 한다.** 결과 반영은 작업과 글을 함께 잠그므로, 글을 잠근 채 실행 중 작업까지 잠그려 하면 교착 상태가 될 수 있기 때문이다.
-
-**갈래 3. 살아 있는 작업이 없으면 새로 만든다** (`insertManual`) — 15번이 여기다(요약이 끝나 작업이 `COMPLETED`)
+글 15를 찾아 잠그고, 본문이 있는지 본다.
 
 ```sql
-INSERT INTO jobs (article_id, job_type, status, run_mode, attempt_count, next_retry_at, created_at, updated_at)
-VALUES (:articleId, 'SUMMARIZE', 'PENDING', 'MANUAL', 0, :now, :now, :now)
-ON CONFLICT (article_id, job_type) WHERE status IN ('PENDING', 'PROCESSING') DO NOTHING
-RETURNING id
+SELECT extract_status FROM articles
+ WHERE id = :articleId AND deleted_at IS NULL
+   FOR UPDATE    -- 이 트랜잭션이 끝날 때까지 글 15를 잠근다
 ```
 
-글을 잠근 동안이라 겹쳐 만들어질 수 없지만, 만에 하나 겹치면 유니크 인덱스가 막고 `ON CONFLICT DO NOTHING`이 빈 결과를 돌려준다. 그러면 `IllegalStateException`으로 트랜잭션 전체를 되돌린다.
+| 글 15의 상태 | 결과 |
+|---|---|
+| 없거나 지운 글 | 404. 여기서 끝난다 |
+| 본문을 아직 못 가져온 글 | 409. 요약할 내용이 없으므로 여기서 끝난다 |
+| 본문이 있는 글 | 다음 단계로 간다 |
 
-**마지막: 멈춤 여부** (`isOwnerApproved`)
+**글을 잠그는 이유**: 다음 단계에서 "요약 작업이 이미 있나?"를 보고 할 일을 정한다. 잠그지 않으면 그것을 보는 사이에 워커가 작업을 가져가거나 사용자가 글을 지워, 방금 본 내용이 틀려질 수 있다.
 
-글 주인이 이용 중지(`SUSPENDED`)면 예약은 남지만 워커가 가져가지 않는다(A-5의 `u.status = 'APPROVED'`). 그래서 응답에 `paused = true`로 알린다. 다시 허용되면 그대로 이어서 처리된다(PRD 4.3, 결정 2026-12-13).
+코드: `ArticleSummaryRepository.lockExtractStatus`
 
-### A-4. 글 상태 맞추기 (`request` 4단계)
+## A-2. 이미 있는 작업을 보고 할 일을 정한다
 
-예약했으면(`PENDING`) 글을 `summary_status = 'PENDING'`으로 바꾼다. 실행 중이면 아무것도 바꾸지 않는다. 트랜잭션이 여기서 끝나며 글 잠금이 풀린다.
+같은 글을 두 번 요약하지 않도록, 끝나지 않은 요약 작업은 글마다 하나만 있을 수 있다. 그래서 무조건 새로 만들지 않고 먼저 찾아본다.
 
-15번 결과:
-
-| 테이블 | 전 | 후 |
+| 글 15의 요약 작업 | 하는 일 | 응답 |
 |---|---|---|
-| `jobs` | (COMPLETED 작업 하나) | + 새 행: `PENDING`, `MANUAL`, attempt 0, next_retry_at 14:00 |
-| `articles` 15 | summary `COMPLETED` | summary `PENDING` |
+| 기다리는 중 (`PENDING`) | 새로 만들지 않고, 있는 작업을 `MANUAL`로 바꾸고 실행 가능한 시각을 지금으로 맞춘다 | 202 |
+| 실행 중 (`PROCESSING`) | 아무것도 바꾸지 않는다. 이미 요약하고 있기 때문이다 | 200 |
+| 없음. 예전 작업이 성공이나 실패로 끝났다 | `MANUAL` 작업을 새로 만든다 | 202 |
 
-읽기 화면에는 요약이 잠시 안 보인다. 다시 요약하는 동안 옛 요약을 보여 주지 않는 것은 개발자가 정한 동작이다(Task 070).
+예를 들어 낮 2시에 글 15의 작업이 밤을 기다리고 있었다면 이렇게 바뀐다.
 
-### A-5. 워커가 가져가기 (`JobClaimService.claim`, 다른 트랜잭션)
-
-| 단계 | 하는 일 | 15번 |
+| 작업 | `run_mode` | `next_retry_at` (이 시각부터 실행 가능) |
 |---|---|---|
-| 1 | 삭제된 글의 대기 작업 취소 | 해당 없음 |
-| 2 | **회로 차단 중이면 아무것도 안 가져감**(수동 포함, 시도 횟수도 안 오름, PRD 4.5) | 닫혀 있음 → 계속 |
-| 3 | 시간대 밖이면 `manualOnly = true` | 14:00 → `true` |
-| 4 | 하나를 잠그고 실행 중으로(아래 SQL) | 15번 작업을 가져감 |
-| 5 | 같은 트랜잭션에서 글을 summary `PROCESSING`으로 | 화면에 "요약 중" |
+| 요청 전 | `AUTO` | 오늘 13:20 (본문을 가져온 시각) |
+| 요청 후 | **`MANUAL`** | **14:00 (지금)** |
+
+요청 전에도 실행 가능한 시각은 이미 지났지만, `AUTO`라서 밤이 될 때까지 워커가 가져가지 않는다. `MANUAL`로 바뀌면 낮에도 가져간다. 실패한 뒤 재시도를 기다리던 작업이라면 시각이 1시간 뒤처럼 미래로 되어 있는데, 이때는 지금으로 맞추면서 실제로 앞당겨진다.
+
+코드: `ManualSummaryJobService.reserve`
+
+## A-3. 글의 상태도 "대기"로 맞춘다
+
+작업을 예약했으면 글의 `summary_status`도 `PENDING`으로 바꾼다. 이 칸은 화면에 요약 상태를 보여 줄 때 쓴다(4단계 A-4). 이미 요약이 있던 글을 다시 요약하는 경우에는, 새 요약이 나올 때까지 화면에 옛 요약이 보이지 않는다.
+
+여기서 트랜잭션이 끝나고 글 15의 잠금이 풀린다. 관리자는 202 응답을 받는다.
+
+코드: `ArticleSummaryRepository.markSummaryWaiting`
+
+## A-4. 응답은 성공인데 요약되지 않는 경우
+
+예약은 됐지만 워커가 바로 가져가지 않는 경우가 두 가지 있다.
+
+| 경우 | 왜 | 언제 다시 진행되나 |
+|---|---|---|
+| 글 주인이 이용 중지된 회원 | 이용 중지된 회원의 작업은 처리하지 않는다. 응답에 `paused: true`로 알려 준다 | 관리자가 회원을 다시 허용하면 |
+| 방금 AI가 제한 시간을 넘김 | AI가 아직 앞의 요약을 계산하고 있을 수 있어, 10분 동안 요약 작업을 가져가지 않는다(회로 차단) | 10분이 지나면 |
+
+두 경우 모두 작업은 사라지지 않고 `PENDING`으로 기다린다.
+
+## A-5. 워커가 작업을 가져가 요약한다
+
+요약 워커는 한가할 때 5초마다 할 일을 찾는다. 다른 글을 요약하고 있었다면 그 일을 마친 뒤에 찾는다. 작업을 고르는 순서는 다음과 같다.
+
+1. 지운 글의 기다리는 작업을 취소한다.
+2. 회로 차단 중이면 아무것도 가져가지 않는다.
+3. 지금이 새벽 1시부터 7시 사이인지 본다. **아니면 `MANUAL` 작업만 고른다.**
+4. 작업 하나를 골라 작업과 글을 함께 잠그고 `PROCESSING`으로 바꾼다.
+
+3번이 SQL에서는 이 한 줄이다.
 
 ```sql
-WITH candidate AS (
-    SELECT j.id FROM jobs j
-      JOIN articles a ON a.id = j.article_id
-      JOIN users u ON u.id = a.user_id
-     WHERE j.job_type = 'SUMMARIZE' AND j.status = 'PENDING' AND j.next_retry_at <= :now
-       AND (:manualOnly = false OR j.run_mode = 'MANUAL')   -- 시간대 밖이면 MANUAL만
-       AND a.deleted_at IS NULL AND u.status = 'APPROVED'
-     ORDER BY j.next_retry_at, j.id LIMIT 1
-       FOR UPDATE OF j, a SKIP LOCKED                        -- 작업과 글을 함께, 잠긴 것은 건너뜀
-)
-UPDATE jobs SET status = 'PROCESSING', worker_id = :workerId, lock_token = :lockToken,
-                lease_until = :leaseUntil, attempt_count = attempt_count + 1, updated_at = :now
-  FROM candidate WHERE jobs.id = candidate.id
-RETURNING jobs.id, jobs.article_id, jobs.attempt_count, jobs.run_mode
+AND (:manualOnly = false OR j.run_mode = 'MANUAL')
 ```
 
-- `SKIP LOCKED`: 관리자가 A-2에서 15번 글을 잠그고 있는 동안에는 워커가 기다리지 않고 건너뛴다. 예약 트랜잭션이 끝나야 후보가 된다.
-- `lock_token`: 가져갈 때마다 새 번호표다. 결과를 반영할 때 이 번호표가 맞아야 저장된다(늦은 결과 차단, 2단계 `code-flow-stage2.md`).
-- 시간대는 **가져갈 때만** 본다. 07:00 직전에 가져간 자동 작업은 끝 시각이 지나도 끝까지 처리한다(중간에 끊으면 AI 계산을 버리고 시도 횟수만 잃기 때문, `JobClaimService` 클래스 주석).
+| 지금 시각 | `manualOnly` | 가져가는 작업 |
+|---|---|---|
+| 새벽 3시 | `false` | `AUTO`와 `MANUAL` 모두 |
+| 낮 2시 | `true` | `MANUAL`만 |
 
-이후 워커가 트랜잭션 밖에서 AI를 부르고(`SummarizeJobHandler`), 결과를 저장하거나 실패를 기록하는 흐름은 4단계와 같은 작업 큐 결과 반영이다. 실패 재시도 시각이 시간대 밖이면 다음 시간대로 이월하지만, `MANUAL`은 이월하지 않는다(`BatchWindow.adjustRetryAt`).
+요약 워커는 하나라서, 요청한 작업이 하던 일을 끊고 끼어들지는 않는다. 하던 요약을 마친 뒤 다음 작업을 고를 때 후보가 된다. 후보가 여럿이면 `next_retry_at`이 이른 것부터 가져가므로, 새벽에는 먼저 기다리던 자동 작업이 수동 작업보다 앞설 수 있다.
 
----
+시간대는 **가져갈 때만** 본다. 06:59에 가져간 자동 작업은 7시가 지나도 끝까지 요약한다. 중간에 끊으면 그때까지의 계산을 버리게 되기 때문이다.
 
-## 흐름 B. 태그 필터
+작업을 가져간 뒤 AI를 부르고 결과를 저장하는 과정은 자동 요약과 똑같다. 저장하기 전에 글이 지워졌는지 확인하는 것도 같다(4단계 A-3).
 
-**누가 무엇을 하나**: 회원이 목록에서 태그 칩 "java"를 누른다. 서버는 **내 글 가운데, 요약이 끝났고, 그 태그가 붙은 글**만 돌려준다.
-
-```text
-GET /api/articles?tag=java&page=0&size=20
-  └ ArticleController
-      └ ArticleQueryService.findMyArticles(userId=세션의 reader1, keyword=null, readStatus=ALL, tag="java")
-          1. 태그 다듬기·확인 (toTagName)
-          2. 한 페이지 조회 (ArticleListRepository.findPage)
-          3. 그 페이지 글들의 태그 채우기 (findTagNamesByArticleIds)
-          4. 전체 개수 (count)
-```
-
-### B-1. 태그 다듬기 (`ArticleQueryService.toTagName`)
-
-| 입력 | 결과 |
-|---|---|
-| 없음, `""`, `"   "` | `null` → 태그로 거르지 않음 |
-| `" java "` | 앞뒤 공백을 지워 `"java"`(검색어와 같은 `SearchKeyword.normalize`) |
-| 31자 이상 | 400(`tag`, "태그는 30자 이하로 입력해 주세요.") — 저장할 때와 같이 **코드 포인트**로 센다 |
-| NUL 문자 포함 | 400. DB가 NUL을 받으면 500을 내므로 먼저 막는다 |
-
-### B-2. 검색 쿼리 (`ArticleListRepository.whereClause`)
-
-모든 조건은 여기서 조립된다. **사용자와 삭제 여부는 항상 걸린다(SEC-07).** 다른 조건은 AND로 덧붙는다.
-
-```sql
-SELECT id, title, ..., EXISTS (SELECT 1 FROM article_summaries s WHERE s.article_id = articles.id) AS has_summary
-  FROM articles
- WHERE user_id = :userId AND deleted_at IS NULL                       -- 항상: 내 글, 삭제 제외
-   AND summary_status = 'COMPLETED'                                   -- 태그가 있을 때만 붙는 두 줄
-   AND EXISTS (SELECT 1 FROM article_tags t
-                 JOIN article_summaries s ON s.article_id = t.article_id
-                WHERE t.article_id = articles.id AND lower(t.name) = lower(:tag))
- ORDER BY created_at DESC, id DESC
- LIMIT :size OFFSET :offset
-```
-
-한 줄씩 왜 있는지:
-
-| 조건 | 없으면 생기는 일 |
-|---|---|
-| `user_id = :userId` | 남의 글이 섞인다(IDOR). `userId`는 요청 값이 아니라 세션에서만 얻는다 |
-| `deleted_at IS NULL` | 지운 글이 목록에 다시 나온다 |
-| `summary_status = 'COMPLETED'` | 다시 요약을 기다리거나(A-4) 실패한 글에 남은 **옛 태그**로 걸린다 |
-| `JOIN article_summaries` | 요약 행 없이 태그만 남은 비정상 행으로 걸린다 |
-| `lower(t.name) = lower(:tag)` | `Java`와 `java`가 다른 태그가 된다. 저장은 AI가 쓴 그대로, 비교만 대소문자 무시(2026-12-18) |
-| `JOIN` 대신 `EXISTS` | 태그가 여러 줄 맞으면 글이 중복되어 개수와 페이지가 어긋난다 |
-
-- 값은 이어 붙이지 않고 `:tag` 파라미터로만 넘긴다. 코드가 이어 붙이는 것은 조건 **글자**뿐이다.
-- `LIKE`가 아니라 `=`이므로 `%`·`_`를 이스케이프할 필요가 없다(제목 검색과 다른 점).
-- 검색어·읽음 필터와 함께 걸 수 있다. 세 조건이 모두 AND다.
-
-15번 예: `user_id` 맞음, 삭제 안 됨, summary `COMPLETED`, 태그 `Java` → `lower('Java') = lower('java')` → **걸림**.
-만약 흐름 A로 다시 요약을 예약한 직후라면 summary가 `PENDING`이라 **안 걸린다.** 요약이 다시 끝나면 새 태그로 걸린다.
-
-### B-3. 태그 채우기와 개수 (`findMyArticles` 3~4단계)
-
-- 목록 SQL은 태그를 읽지 않는다(항목의 tags는 비어 있음). 그 페이지에서 요약이 끝난 글 ID만 모아 `WHERE article_id IN (...)` 한 번으로 태그를 읽어 붙인다. 글마다 따로 읽으면 왕복이 페이지 크기만큼 늘어난다.
-- 개수는 같은 `whereClause`로 센다. 그래서 목록과 개수의 조건이 어긋날 수 없다. 거르지 않은 전체 개수(`unfilteredTotal`)도 따로 센다. 조건이 하나도 없으면 두 번 세지 않는다.
-
----
-
-## 7. 설명 확인 질문 (전체 작업이 끝난 뒤)
-
-답할 때 코드 위치(클래스·메서드)를 함께 짚는다.
-
-1. 관리자가 요약 중인 글에 수동 실행을 누르면 무엇이 바뀌고, 응답 코드는 무엇인가? 그 작업 행을 잠그지 않는 이유는?
-2. `reserve`에 `MANDATORY`를 붙인 이유는? 붙이지 않고 따로 트랜잭션을 열면 어떤 경쟁이 생기는가?
-3. 이용 중지된 회원의 글에 수동 실행을 하면 어떻게 되고, 다시 허용하면 어떻게 되는가?
-4. 오후 2시에 자동 작업과 수동 작업이 하나씩 대기 중이다. 워커는 무엇을 가져가는가? 회로 차단이 열려 있으면?
-5. 07:00 직전에 가져간 자동 요약이 07:02에 끝났다. 결과는 저장되는가? 실패했다면 다음 시도는 언제인가?
-6. 태그 필터에서 `summary_status = 'COMPLETED'`를 빼면 어떤 글이 잘못 걸리는가?
-7. `JOIN article_tags`로 바꾸면 어떤 숫자가 틀어지는가?
-8. 태그 필터가 남의 글을 보여 주지 않는다는 것은 어느 줄이 보장하는가? `userId`는 어디서 오는가?
+코드: `JobClaimService.claim`, `JobClaimRepository.claimOne`

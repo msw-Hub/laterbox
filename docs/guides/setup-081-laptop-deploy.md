@@ -3,6 +3,7 @@
 이 문서는 ROADMAP Task 081을 개발자가 노트북 앞에서 따라 하는 절차다. 노트북에서 `main`을 받아 본 서비스(db, api, ollama)와 두 통로(Cloudflare Tunnel, Tailscale)를 한 번에 띄운다.
 
 - 근거: PRD IC-08(공개 통로), IC-09(관리 통로), SEC-06(관리 포트는 호스트에 매핑하지 않음), SEC-02(로그인 실패 제한), IC-11(노트북에서 코드를 고치지 않음), IC-07(서버로 쓸 때만 띄움), 8장
+- 갱신: 2026-12-22 (저장소 공개에 맞춰 받는 방법 수정)
 - 어디서: 노트북(PowerShell), Cloudflare 대시보드, Tailscale 관리 콘솔, 관리용 기기(tailnet에 들어 있는 개발 PC 또는 휴대폰)
 - 준비물: Task 008·009를 끝낸 노트북, 개발 PC에서 테스트를 마친 `main`
 - 설정 파일: `infra/docker-compose.yml`(profile `server`), `infra/tailscale/serve.json`, `infra/admin-relay/nginx.conf`
@@ -52,7 +53,7 @@ tailnet 기기 --> Tailscale --> 127.0.0.1:8081 (admin-relay) --(admin 네트워
 
 노트북에서는 코드를 고치지 않는다(IC-11). 받기만 한다.
 
-**처음 한 번(저장소가 노트북에 없을 때)**: 0단계에서는 `infra/stage0` 폴더만 `C:\laterbox-stage0`로 복사해 썼으므로 노트북에 저장소가 없을 수 있다. Git for Windows를 설치하고 받는다. 비공개 저장소라 처음 받을 때 브라우저로 GitHub 로그인 창이 뜬다(Git Credential Manager).
+**처음 한 번(저장소가 노트북에 없을 때)**: 0단계에서는 `infra/stage0` 폴더만 `C:\laterbox-stage0`로 복사해 썼으므로 노트북에 저장소가 없을 수 있다. Git for Windows를 설치하고 받는다. 공개 저장소라 받기만 할 때는 GitHub 로그인이 필요 없다.
 
 ```powershell
 git --version           # 없으면 Git for Windows 설치
