@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1190" viewBox="0 0 1100 1190" role="img" aria-label="SSRF 방어 다섯 겹을 요청이 지나가는 순서">
+<defs><style>
+svg, text { font-family: 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+</style>
+<marker id="a-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#2563EB"/></marker>
+<marker id="a-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#EA580C"/></marker>
+<marker id="a-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#334155"/></marker>
+<marker id="a-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#DC2626"/></marker>
+<marker id="a-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#16A34A"/></marker>
+</defs>
+<rect width="1100" height="1190" fill="#FFFFFF"/>
+<rect x="14" y="14" width="1072" height="300" rx="16" fill="#EFF6FF" stroke="#93C5FD" stroke-width="2"/>
+<text x="36" y="42" font-size="23" font-weight="800" fill="#1E3A8A" text-anchor="start" dominant-baseline="central">저장할 때</text>
+<rect x="36" y="134" width="224" height="92" rx="12" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2.3"/>
+<text x="148.0" y="165.0" font-size="22" font-weight="700" fill="#1E3A8A" text-anchor="middle" dominant-baseline="central">글 주소 저장</text>
+<text x="148.0" y="195.0" font-size="18.5" font-weight="500" fill="#334155" text-anchor="middle" dominant-baseline="central">사용자가 누름</text>
+<rect x="312" y="66" width="420" height="232" rx="12" fill="#F0FDF4" stroke="#16A34A" stroke-width="2.3"/>
+<path d="M 313.2 256 h 417.6 v 30 a 11 11 0 0 1 -11 11 h -395.6 a 11 11 0 0 1 -11 -11 z" fill="#FEE2E2"/>
+<text x="328" y="94" font-size="24" font-weight="800" fill="#15803D" text-anchor="start" dominant-baseline="central">겹1</text>
+<text x="328" y="128" font-size="22" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">저장 API의 글자 검사</text>
+<text x="328" y="157" font-size="17.5" font-weight="500" fill="#475569" text-anchor="start" dominant-baseline="central">SaveUrlValidator</text>
+<text x="328" y="192" font-size="18.5" font-weight="500" fill="#1E293B" text-anchor="start" dominant-baseline="central">http·https, 80·443만</text>
+<text x="328" y="220" font-size="18.5" font-weight="500" fill="#1E293B" text-anchor="start" dominant-baseline="central">localhost와 내부 IP 거절</text>
+<text x="522.0" y="277" font-size="17" font-weight="700" fill="#B91C1C" text-anchor="middle" dominant-baseline="central">막히면 400 INVALID_URL</text>
+<rect x="640" y="79" width="78" height="30" rx="15" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="1.6"/>
+<text x="679" y="94.5" font-size="17" font-weight="700" fill="#5B21B6" text-anchor="middle" dominant-baseline="central">분류기</text>
+<rect x="784" y="134" width="280" height="92" rx="12" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.3"/>
+<text x="924.0" y="165.0" font-size="22" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">작업 큐</text>
+<text x="924.0" y="195.0" font-size="18.5" font-weight="500" fill="#334155" text-anchor="middle" dominant-baseline="central">PostgreSQL에 수집 작업</text>
+<path d="M 260 180 L 308 180" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<path d="M 732 180 L 780 180" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<rect x="14" y="362" width="1072" height="814" rx="16" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2"/>
+<text x="214" y="394" font-size="23" font-weight="800" fill="#0F172A" text-anchor="start" dominant-baseline="central">워커가 수집할 때</text>
+<text x="396" y="395" font-size="18.5" font-weight="500" fill="#475569" text-anchor="start" dominant-baseline="central">· 처음부터 끝까지 모두 합쳐 15초 안에</text>
+<path d="M 924 226 L 924 338 L 194 338 L 194 422" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<rect x="36" y="426" width="316" height="232" rx="12" fill="#F0FDF4" stroke="#16A34A" stroke-width="2.3"/>
+<path d="M 37.2 616 h 313.6 v 30 a 11 11 0 0 1 -11 11 h -291.6 a 11 11 0 0 1 -11 -11 z" fill="#FEE2E2"/>
+<text x="52" y="454" font-size="24" font-weight="800" fill="#15803D" text-anchor="start" dominant-baseline="central">겹1'</text>
+<text x="52" y="488" font-size="22" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">글자 검사를 한 번 더</text>
+<text x="52" y="517" font-size="17.5" font-weight="500" fill="#475569" text-anchor="start" dominant-baseline="central">SafeHttpClient</text>
+<text x="52" y="552" font-size="18.5" font-weight="500" fill="#1E293B" text-anchor="start" dominant-baseline="central">겹1과 같은 규칙을</text>
+<text x="52" y="580" font-size="18.5" font-weight="500" fill="#1E293B" text-anchor="start" dominant-baseline="central">요청 직전에 다시</text>
+<text x="194.0" y="637" font-size="17" font-weight="700" fill="#B91C1C" text-anchor="middle" dominant-baseline="central">INVALID_URL · SSRF_BLOCKED</text>
+<rect x="260" y="439" width="78" height="30" rx="15" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="1.6"/>
+<text x="299" y="454.5" font-size="17" font-weight="700" fill="#5B21B6" text-anchor="middle" dominant-baseline="central">분류기</text>
+<rect x="392" y="426" width="316" height="232" rx="12" fill="#F0FDF4" stroke="#16A34A" stroke-width="2.3"/>
+<path d="M 393.2 616 h 313.6 v 30 a 11 11 0 0 1 -11 11 h -291.6 a 11 11 0 0 1 -11 -11 z" fill="#FEE2E2"/>
+<text x="408" y="454" font-size="24" font-weight="800" fill="#15803D" text-anchor="start" dominant-baseline="central">겹2</text>
+<text x="408" y="488" font-size="22" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">DNS가 준 IP 검사</text>
+<text x="408" y="517" font-size="17.5" font-weight="500" fill="#475569" text-anchor="start" dominant-baseline="central">SafeDns</text>
+<text x="408" y="552" font-size="18.5" font-weight="500" fill="#1E293B" text-anchor="start" dominant-baseline="central">받은 주소를 전부 보고</text>
+<text x="408" y="580" font-size="18.5" font-weight="500" fill="#1E293B" text-anchor="start" dominant-baseline="central">하나라도 내부면 차단</text>
+<text x="550.0" y="637" font-size="17" font-weight="700" fill="#B91C1C" text-anchor="middle" dominant-baseline="central">SSRF_BLOCKED</text>
+<rect x="616" y="439" width="78" height="30" rx="15" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="1.6"/>
+<text x="655" y="454.5" font-size="17" font-weight="700" fill="#5B21B6" text-anchor="middle" dominant-baseline="central">분류기</text>
+<rect x="748" y="426" width="316" height="232" rx="12" fill="#F0FDF4" stroke="#16A34A" stroke-width="2.3"/>
+<path d="M 749.2 616 h 313.6 v 30 a 11 11 0 0 1 -11 11 h -291.6 a 11 11 0 0 1 -11 -11 z" fill="#FEE2E2"/>
+<text x="764" y="454" font-size="24" font-weight="800" fill="#15803D" text-anchor="start" dominant-baseline="central">겹3</text>
+<text x="764" y="488" font-size="22" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">연결 직전 검사</text>
+<text x="764" y="517" font-size="17.5" font-weight="500" fill="#475569" text-anchor="start" dominant-baseline="central">SafeSocketFactory</text>
+<text x="764" y="552" font-size="18.5" font-weight="500" fill="#1E293B" text-anchor="start" dominant-baseline="central">실제로 연결할 IP와</text>
+<text x="764" y="580" font-size="18.5" font-weight="500" fill="#1E293B" text-anchor="start" dominant-baseline="central">포트를 마지막으로 확인</text>
+<text x="906.0" y="637" font-size="17" font-weight="700" fill="#B91C1C" text-anchor="middle" dominant-baseline="central">SSRF_BLOCKED</text>
+<rect x="972" y="439" width="78" height="30" rx="15" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="1.6"/>
+<text x="1011" y="454.5" font-size="17" font-weight="700" fill="#5B21B6" text-anchor="middle" dominant-baseline="central">분류기</text>
+<path d="M 352 542 L 388 542" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<path d="M 708 542 L 744 542" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<rect x="748" y="722" width="316" height="144" rx="12" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2.3"/>
+<text x="906.0" y="779.0" font-size="22" font-weight="700" fill="#1E3A8A" text-anchor="middle" dominant-baseline="central">인터넷의 사이트</text>
+<text x="906.0" y="809.0" font-size="18.5" font-weight="500" fill="#334155" text-anchor="middle" dominant-baseline="central">연결하고 응답을 받음</text>
+<path d="M 906 658 L 906 718" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<rect x="36" y="722" width="640" height="144" rx="12" fill="#FFF7ED" stroke="#F97316" stroke-width="2.3"/>
+<text x="54" y="752" font-size="24" font-weight="800" fill="#C2410C" text-anchor="start" dominant-baseline="central">겹4</text>
+<text x="108" y="752" font-size="22" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">리다이렉트를 직접 따라감</text>
+<text x="54" y="790" font-size="18.5" font-weight="500" fill="#1E293B" text-anchor="start" dominant-baseline="central">다른 주소로 가라는 응답이면 겹1'부터 다시. 3번까지만</text>
+<text x="54" y="832" font-size="17.5" font-weight="700" fill="#B91C1C" text-anchor="start" dominant-baseline="central">3번을 넘으면 INVALID_URL</text>
+<path d="M 748 794 L 680 794" fill="none" stroke="#EA580C" stroke-width="2.6" marker-end="url(#a-orange)"/>
+<path d="M 194 722 L 194 662" fill="none" stroke="#EA580C" stroke-width="2.6" marker-end="url(#a-orange)"/>
+<text x="210" y="691" font-size="18.5" font-weight="700" fill="#C2410C" text-anchor="start" dominant-baseline="central">새 주소</text>
+<rect x="748" y="930" width="316" height="232" rx="12" fill="#F0FDF4" stroke="#16A34A" stroke-width="2.3"/>
+<path d="M 749.2 1120 h 313.6 v 30 a 11 11 0 0 1 -11 11 h -291.6 a 11 11 0 0 1 -11 -11 z" fill="#FEE2E2"/>
+<text x="764" y="958" font-size="24" font-weight="800" fill="#15803D" text-anchor="start" dominant-baseline="central">겹5</text>
+<text x="764" y="992" font-size="22" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">응답 제한</text>
+<text x="764" y="1021" font-size="17.5" font-weight="500" fill="#475569" text-anchor="start" dominant-baseline="central">SafeHttpClient</text>
+<text x="764" y="1056" font-size="18.5" font-weight="500" fill="#1E293B" text-anchor="start" dominant-baseline="central">HTML만</text>
+<text x="764" y="1084" font-size="18.5" font-weight="500" fill="#1E293B" text-anchor="start" dominant-baseline="central">압축을 푼 뒤 5MB까지</text>
+<text x="906.0" y="1141" font-size="17" font-weight="700" fill="#B91C1C" text-anchor="middle" dominant-baseline="central">형식·크기·시간 초과면 실패</text>
+<path d="M 906 866 L 906 926" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<text x="922" y="896" font-size="18.5" font-weight="700" fill="#334155" text-anchor="start" dominant-baseline="central">본문</text>
+<rect x="36" y="1030" width="78" height="30" rx="15" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="1.6"/>
+<text x="75" y="1045.5" font-size="17" font-weight="700" fill="#5B21B6" text-anchor="middle" dominant-baseline="central">분류기</text>
+<text x="128" y="1046" font-size="18.5" font-weight="600" fill="#5B21B6" text-anchor="start" dominant-baseline="central">주소 분류기(AddressClassifier)로 판정하는 겹</text>
+<rect x="36" y="1080" width="78" height="30" rx="6" fill="#FEE2E2"/>
+<text x="128" y="1095" font-size="18.5" font-weight="600" fill="#991B1B" text-anchor="start" dominant-baseline="central">그 겹에서 막혔을 때의 결과</text>
+</svg>

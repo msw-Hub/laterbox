@@ -195,7 +195,7 @@ POST /api/articles
 | 5 | `ArticleSaveRepository.insertIfAbsent` `[DB]` | `INSERT ... ON CONFLICT (user_id, normalized_url) WHERE deleted_at IS NULL DO NOTHING RETURNING`. 같은 주소가 이미 있으면 0건 | 새 글이면 순서 7, 아니면 순서 6 |
 | 6 | `ArticleSaveRepository.findActive` `[DB]` | 이미 있던 글을 찾아 돌려준다. **한도를 쓰지 않고 작업도 만들지 않는다** | **200** + 기존 글 |
 | 7 | `ArticleSaveRepository.increaseDailyCount` `[DB]` | 오늘(서울 날짜) 카운터 행을 없으면 만들고, `UPDATE ... SET count = count + 1 WHERE count < 20`. 3 → 4 | 1건 |
-| 8 | `ArticleSaveService.save` | 7번이 0건이면(이미 20건) **429 `DAILY_LIMIT_EXCEEDED`** + `dailyLimit: 20`. 예외라 트랜잭션이 되돌려져 **5번에서 넣은 글도 사라진다** | |
+| 8 | `ArticleSaveService.save` | 7번이 0건이면(이미 20건) **429 `DAILY_SAVE_LIMIT_EXCEEDED`** + `dailyLimit: 20`. 예외라 트랜잭션이 되돌려져 **5번에서 넣은 글도 사라진다** | |
 | 9 | `ArticleSaveRepository.insertExtractJob` `[DB][TX 끝]` | `jobs`에 `EXTRACT / PENDING / attempt 0 / next_retry_at = 지금`을 넣는다. 커밋되면 워커가 볼 수 있다 | **202** + 새 글(수집 상태 PENDING, 요약 WAITING) |
 
 한도 검사를 "세어 보고 나서 저장"으로 하지 않고 7번 UPDATE의 조건 하나로 하는 이유: 동시에 두 건이 와도 DB가 한 건씩 줄 세워 처리하므로 20건을 넘을 수 없다(흐름 2의 2번과 같은 원리). 삭제해도 한도는 돌려주지 않는다(PRD 6.2, 2026-12-16 결정).
@@ -356,4 +356,4 @@ runSummarize() → drain(SUMMARIZE) ─┘                                      
 - **번호표 하나로 늦은 쓰기를 막는다.** 결과 반영(6), 실패 보고(7), 만료 복구(8)가 모두 `status = 'PROCESSING' AND lock_token = ?` 조건을 건다. 세 경로 중 무엇이 먼저 와도 나머지는 0건이 된다.
 - **트랜잭션은 짧게, 외부 일은 밖에서.** 흐름 6에서 가져가기와 반영은 각각 짧은 트랜잭션이고, 시간이 오래 걸리는 처리(외부 요청, AI 요약)는 그 사이 트랜잭션 밖에서 한다.
 - **실패는 서로 다르게 센다.** 로그인·가입 실패 횟수는 별도 트랜잭션(`REQUIRES_NEW`)으로 남겨 본 요청이 실패해도 지워지지 않게 하고, 저장 한도는 반대로 본 트랜잭션에 묶어 저장이 실패하면 한도도 쓰지 않게 한다.
-- **다른 위험**: 흐름 1~3은 사람이 동시에 하는 일(로그인과 중지)의 순서가 위험하고, 흐름 6~8은 서버가 죽거나 느려지는 시간이 위험하다.
+- **다른 위험**: 흐름 1\~3은 사람이 동시에 하는 일(로그인과 중지)의 순서가 위험하고, 흐름 6\~8은 서버가 죽거나 느려지는 시간이 위험하다.

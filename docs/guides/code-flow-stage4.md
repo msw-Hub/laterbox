@@ -1,182 +1,191 @@
-# 4단계 코드 흐름: 글 삭제와 제목·출처 검색 (요청 순서대로 읽기)
+# 4단계 코드 흐름: 글 삭제
 
-4단계의 핵심 코드 두 가지를 **요청이 들어와 DB가 바뀌거나 결과가 나오는 순서**로 따라간다. 2026-12-22의 develop `3298c80` 코드 기준으로 정리했다. 설명 문서이며 근거 문서는 아니다(근거는 PRD FR-08·FR-09·FR-12·4.4·6.2, `docs/API.md` 3.2).
-
-| 흐름 | 무엇 | 핵심인 이유(PRD 1.3) |
-|---|---|---|
-| A | 글 삭제: 삭제 요청 → 대기 작업 취소 → 실행 중 작업의 결과 버리기 | 작업 큐 상태 전이와 잠금 순서 |
-| B | 검색과 읽음 필터: 목록 요청 → 검색 쿼리 | 검색 쿼리 |
-
-예시는 하나로 통일한다.
-
-```text
-회원 reader1 (users.id = 7)
-글 42: 제목 "Spring Boot 4 정리", 출처 blog.example.com, 안 읽음
-글 43: 다른 회원의 글
-```
-
-작업 가져오기(claim), 번호표(`lock_token`), 점유 시간(lease)은 `code-flow-stage2.md`, 태그 필터는 `code-flow-stage5.md`에 있다.
+AI가 요약하고 있는 글을 사용자가 지우면 어떻게 되는지를 중심으로, 글을 지우는 기능이 동작하는 순서를 설명한다. 2026-12-30의 develop `3f591a3` 코드 기준이다. 설명 문서이며 근거 문서는 아니다(근거는 PRD FR-09·4.4, `docs/API.md` 11번). 같은 단계에서 만든 검색은 `search-scenarios.md`에서 다룬다.
 
 ---
 
-## 흐름 A. 글 삭제
+## 먼저 알아둘 것
 
-**누가 무엇을 하나**: 회원이 자기 글을 지운다. 서버는 글 행을 없애지 않고 **삭제 시각만 찍는다**(소프트 삭제). 그 글에 걸린 작업은 상태에 따라 다르게 정리한다.
+글을 저장하면 서버는 두 가지 **작업**을 차례로 한다. 본문을 가져오는 수집과, AI로 줄이는 요약이다. 작업은 DB의 `jobs` 표에 한 줄씩 들어가고, **워커**(작업을 꺼내 실행하는 코드)가 하나씩 처리한다.
 
-```text
-DELETE /api/articles/42
-  └ ArticleController.deleteArticle          사용자 ID는 세션에서만 얻는다(7)
-      └ ArticleDeleteService.delete          ← 트랜잭션 시작
-          1. 글에 삭제 시각 찍기 (softDelete)          → 글 42 행이 잠긴다
-          2. 대기 작업 취소 (cancelPendingByArticleDelete)
-                                             ← 트랜잭션 끝, 글과 작업이 함께 확정
-  ... 실행 중이던 작업이 있으면
-워커가 끝나고 결과를 반영하려 할 때 삭제를 보고 결과를 버린다 (A-3)
-```
+| 작업 상태 (`jobs.status`) | 뜻 |
+|---|---|
+| `PENDING` | 기다리는 중. 아직 워커가 가져가지 않았다 |
+| `PROCESSING` | 워커가 실행하는 중 |
+| `COMPLETED`, `FAILED` | 끝났다(성공, 실패) |
+| `CANCELLED` | 취소됐다 |
 
-### A-1. 삭제 시각 찍기 (`ArticleDeleteRepository.softDelete`)
+**글과 작업은 서로 다른 표에 있는 별개의 행이다.** 글 42를 요약하는 중이라면 DB에는 이렇게 들어 있다.
+
+| `articles` 표 (글) | 제목 | `deleted_at` (삭제 시각) |
+|---|---|---|
+| 42 | Spring Boot 4 정리 | 비어 있음 |
+
+| `jobs` 표 (작업) | 어느 글 | 종류 | `status` (작업 상태) |
+|---|---|---|---|
+| 901 | 42 | 요약 | `PROCESSING` |
+
+그래서 "글을 지운다"와 "작업을 취소한다"는 다른 일이다. 앞의 것은 `articles`의 `deleted_at`에 시각을 적는 것이고, 뒤의 것은 `jobs`의 `status`를 `CANCELLED`로 바꾸는 것이다.
+
+AI 요약은 글 하나에 2분 가까이 걸린다. 그래서 **요약이 도는 동안 사용자가 그 글을 지우는 일**이 생길 수 있다. 이 문서는 이 상황을 어떻게 처리하는지에 대한 이야기다.
+
+## 전체 흐름
+
+![글 삭제 흐름: 글에 삭제 시각을 적고, 기다리는 작업은 바로 취소하며, 실행 중인 작업은 계속 실행되다가 워커가 요약을 저장하려 할 때 글의 삭제 시각이 적혀 있으면 요약을 버린다](../images/delete-flow.png)
+
+그림의 아래쪽은 삭제 요청과 별개로, **워커가 요약을 마칠 때마다** 거치는 확인이다. 지우지 않은 보통의 글은 "비어 있음"으로 가서 요약이 저장된다. "적혀 있음"으로 가는 것은 요약하는 사이에 지운 글이다.
+
+| 요청 | 내용 |
+|---|---|
+| 누가 | 회원·관리자. 데모 계정은 403 `DEMO_READ_ONLY` |
+| 어디서 | 글 읽기 화면의 삭제 버튼 |
+| API | `DELETE /api/articles/42` (`docs/API.md` 11번) |
+| 받는 컨트롤러 | `ArticleController.deleteArticle` |
+| 부르는 서비스 | `ArticleDeleteService.delete(userId, articleId)` |
+| 응답 | 지웠으면 200, 지울 글이 없으면 404 `ARTICLE_NOT_FOUND` |
+
+`ArticleDeleteService.delete`가 하는 일은 두 가지다. 둘은 한 트랜잭션(전부 되거나 전부 안 되는 묶음)이라, 글만 지워지고 작업은 남는 일이 없다.
+
+1. 글에 삭제 시각을 적는다 (A-1)
+2. 그 글의 기다리는 작업을 취소한다 (A-2)
+
+## A-1. 글에 삭제 시각을 적는다
+
+글을 지울 때 DB에서 행을 없애지 않는다. `deleted_at` 칸에 **지운 시각만 적고**, 이 칸에 값이 있는 글은 화면에 보여 주지 않는다. 이런 방식을 소프트 삭제라고 한다.
 
 ```sql
 UPDATE articles SET deleted_at = :now, updated_at = :now
- WHERE id = :id AND user_id = :userId AND deleted_at IS NULL
+ WHERE id = :id              -- 이 글이고
+   AND user_id = :userId     -- 내 글이고
+   AND deleted_at IS NULL    -- 아직 지우지 않았으면
 ```
 
-먼저 글을 찾아 주인을 비교하지 않고, **조건에 사용자 ID를 넣어 한 번에 바꾼다.** 바뀐 건수로 결과를 안다.
+`userId`는 요청에 적힌 값이 아니라 **로그인 세션에서 꺼낸 값**이다.
 
-| 요청 | 바뀐 건수 | 응답 |
-|---|---|---|
-| 내 글 42 | 1 | 200 |
-| 남의 글 43 | 0 | 404 `ARTICLE_NOT_FOUND` |
-| 없는 글 | 0 | 같은 404 |
-| 이미 지운 글 42 | 0 | 같은 404 |
+세 조건에 모두 맞는 글이 있으면 그 글에 삭제 시각이 적히고, 하나라도 맞지 않으면 아무 글도 바뀌지 않는다. DB는 `UPDATE`를 실행한 뒤 **몇 개를 고쳤는지** 숫자로 알려 준다. 글 번호는 하나뿐이므로 답은 1 아니면 0이다. 서비스는 이 숫자를 보고 1이면 200(성공), 0이면 404(글 없음)로 응답한다.
 
-세 경우의 응답이 같아서, 남의 글 번호를 넣어 봐도 그 글이 있는지 알 수 없다(IDOR 방어, SEC-07).
+회원 7번이 삭제를 요청했을 때의 예는 다음과 같다.
 
-### A-2. 대기 작업 취소 (`JobCancelRepository.cancelPendingOfArticle`)
+| 지우려는 글 | 맞지 않는 조건 | 삭제 시각이 적히나 | 응답 |
+|---|---|---|---|
+| 자기 글 42 | 없음 (모두 맞음) | 적힘 | 200 |
+| 8번 회원의 글 43 | `user_id`가 7이 아님 | 안 적힘 | 404 |
+| 없는 글 999 | `id`가 999인 글이 없음 | 안 적힘 | 404 |
+| 이미 지운 자기 글 44 | `deleted_at`이 비어 있지 않음 | 안 적힘 (처음 지운 시각 그대로) | 404 |
+
+404인 세 경우의 응답이 같은 것은 일부러 그렇게 한 것이다. 남의 글일 때만 "권한이 없다"고 답하면, 그 번호의 글이 **있다는 사실**이 알려진다.
+
+코드: `ArticleDeleteRepository.softDelete`
+
+## A-2. 기다리는 작업만 취소한다
+
+글을 지웠으니 그 글을 수집하거나 요약할 필요도 없다. 다만 바로 취소할 수 있는 것은 **아직 시작하지 않은 작업**뿐이다.
 
 ```sql
 UPDATE jobs SET status = 'CANCELLED', error_type = 'CANCELLED_BY_DELETE', updated_at = :now
- WHERE article_id = :articleId AND status = 'PENDING'
+ WHERE article_id = :articleId
+   AND status = 'PENDING'    -- 기다리는 작업만
 ```
 
-| 삭제할 때 작업 상태 | 바로 하는 일 | 이유 |
+| 지울 때 작업 상태 | 하는 일 | 이유 |
 |---|---|---|
-| `PENDING`(대기) | `CANCELLED`로 바꿈 | 아직 아무도 시작하지 않았다 |
-| `PROCESSING`(실행 중) | **그대로 둔다** | 워커가 이미 외부 요청이나 AI 호출을 하는 중이라 DB만 바꿔서는 멈출 수 없다. 결과를 반영할 때 버린다 |
-| `COMPLETED`·`FAILED` | 그대로 둔다 | 이미 끝났다 |
+| `PENDING` | 바로 취소 | 아무도 시작하지 않았다 |
+| `PROCESSING` | **그대로 둔다** | 워커가 이미 AI의 답을 기다리고 있다. DB의 상태만 바꾼다고 그 일이 멈추지 않는다 |
+| `COMPLETED`, `FAILED` | 아무것도 하지 않는다 | 예전에 끝난 작업이라 취소할 일이 남아 있지 않다. "성공했다", "실패했다"는 기록으로 남는다 |
 
-삭제와 취소가 한 트랜잭션이라, 글만 지워지고 대기 작업이 남는 중간 상태가 확정되지 않는다.
+실행 중인 작업은 멈추지 않고 끝까지 돌게 두고, **결과를 저장하려는 순간에** 버린다. 다음 절이 그 이야기다.
 
-### A-3. 삭제는 모든 길목에서 확인한다 (PRD 4.4)
+코드: `JobCancelRepository.cancelPendingOfArticle`
 
-실행 중인 작업은 여러 갈래로 끝날 수 있다. 어느 갈래로 끝나도 지운 글이 되살아나거나 다시 처리되지 않아야 한다.
+## A-3. 실행 중이던 작업은 결과를 저장할 때 버린다
 
-| 길목 | 코드 | 글이 삭제됐으면 |
+글 42를 AI가 요약하는 중에 사용자가 지운 경우를 시간 순서로 보면 다음과 같다.
+
+| 시각 | 사용자 | 워커 | 글 42 | 요약 작업 |
+|---|---|---|---|---|
+| 0초 | | 요약 시작 | 있음 | `PROCESSING` |
+| 30초 | 글 42 삭제 | 아직 AI를 기다림 | **지워짐** | `PROCESSING` (그대로) |
+| 110초 | | AI의 답이 도착. 저장하기 전에 글을 확인 | 지워짐 | `PROCESSING` |
+| 바로 뒤 | | 지워진 것을 보고 **답을 버림** | 지워짐 | **`CANCELLED`** |
+
+워커는 글 42의 `deleted_at`을 읽어 판단한다. 사용자가 30초에 지울 때 시각을 적어 두었으므로, 110초에 읽으면 값이 들어 있다. 비어 있으면 지우지 않은 글이다.
+
+확인은 `JobResultService.complete`가 한다.
+
+```java
+// 1. 작업과 글을 잠그면서, 글이 지워졌는지 읽는다
+Optional<Boolean> deleted = jobResultRepository.lockIfOwner(job.id(), job.lockToken());
+...
+// 2. 지워졌으면 결과를 저장하지 않고 작업을 취소한다
+if (deleted.get()) {
+    jobResultRepository.cancelByDelete(job.id(), job.lockToken(), now);
+    return CompletionOutcome.CANCELLED_DELETED;
+}
+
+// 3. 그대로 있으면 결과를 저장하고 작업을 끝낸다
+writer.write(job.articleId());
+jobResultRepository.complete(job.id(), job.lockToken(), now);
+```
+
+**확인할 때 글까지 잠그는 이유**: 워커가 확인을 마치고 저장하기까지는 아주 짧은 틈이 있다. 바로 그 틈에 사용자가 글을 지울 수 있고, 그럼 지운 글에 요약이 생기는 문제가 발생한다.
+
+**다른 길로 끝나도 확인한다**: 실행 중이던 작업이 늘 성공으로 끝나는 것은 아니다. 어떻게 끝나든 지운 글을 다시 처리하지 않도록, 작업이 지나는 곳마다 삭제를 확인한다.
+
+| 언제 | 글이 지워졌으면 | 코드 |
 |---|---|---|
-| 작업을 가져가기 전 | `JobClaimService.claim` 1단계 | 남아 있는 대기 작업을 취소한다 |
-| 작업을 고를 때 | `JobClaimRepository.claimOne`의 `a.deleted_at IS NULL` | 후보에서 뺀다 |
-| 성공 결과를 반영할 때 | `JobResultService.complete` 2단계 | 결과를 저장하지 않고 취소한다 |
-| 실패를 기록할 때 | `JobFailureService`의 삭제 확인 | 재시도를 예약하지 않고 취소한다 |
-| 점유 시간이 끝나 복구할 때 | `LeaseRecoveryService.recoverExpired` 2단계 | 다시 시도하지 않고 취소한다 |
+| 워커가 작업을 고를 때 | 고르지 않고, 남은 대기 작업은 취소 | `JobClaimService.claim` |
+| 성공해서 결과를 저장할 때 | 결과를 버리고 취소 | `JobResultService.complete` |
+| 실패해서 재시도를 예약할 때 | 예약하지 않고 취소 | `JobFailureService.fail` |
+| 서버가 꺼져 멈춘 작업을 되살릴 때 | 되살리지 않고 취소 | `LeaseRecoveryService.recoverExpired` |
 
-성공 결과를 반영할 때는 먼저 이 SQL로 작업과 글을 **함께 잠그고** 삭제 여부를 읽는다(`JobResultRepository.lockIfOwner`).
+## A-4. 삭제와 워커가 서로 기다리지 않게 한다
+
+행을 **잠근다**는 것은 "내 트랜잭션이 끝날 때까지 다른 쪽은 이 행을 고치지 못하고 기다린다"는 뜻이다. 잠금은 A-3처럼 직접 걸 수도 있고, `UPDATE`로 행을 고칠 때 자동으로 걸리기도 한다. 그래서 한 트랜잭션에서 두 행을 고치면 **첫 번째 행을 잠근 채로 두 번째 행을 기다리는 일**이 생긴다.
+
+삭제와 워커는 둘 다 **글 행과 작업 행을 모두** 고친다. 상태가 두 표에 나뉘어 있기 때문이다. `jobs.status`는 워커가 작업을 관리하는 데 쓰고, `articles.summary_status`는 화면에 "AI 요약 중"처럼 보여 주는 데 쓴다. 둘이 어긋나지 않도록 한 트랜잭션에서 함께 바꾼다.
+
+처음 만든 코드에서는 두 행을 고치는 **순서가 서로 반대**였다. 글 42의 요약 작업 901이 아직 기다리는 중(`PENDING`)일 때, 사용자가 글을 지우는 것과 워커가 그 작업을 가져가는 것이 겹치면 이렇게 됐다.
+
+| 순서 | 글 삭제 | 워커 (작업 가져가기) |
+|---|---|---|
+| 1 | 글 42에 삭제 시각을 적음 → 글 42를 잠금 | |
+| 2 | | 작업 901을 `PROCESSING`으로 바꿈 → 작업 901을 잠금 |
+| 3 | 작업 901을 취소하려 함 → **워커를 기다림** | |
+| 4 | | 글 42를 "AI 요약 중"으로 바꾸려 함 → **삭제를 기다림** |
+
+잠금은 트랜잭션이 끝나야 풀리는데, 서로 상대를 기다리느라 어느 쪽도 끝나지 못한다. 이것을 **교착 상태**라고 한다. PostgreSQL이 이를 알아채면 한쪽을 오류로 끝내므로, 삭제나 작업 가져가기 가운데 하나가 실패한다.
+
+글 삭제(Task 059)를 검수하다 발견해, 워커가 작업을 가져가는 SQL을 고쳤다.
 
 ```sql
-SELECT a.deleted_at IS NOT NULL AS deleted
-  FROM jobs j JOIN articles a ON a.id = j.article_id
- WHERE j.id = :jobId AND j.status = 'PROCESSING' AND j.lock_token = :lockToken
-   FOR UPDATE OF j, a
+FOR UPDATE OF j, a SKIP LOCKED
 ```
 
-글까지 잠그는 이유: 작업만 잠그면 "삭제 안 됨"을 확인한 뒤 결과를 쓰기 직전에 삭제가 끼어들어, 지운 글에 본문이나 요약이 붙을 수 있다.
-
-### A-4. 잠그는 순서와 교착 상태
-
-**교착 상태**는 두 트랜잭션이 서로 상대가 쥔 잠금을 기다려 둘 다 멈추는 것이다. 처음 만든 작업 가져오기는 작업만 먼저 잠그고 나중에 글을 고쳤다. 삭제는 순서가 반대라 둘이 겹치면 이렇게 된다.
-
-```text
-삭제:          글 42 잠금 ──────────→ 글 42의 작업을 기다림
-작업 가져오기:  글 42의 작업 잠금 ───→ 글 42를 기다림
-                         서로 기다림 → 교착 상태
-```
-
-Task 059(글 삭제) 검수에서 드러나, 가져오기가 **작업과 글을 한꺼번에 잠그고, 하나라도 잠겨 있으면 기다리지 않고 건너뛰게** 고쳤다(`JobClaimRepository.claimOne`의 `FOR UPDATE OF j, a SKIP LOCKED`).
-
-| 겹치는 순서 | 결과 |
+| 부분 | 뜻 |
 |---|---|
-| 삭제가 글을 먼저 잠금 | 가져오기는 그 작업을 건너뛴다. 삭제가 끝나면 작업은 `CANCELLED`다 |
-| 가져오기가 먼저 잠금 | 삭제가 잠깐 기다렸다가 글을 지운다. 작업은 이미 `PROCESSING`이라 그대로 두고, 결과를 반영할 때 버린다(A-3) |
+| `FOR UPDATE OF j, a` | 작업(`j`)과 글(`a`)을 **한꺼번에** 잠근다 |
+| `SKIP LOCKED` | 하나라도 이미 잠겨 있으면 **기다리지 않고 건너뛴다** |
 
-### A-5. 지운 뒤
+같은 상황이 이제는 이렇게 끝난다.
 
-- 목록·검색·읽기의 조건에 모두 `deleted_at IS NULL`이 있어 지운 글은 보이지 않는다.
-- 같은 주소를 다시 저장하면 새 글이 된다. 중복을 막는 유니크 인덱스 `ux_articles_user_url_active`가 **지우지 않은 글에만** 걸려 있기 때문이다(`V4__create_articles.sql`).
-- 행은 DB와 백업에 남는다.
-
----
-
-## 흐름 B. 제목·출처 검색과 읽음 필터
-
-**누가 무엇을 하나**: 회원이 검색창에 `spring`을 넣고 "안 읽음"을 고른다. 서버는 **내 글 가운데, 제목이나 출처에 그 글자가 있고, 아직 안 읽은 글**을 최신순으로 한 페이지 돌려준다.
-
-```text
-GET /api/articles?q=spring&readStatus=UNREAD&page=0&size=20
-  └ ArticleController.findArticles           page·size 범위 확인, 틀리면 400
-      └ ArticleQueryService.findMyArticles(7, "spring", UNREAD, null, 0, 20)
-          1. 검색어 다듬기 (toPattern)                 "spring" → "%spring%"
-          2. 한 페이지 조회 (ArticleListRepository.findPage)
-          3. 그 페이지 글들의 태그 채우기 (5단계에서 추가)
-          4. 개수 세기 (count)
-```
-
-### B-1. 검색어 다듬기 (`ArticleQueryService.toPattern`, `SearchKeyword`)
-
-| 순서 | 하는 일 | 예 |
+| 순서 | 글 삭제 | 워커 (작업 가져가기) |
 |---|---|---|
-| 1 | 앞뒤 공백을 지운다. 남는 것이 없으면 검색하지 않는다 | `" spring "` → `"spring"`, `"  "` → 전체 목록 |
-| 2 | 100자를 넘으면 400 | 공백을 지운 **뒤에** 센다. 먼저 세면 지우면 100자인 검색어가 거절된다 |
-| 3 | NUL 문자가 있으면 400 | PostgreSQL이 담지 못해 그대로 넘기면 500이 된다 |
-| 4 | `\`, `%`, `_` 앞에 `\`를 붙이고 양쪽을 `%`로 감싼다 | `100%` → `%100\%%` |
+| 1 | 글 42에 삭제 시각을 적음 → 글 42를 잠금 | |
+| 2 | | 작업 901을 고르려 함 → 글 42가 잠겨 있어 **건너뜀** |
+| 3 | 작업 901을 `CANCELLED`로 바꾸고 끝남 | |
 
-- `%`와 `_`는 `LIKE`에서 "아무 글자"라는 뜻이다. 바꾸지 않으면 `%` 하나만 검색해도 내 글이 모두 나온다.
-- **`\`를 가장 먼저 바꾼다.** 나중에 바꾸면 `%`를 바꾸며 붙인 `\`까지 한 번 더 바뀐다.
+워커가 먼저 잠갔다면 삭제가 기다린다. 워커는 필요한 두 행을 이미 다 잠갔으므로 기다릴 것 없이 끝나고, 이어서 삭제가 실행된다. 이때 작업은 이미 `PROCESSING`이라 A-3대로 결과를 저장할 때 버려진다. 한쪽만 기다리는 것은 괜찮고, **서로 기다릴 때만** 문제가 된다.
 
-### B-2. 검색 쿼리 (`ArticleListRepository.whereClause`)
+워커가 AI의 답을 기다리는 2분 가까운 시간에는 아무것도 잠그지 않는다. 작업을 가져갈 때와 결과를 저장할 때만 잠깐 잠그므로, 요약 중인 글도 바로 지울 수 있다.
 
-```sql
-SELECT id, title, ...
-  FROM articles
- WHERE user_id = :userId AND deleted_at IS NULL                      -- 항상 걸린다
-   AND (title ILIKE :pattern ESCAPE '\' OR source ILIKE :pattern ESCAPE '\')   -- 검색어가 있을 때
-   AND is_read = false                                               -- 안 읽음을 골랐을 때
- ORDER BY created_at DESC, id DESC
- LIMIT :size OFFSET :offset
-```
+코드: `JobClaimRepository.claimOne`
 
-| 부분 | 없거나 다르면 생기는 일 |
-|---|---|
-| `user_id = :userId` | 남의 글이 섞인다. 값은 요청이 아니라 세션에서만 얻는다 |
-| `deleted_at IS NULL` | 지운 글이 다시 나온다 |
-| `OR`를 묶은 **괄호** | `AND`가 `OR`보다 먼저 묶여, 출처만 맞으면 **남의 글과 지운 글까지** 나온다 |
-| `ILIKE` | `LIKE`면 `spring`으로 `Spring`을 찾지 못한다 |
-| `ESCAPE '\'` | B-1에서 붙인 `\`가 이스케이프 글자라는 것을 분명히 적는다 |
-| `id DESC` | 저장 시각이 같은 글의 순서가 조회마다 달라져, 페이지를 넘길 때 글이 겹치거나 빠질 수 있다 |
+## A-5. 지운 뒤
 
-- 값은 이어 붙이지 않고 `:pattern`, `:userId` 같은 파라미터로만 넘긴다. 코드가 이어 붙이는 것은 조건 글자뿐이라 SQL 주입이 되지 않는다.
-- 제목이 아직 없는(수집 전) 글은 `title` 비교가 `NULL`이지만, 출처가 맞으면 `OR` 덕분에 나온다.
-- 읽음 필터의 기본값은 `ALL`이고 이때는 조건을 붙이지 않는다. `ALL`·`UNREAD`·`READ` 밖의 값은 400이다.
-- 인덱스 `ix_articles_user_latest`는 사용자, 저장 시각, id 순서이고 지우지 않은 글만 담는다. 내 글로 좁히고 최신순으로 읽는 데 맞춘 것이다. `%spring%`처럼 앞이 열린 검색은 이 인덱스로 찾지 못하고, 좁힌 내 글을 하나씩 비교한다. 1인~소수가 쓰는 규모라 제목·출처용 인덱스는 따로 두지 않았다(`search-scenarios.md` 4절).
-
-글 42는 내 글이고, 지우지 않았고, 제목에 `Spring`이 있고, 안 읽었으므로 **나온다.** 읽음으로 바꾸면 같은 검색에서 빠진다.
-
-### B-3. 개수 세기 (`findMyArticles` 4단계)
-
-| 값 | 뜻 | 쓰임 |
-|---|---|---|
-| `totalElements` | 조건에 맞는 내 글 수 | 페이지 수 계산 |
-| `unfilteredTotalElements` | 조건을 뺀 내 글 전체 수 | 조건을 걸었을 때 목록 위에 "조건에 맞는 글 1개 / 전체 6개"처럼 보여 준다 |
-
-목록과 개수가 같은 `whereClause`를 쓰므로 조건이 서로 어긋나지 않는다. 아무 조건도 걸지 않았으면 두 값이 같아 한 번만 센다.
+- 목록, 검색, 읽기는 모두 `deleted_at IS NULL`(지우지 않은 글) 조건으로 찾으므로 지운 글은 보이지 않는다.
+- 같은 주소를 다시 저장하면 새 글이 된다. 같은 주소를 두 번 저장하지 못하게 막는 규칙(`ux_articles_user_url_active`)이 지우지 않은 글에만 걸려 있기 때문이다.
+- 지운 지 30일이 지나면 본문, 요약, 태그, 작업 기록과 함께 DB에서 완전히 지운다. 매일 04:20에 한 번 실행하고, 실행 중인 작업이 있는 글은 다음 실행으로 미룬다(`ArticlePurgeService.purgeExpired`).
+- 백업에는 그 글이 들어 있는 백업이 지워질 때까지 남는다.
 
 ---
 
@@ -184,7 +193,6 @@ SELECT id, title, ...
 
 | 무엇 | 테스트 |
 |---|---|
-| 삭제 뒤 읽기 404, 대기 작업만 취소, 다시 지우면 404 | `ArticleDeleteIntegrationTest` |
-| 삭제와 작업 가져오기가 겹쳐도 멈추지 않음 | `JobClaimIntegrationTest` |
-| 검색 시나리오(와일드카드, 남의 글, 지운 글, 길이) | `ArticleSearchIntegrationTest`, 시나리오는 `search-scenarios.md` |
-| 다른 사용자의 글 접근 | `ArticleIdorIntegrationTest` |
+| 지운 뒤 읽으면 404, 기다리는 작업만 취소, 다시 지우면 404 | `ArticleDeleteIntegrationTest` |
+| 삭제와 작업 가져가기가 겹쳐도 멈추지 않음 | `JobClaimIntegrationTest` |
+| 남의 글은 지울 수 없음 | `ArticleIdorIntegrationTest` |

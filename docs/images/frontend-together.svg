@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="560" viewBox="0 0 1100 560" role="img" aria-label="우리 구조: Cloudflare를 거쳐 집 노트북의 백엔드가 화면 파일과 API를 모두 줌">
+<defs><style>
+svg, text { font-family: 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+</style>
+<marker id="a-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#2563EB"/></marker>
+<marker id="a-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#EA580C"/></marker>
+<marker id="a-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#334155"/></marker>
+<marker id="a-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#DC2626"/></marker>
+<marker id="a-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#16A34A"/></marker>
+</defs>
+<rect width="1100" height="560" fill="#FFFFFF"/>
+<rect x="14" y="14" width="226" height="532" rx="16" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2"/>
+<text x="30" y="46" font-size="20" font-weight="800" fill="#0F172A" text-anchor="start" dominant-baseline="central">사용자의 PC·휴대폰</text>
+<rect x="30" y="196" width="194" height="100" rx="12" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.3"/>
+<text x="127.0" y="231.0" font-size="22" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">브라우저</text>
+<text x="127.0" y="261.0" font-size="18.5" font-weight="500" fill="#334155" text-anchor="middle" dominant-baseline="central">클라이언트</text>
+<rect x="300" y="14" width="210" height="532" rx="16" fill="#FFF7ED" stroke="#FB923C" stroke-width="2"/>
+<text x="316" y="46" font-size="21" font-weight="800" fill="#9A3412" text-anchor="start" dominant-baseline="central">Cloudflare</text>
+<rect x="316" y="196" width="178" height="100" rx="12" fill="#FFF7ED" stroke="#F97316" stroke-width="2.3"/>
+<text x="405.0" y="231.0" font-size="22" font-weight="700" fill="#9A3412" text-anchor="middle" dominant-baseline="central">우리도메인</text>
+<text x="405.0" y="261.0" font-size="18.5" font-weight="500" fill="#334155" text-anchor="middle" dominant-baseline="central">요청을 받아 전달</text>
+<rect x="570" y="14" width="516" height="532" rx="16" fill="#F0FDF4" stroke="#16A34A" stroke-width="2"/>
+<text x="588" y="46" font-size="21" font-weight="800" fill="#14532D" text-anchor="start" dominant-baseline="central">집 노트북 (Docker)</text>
+<rect x="586" y="196" width="160" height="100" rx="12" fill="#FFF7ED" stroke="#F97316" stroke-width="2.3"/>
+<text x="666.0" y="231.0" font-size="22" font-weight="700" fill="#9A3412" text-anchor="middle" dominant-baseline="central">cloudflared</text>
+<text x="666.0" y="261.0" font-size="18.5" font-weight="500" fill="#334155" text-anchor="middle" dominant-baseline="central">터널 연결</text>
+<rect x="806" y="66" width="264" height="344" rx="16" fill="#FFFFFF" stroke="#16A34A" stroke-width="2"/>
+<text x="822" y="98" font-size="20" font-weight="800" fill="#14532D" text-anchor="start" dominant-baseline="central">백엔드 (Spring Boot)</text>
+<rect x="822" y="122" width="232" height="104" rx="12" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2.3"/>
+<text x="938.0" y="159.0" font-size="22" font-weight="700" fill="#1E3A8A" text-anchor="middle" dominant-baseline="central">화면 파일</text>
+<text x="938.0" y="189.0" font-size="18.5" font-weight="500" fill="#334155" text-anchor="middle" dominant-baseline="central">React를 빌드한 것</text>
+<rect x="822" y="286" width="232" height="104" rx="12" fill="#F0FDF4" stroke="#16A34A" stroke-width="2.3"/>
+<text x="938.0" y="323.0" font-size="22" font-weight="700" fill="#14532D" text-anchor="middle" dominant-baseline="central">API</text>
+<text x="938.0" y="353.0" font-size="18.5" font-weight="500" fill="#334155" text-anchor="middle" dominant-baseline="central">/api로 시작하는 주소</text>
+<rect x="822" y="444" width="232" height="84" rx="12" fill="#F1F5F9" stroke="#64748B" stroke-width="2.3"/>
+<text x="938.0" y="471.0" font-size="22" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">PostgreSQL</text>
+<text x="938.0" y="501.0" font-size="18.5" font-weight="500" fill="#334155" text-anchor="middle" dominant-baseline="central">DB</text>
+<path d="M 938 390 L 938 440" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<path d="M 224 246 L 312 246" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<text x="268" y="230" font-size="18.5" font-weight="700" fill="#334155" text-anchor="middle" dominant-baseline="central">요청</text>
+<path d="M 494 246 L 582 246" fill="none" stroke="#EA580C" stroke-width="2.6" marker-end="url(#a-orange)"/>
+<text x="540" y="230" font-size="18.5" font-weight="700" fill="#C2410C" text-anchor="middle" dominant-baseline="central">터널</text>
+<path d="M 746 246 L 784 246 L 784 174 L 818 174" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<path d="M 784 246 L 784 338 L 818 338" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+</svg>

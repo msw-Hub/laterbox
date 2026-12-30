@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="730" viewBox="0 0 1100 730" role="img" aria-label="관리자의 요청은 작업을 예약만 하고, 요약은 워커가 나중에 한다">
+<defs><style>
+svg, text { font-family: 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+</style>
+<marker id="a-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#2563EB"/></marker>
+<marker id="a-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#EA580C"/></marker>
+<marker id="a-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#334155"/></marker>
+<marker id="a-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#DC2626"/></marker>
+<marker id="a-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#16A34A"/></marker>
+</defs>
+<rect width="1100" height="730" fill="#FFFFFF"/>
+<rect x="14" y="14" width="1072" height="450" rx="16" fill="#EFF6FF" stroke="#93C5FD" stroke-width="2"/>
+<text x="36" y="44" font-size="23" font-weight="800" fill="#1E3A8A" text-anchor="start" dominant-baseline="central">관리자가 요청할 때: 예약만 하고 바로 응답</text>
+<rect x="36" y="74" width="316" height="92" rx="12" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2.3"/>
+<text x="194.0" y="105.0" font-size="22" font-weight="700" fill="#1E3A8A" text-anchor="middle" dominant-baseline="central">요약 요청</text>
+<text x="194.0" y="135.0" font-size="18.5" font-weight="500" fill="#334155" text-anchor="middle" dominant-baseline="central">글 15를 지금 요약해 달라</text>
+<rect x="392" y="74" width="316" height="92" rx="12" fill="#F0FDF4" stroke="#16A34A" stroke-width="2.3"/>
+<text x="550.0" y="105.0" font-size="22" font-weight="700" fill="#14532D" text-anchor="middle" dominant-baseline="central">글을 요약할 수 있나?</text>
+<text x="550.0" y="135.0" font-size="18.5" font-weight="500" fill="#334155" text-anchor="middle" dominant-baseline="central">있는 글이고 본문이 있어야 함</text>
+<rect x="748" y="74" width="316" height="92" rx="12" fill="#F0FDF4" stroke="#16A34A" stroke-width="2.3"/>
+<text x="906.0" y="105.0" font-size="22" font-weight="700" fill="#14532D" text-anchor="middle" dominant-baseline="central">요약 작업이 이미 있나?</text>
+<text x="906.0" y="135.0" font-size="18.5" font-weight="500" fill="#334155" text-anchor="middle" dominant-baseline="central">jobs 표에서 글 15를 찾음</text>
+<path d="M 352 120 L 388 120" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<path d="M 708 120 L 744 120" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<rect x="36" y="234" width="316" height="92" rx="12" fill="#FFF7ED" stroke="#F97316" stroke-width="2.3"/>
+<text x="194.0" y="265.0" font-size="22" font-weight="700" fill="#9A3412" text-anchor="middle" dominant-baseline="central">실행 중 (PROCESSING)</text>
+<text x="194.0" y="295.0" font-size="18.5" font-weight="500" fill="#334155" text-anchor="middle" dominant-baseline="central">아무것도 바꾸지 않음</text>
+<rect x="392" y="234" width="316" height="92" rx="12" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.3"/>
+<text x="550.0" y="265.0" font-size="22" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">기다리는 중 (PENDING)</text>
+<text x="550.0" y="295.0" font-size="18.5" font-weight="500" fill="#334155" text-anchor="middle" dominant-baseline="central">그 작업을 수동으로 바꿈</text>
+<rect x="748" y="234" width="316" height="92" rx="12" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.3"/>
+<text x="906.0" y="265.0" font-size="22" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">없음 (이미 끝남)</text>
+<text x="906.0" y="295.0" font-size="18.5" font-weight="500" fill="#334155" text-anchor="middle" dominant-baseline="central">수동 작업을 새로 만듦</text>
+<path d="M 906 166 L 906 230" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<path d="M 906 198 L 550 198 L 550 230" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<path d="M 550 198 L 194 198 L 194 230" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<rect x="36" y="374" width="316" height="70" rx="12" fill="#F1F5F9" stroke="#64748B" stroke-width="2.3"/>
+<text x="194.0" y="409.0" font-size="22" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">응답 200: 이미 요약 중</text>
+<rect x="392" y="374" width="672" height="70" rx="12" fill="#F0FDF4" stroke="#16A34A" stroke-width="2.3"/>
+<text x="728.0" y="409.0" font-size="22" font-weight="700" fill="#14532D" text-anchor="middle" dominant-baseline="central">응답 202: 예약했음</text>
+<path d="M 194 326 L 194 370" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<path d="M 550 326 L 550 370" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<path d="M 906 326 L 906 370" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<rect x="14" y="530" width="1072" height="186" rx="16" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2"/>
+<text x="36" y="560" font-size="23" font-weight="800" fill="#0F172A" text-anchor="start" dominant-baseline="central">그 뒤, 워커가 따로 실행</text>
+<path d="M 728 444 L 728 526" fill="none" stroke="#EA580C" stroke-width="2.6" marker-end="url(#a-orange)"/>
+<text x="746" y="496" font-size="18.5" font-weight="700" fill="#C2410C" text-anchor="start" dominant-baseline="central">예약된 작업을 발견</text>
+<rect x="36" y="590" width="316" height="92" rx="12" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.3"/>
+<text x="194.0" y="621.0" font-size="22" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">작업을 가져감</text>
+<text x="194.0" y="651.0" font-size="18.5" font-weight="500" fill="#334155" text-anchor="middle" dominant-baseline="central">밤이 아니면 수동 작업만</text>
+<rect x="392" y="590" width="316" height="92" rx="12" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.3"/>
+<text x="550.0" y="621.0" font-size="22" font-weight="700" fill="#0F172A" text-anchor="middle" dominant-baseline="central">AI가 요약</text>
+<text x="550.0" y="651.0" font-size="18.5" font-weight="500" fill="#334155" text-anchor="middle" dominant-baseline="central">2분 가까이 걸림</text>
+<rect x="748" y="590" width="316" height="92" rx="12" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2.3"/>
+<text x="906.0" y="621.0" font-size="22" font-weight="700" fill="#1E3A8A" text-anchor="middle" dominant-baseline="central">요약을 저장</text>
+<text x="906.0" y="651.0" font-size="18.5" font-weight="500" fill="#334155" text-anchor="middle" dominant-baseline="central">그사이 지운 글이면 버림</text>
+<path d="M 352 636 L 388 636" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+<path d="M 708 636 L 744 636" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-dark)"/>
+</svg>
